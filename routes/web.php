@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\NubeController;
 use App\Http\Controllers\Admin\SubirController;
 use App\Http\Controllers\Admin\UsuariosController;
 use App\Http\Controllers\AlbumController;
+use App\Http\Controllers\AudioController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
@@ -37,6 +38,8 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::get('albums/{album}', [AlbumController::class, 'show'])->name('albums.show');
     Route::get('albums/{album}/portada', [AlbumController::class, 'portada'])->name('albums.portada');
 
+    Route::get('pistas/{pista}/audio', [AudioController::class, 'audio'])->name('pistas.audio');
+
     // Darle play a algo que está sólo en la nube lo trae al servidor.
     Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->name('pistas.traer');
     Route::get('pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
@@ -48,6 +51,13 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
     Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
     Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
     Route::post('albums/{album}/liberar', [AlbumController::class, 'liberar'])->name('albums.liberar');
+
+    // Descargas: sólo admins. Lo que está sólo en la nube se trae a una copia
+    // temporal que se borra apenas se descargó.
+    Route::get('pistas/{pista}/descargar', [AudioController::class, 'descargar'])->name('pistas.descargar');
+    Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
+    Route::post('pistas/{pista}/temporal', [AudioController::class, 'prepararTemporal'])->name('pistas.temporal');
+    Route::delete('pistas/{pista}/temporal', [AudioController::class, 'borrarTemporal'])->name('pistas.temporal.destroy');
 
     Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
     Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');

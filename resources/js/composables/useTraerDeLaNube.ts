@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import PistaController from '@/actions/App/Http/Controllers/PistaController';
 import { esperar, pedirJson } from '@/lib/http';
 
@@ -65,6 +66,58 @@ async function traer(id: number): Promise<boolean> {
     return false;
 }
 
+/**
+ * Igual que traer(), pero a una copia temporal: sólo para descargarla (el ZIP
+ * del álbum, y en el paso del modo sin conexión, el dispositivo). No queda
+ * «en el servidor» y se borra apenas se descargó.
+ */
+async function traerTemporal(id: number): Promise<boolean> {
+    estados[id] = 'trayendo';
+
+    try {
+        const { status } = await pedirJson(
+            AudioController.prepararTemporal.url(id),
+        );
+
+        if (status === 200) {
+            delete estados[id];
+
+            return true;
+        }
+
+        if (status === 404 || status === 502) {
+            estados[id] = 'error';
+
+            return false;
+        }
+    } catch {
+        // Se cortó la request; el archivo puede seguir viniendo.
+    }
+
+    for (let i = 0; i < INTENTOS; i++) {
+        await esperar(ESPERA_MS);
+
+        try {
+            const { datos } = await pedirJson<{
+                enServer: boolean;
+                temporal: boolean;
+            }>(PistaController.estado.url(id), { method: 'GET' });
+
+            if (datos.enServer || datos.temporal) {
+                delete estados[id];
+
+                return true;
+            }
+        } catch {
+            // Sin red un momento: se sigue esperando.
+        }
+    }
+
+    estados[id] = 'error';
+
+    return false;
+}
+
 export function useTraerDeLaNube() {
-    return { estados, traer };
+    return { estados, traer, traerTemporal };
 }

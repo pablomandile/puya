@@ -3,6 +3,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     Cloud,
     CloudUpload,
+    Download,
     HardDriveDownload,
     Info,
     Loader2,
@@ -12,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AlbumController from '@/actions/App/Http/Controllers/AlbumController';
+import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import PistaController from '@/actions/App/Http/Controllers/PistaController';
 import Caratula from '@/components/Caratula.vue';
 import EditarAlbum from '@/components/catalogo/EditarAlbum.vue';
@@ -81,7 +83,7 @@ const enElServerConCopia = computed(() =>
     props.pistas.filter((p) => p.enNube && p.enServer),
 );
 
-const { estados: estadosDeTraer, traer } = useTraerDeLaNube();
+const { estados: estadosDeTraer, traer, traerTemporal } = useTraerDeLaNube();
 const trayendo = ref(false);
 const avanceDeTraer = ref(0);
 
@@ -97,6 +99,42 @@ const traerAlServidor = async () => {
 
     trayendo.value = false;
     router.reload({ only: ['pistas'] });
+};
+
+/* ---------- Descargas (sólo admins) ---------- */
+
+const preparandoZip = ref(false);
+const avanceDelZip = ref(0);
+const errorDelZip = ref('');
+
+/**
+ * Lo que está sólo en la nube se trae a copias temporales, de a una; después
+ * se baja el ZIP, y el servidor las borra apenas lo armó.
+ */
+const descargarAlbum = async () => {
+    errorDelZip.value = '';
+    preparandoZip.value = true;
+    avanceDelZip.value = 0;
+
+    let fallidas = 0;
+
+    for (const p of soloEnLaNube.value) {
+        if (!(await traerTemporal(p.id))) {
+            fallidas++;
+        }
+
+        avanceDelZip.value++;
+    }
+
+    preparandoZip.value = false;
+
+    if (fallidas) {
+        errorDelZip.value = `No se pudieron traer ${fallidas} pistas de la nube. Probá de nuevo en un rato.`;
+
+        return;
+    }
+
+    window.location.href = AudioController.descargarAlbum.url(props.album.id);
 };
 
 const liberar = () => {
@@ -211,6 +249,23 @@ const borrarPista = (p: PistaDetalle) => {
                         <template v-else>Traer al servidor</template>
                     </Button>
                     <Button
+                        size="sm"
+                        variant="outline"
+                        :disabled="preparandoZip || trayendo"
+                        @click="descargarAlbum"
+                    >
+                        <Loader2
+                            v-if="preparandoZip"
+                            class="size-4 animate-spin"
+                        />
+                        <Download v-else class="size-4" />
+                        <template v-if="preparandoZip">
+                            Preparando {{ avanceDelZip }} de
+                            {{ soloEnLaNube.length }}…
+                        </template>
+                        <template v-else>Descargar álbum (ZIP)</template>
+                    </Button>
+                    <Button
                         v-if="enElServerConCopia.length && !trayendo"
                         size="sm"
                         variant="outline"
@@ -246,6 +301,9 @@ const borrarPista = (p: PistaDetalle) => {
                         }}
                     </Button>
                 </div>
+                <p v-if="errorDelZip" class="text-sm text-destructive">
+                    {{ errorDelZip }}
+                </p>
             </div>
         </header>
 
@@ -305,6 +363,26 @@ const borrarPista = (p: PistaDetalle) => {
                         @click="verInformacion(p)"
                     >
                         <Info class="size-4" />
+                    </Button>
+                    <Button
+                        v-if="esAdmin"
+                        size="icon"
+                        variant="ghost"
+                        class="size-8"
+                        as-child
+                    >
+                        <!--
+                            Un <a> común y no una visita de Inertia: es una
+                            descarga. Si la pista está sólo en la nube, el
+                            servidor la trae, la manda y la borra.
+                        -->
+                        <a
+                            :href="AudioController.descargar.url(p.id)"
+                            :aria-label="`Descargar ${p.titulo}`"
+                            :title="`Descargar ${p.titulo}`"
+                        >
+                            <Download class="size-4" />
+                        </a>
                     </Button>
                     <Button
                         v-if="esAdmin"

@@ -50,7 +50,7 @@ class Pista extends Model
     protected static function booted(): void
     {
         static::deleting(function (Pista $pista) {
-            Storage::disk('local')->delete($pista->archivo);
+            Storage::disk('local')->delete([$pista->archivo, $pista->archivoTemporal()]);
         });
     }
 
@@ -98,5 +98,43 @@ class Pista extends Model
     public function rutaEnElServer(): string
     {
         return Storage::disk('local')->path($this->archivo);
+    }
+
+    /**
+     * Dónde va la copia temporal: una pista que está sólo en la nube y se trae
+     * nada más que para que alguien la descargue. No cuenta como «en el
+     * servidor» y se borra apenas se descargó.
+     */
+    public function archivoTemporal(): string
+    {
+        return "temporal/pista-{$this->id}.mp3";
+    }
+
+    public function tieneTemporal(): bool
+    {
+        return Storage::disk('local')->exists($this->archivoTemporal());
+    }
+
+    /**
+     * El archivo de donde servir el audio: el del catálogo si está, si no la
+     * copia temporal. null si no hay ninguno de los dos (está sólo en la nube).
+     */
+    public function archivoParaServir(): ?string
+    {
+        if ($this->estaEnElServer()) {
+            return $this->rutaEnElServer();
+        }
+
+        return $this->tieneTemporal() ? Storage::disk('local')->path($this->archivoTemporal()) : null;
+    }
+
+    /** "01 - Zamba de mi esperanza.mp3", sin caracteres que un sistema de archivos rechace. */
+    public function nombreParaDescargar(bool $conDisco = false): string
+    {
+        $numero = $this->numero ? str_pad((string) $this->numero, 2, '0', STR_PAD_LEFT).' - ' : '';
+        $disco = $conDisco && $this->disco ? $this->disco.'-' : '';
+        $titulo = trim((string) preg_replace('~[\\\\/:*?"<>|\x00-\x1f]+~u', '-', $this->titulo), ' .-');
+
+        return $disco.$numero.($titulo !== '' ? $titulo : 'pista-'.$this->id).'.mp3';
     }
 }

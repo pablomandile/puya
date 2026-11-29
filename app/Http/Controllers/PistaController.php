@@ -56,6 +56,8 @@ class PistaController extends Controller
         return response()->json([
             'enServer' => $pista->estaEnElServer(),
             'enNube' => $pista->en_nube,
+            // Traída sólo para una descarga (ver AudioController::prepararTemporal).
+            'temporal' => $pista->tieneTemporal(),
         ])->header('Cache-Control', 'no-store');
     }
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Library, Upload, Users } from '@lucide/vue';
+import { Cloud, Library, Upload, Users } from '@lucide/vue';
 import { computed } from 'vue';
+import NubeController from '@/actions/App/Http/Controllers/Admin/NubeController';
 import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
 import AppLogo from '@/components/AppLogo.vue';
@@ -30,6 +31,7 @@ const mainNavItems = computed<NavItem[]>(() => [
                   href: SubirController.index(),
                   icon: Upload,
               },
+              { title: 'Nube', href: NubeController.index(), icon: Cloud },
               {
                   title: 'Usuarios',
                   href: UsuariosController.index(),

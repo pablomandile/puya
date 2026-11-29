@@ -8,6 +8,7 @@ use App\Models\Pista;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,7 +18,10 @@ class AlbumController extends Controller
 {
     public function show(Album $album): Response
     {
-        $album->load('pistas');
+        $album->load(['pistas', 'fuente']);
+
+        // Se le pregunta al disco una vez por pista: es lo que dice la verdad.
+        $enServer = $album->pistas->mapWithKeys(fn (Pista $p) => [$p->id => $p->estaEnElServer()]);
 
         return Inertia::render('albums/Show', [
             'album' => [
@@ -30,6 +34,8 @@ class AlbumController extends Controller
                 'portadaManual' => $album->portada_origen === Album::PORTADA_MANUAL,
                 'revisar' => $album->revisar,
                 'duracionTotal' => (int) $album->pistas->sum('duracion_seg'),
+                'nube' => $album->fuente?->nombre,
+                'sinLeer' => $album->pistas->whereNull('tags_leidos_en')->count(),
             ],
             'pistas' => $album->pistas->map(fn (Pista $p) => [
                 'id' => $p->id,
@@ -44,8 +50,12 @@ class AlbumController extends Controller
                 'bitrate' => $p->bitrate,
                 'tamanio' => $p->tamanio,
                 'nombreOriginal' => $p->nombre_original,
-                'tags' => $p->tags ?? [],
+                // `_album` es para armar el álbum al importar; no es un tag del MP3.
+                'tags' => Arr::except($p->tags ?? [], ['_album']),
                 'editada' => $p->tags_editados_en !== null,
+                'enServer' => $enServer[$p->id],
+                'enNube' => $p->en_nube,
+                'leida' => $p->tags_leidos_en !== null,
             ]),
         ]);
     }
@@ -59,15 +69,22 @@ class AlbumController extends Controller
             'genero' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $clave = Album::claveDe($datos['titulo'], $datos['interprete'] ?? null);
+        /*
+         * La clave de un álbum de la nube es su carpeta, no su título: si
+         * cambiara al renombrarlo, volver a importar la carpeta lo duplicaría.
+         */
+        if (! $album->esDeLaNube()) {
+            $clave = Album::claveDe($datos['titulo'], $datos['interprete'] ?? null);
 
-        // Dos álbumes con el mismo título e intérprete se confundirían al subir más pistas.
-        if (Album::query()->where('clave', $clave)->whereKeyNot($album->id)->exists()) {
-            return back()->withErrors(['titulo' => 'Ya hay otro álbum con ese título e intérprete.']);
+            // Dos álbumes con el mismo título e intérprete se confundirían al subir más pistas.
+            if (Album::query()->where('clave', $clave)->whereKeyNot($album->id)->exists()) {
+                return back()->withErrors(['titulo' => 'Ya hay otro álbum con ese título e intérprete.']);
+            }
+
+            $album->clave = $clave;
         }
 
         $album->fill($datos);
-        $album->clave = $clave;
         // Si un admin lo guardó, ya lo miró.
         $album->revisar = false;
         $album->save();
@@ -80,11 +97,38 @@ class AlbumController extends Controller
     public function destroy(Album $album): RedirectResponse
     {
         $titulo = $album->titulo;
+        $deLaNube = $album->esDeLaNube();
         $album->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró «{$titulo}»."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $deLaNube
+            ? "Se quitó «{$titulo}» de la biblioteca. En la nube quedó intacto."
+            : "Se borró «{$titulo}»."]);
 
         return to_route('inicio');
+    }
+
+    /**
+     * Borra del servidor las copias de lo que está en la nube. El álbum sigue en
+     * la biblioteca y vuelve a traerse cuando alguien le da play.
+     */
+    public function liberar(Album $album): RedirectResponse
+    {
+        $liberadas = 0;
+
+        foreach ($album->pistas()->where('en_nube', true)->get() as $pista) {
+            if ($pista->estaEnElServer()) {
+                Storage::disk('local')->delete($pista->archivo);
+                $liberadas++;
+            }
+
+            $pista->forceFill(['en_server' => false])->save();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $liberadas
+            ? "Se liberaron {$liberadas} ".($liberadas === 1 ? 'pista' : 'pistas').' del servidor. Siguen en la nube.'
+            : 'No había nada de este álbum en el servidor.']);
+
+        return back();
     }
 
     /**

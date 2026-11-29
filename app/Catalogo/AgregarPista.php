@@ -77,6 +77,10 @@ class AgregarPista
                     'nombre_original' => mb_substr($archivo->getClientOriginalName(), 0, 255),
                     'hash' => $hash,
                     'tags' => $tags->crudos,
+                    'tags_leidos_en' => now(),
+                    // Subida a mano: está sólo acá, no hay copia en la nube.
+                    'en_server' => true,
+                    'en_nube' => false,
                 ]);
 
                 $this->completarElAlbum($album, $tags);

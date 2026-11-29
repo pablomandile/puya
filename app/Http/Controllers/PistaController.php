@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pista;
+use App\Nube\TraerPista;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,6 +32,31 @@ class PistaController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pista actualizada.']);
 
         return back();
+    }
+
+    /**
+     * Trae la pista de la nube al servidor. La usa «Traer al servidor» y, en
+     * el paso 3, el play de algo que está sólo en la nube.
+     */
+    public function traer(Pista $pista, TraerPista $traer): JsonResponse
+    {
+        $estado = $traer($pista);
+
+        return response()->json(['estado' => $estado], match ($estado) {
+            TraerPista::LISTO => 200,
+            TraerPista::TRAYENDO => 202,
+            TraerPista::NO_DISPONIBLE => 404,
+            default => 502,
+        });
+    }
+
+    /** Lo que la pantalla pregunta mientras espera. Nunca se cachea. */
+    public function estado(Pista $pista): JsonResponse
+    {
+        return response()->json([
+            'enServer' => $pista->estaEnElServer(),
+            'enNube' => $pista->en_nube,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function destroy(Pista $pista): RedirectResponse

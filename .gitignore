@@ -43,3 +43,7 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# rclone: un binario de ~85 MB por plataforma; en el servidor se usa RCLONE_BIN.
+/bin/rclone
+/bin/rclone.exe

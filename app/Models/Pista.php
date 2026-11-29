@@ -26,16 +26,21 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $bitrate
  * @property int $tamanio
  * @property string $archivo
+ * @property bool $en_server
+ * @property bool $en_nube
+ * @property string|null $ruta_en_nube
  * @property string $nombre_original
  * @property string $hash
  * @property array<string, mixed>|null $tags
  * @property CarbonImmutable|null $tags_editados_en
+ * @property CarbonImmutable|null $tags_leidos_en
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
     'album_id', 'titulo', 'interprete', 'compositor', 'numero', 'disco', 'anio', 'genero',
     'duracion_seg', 'bitrate', 'tamanio', 'archivo', 'nombre_original', 'hash', 'tags',
+    'en_server', 'en_nube', 'ruta_en_nube', 'tags_leidos_en',
 ])]
 class Pista extends Model
 {
@@ -63,6 +68,9 @@ class Pista extends Model
             'tamanio' => 'integer',
             'tags' => 'array',
             'tags_editados_en' => 'datetime',
+            'tags_leidos_en' => 'datetime',
+            'en_server' => 'boolean',
+            'en_nube' => 'boolean',
         ];
     }
 
@@ -70,6 +78,21 @@ class Pista extends Model
     public function album(): BelongsTo
     {
         return $this->belongsTo(Album::class);
+    }
+
+    /** Hay que traerla de la nube antes de poder escucharla. */
+    public function soloEnLaNube(): bool
+    {
+        return $this->en_nube && ! $this->estaEnElServer();
+    }
+
+    /**
+     * Si el archivo está en el disco. Se pregunta al disco y no a `en_server`:
+     * alguien puede haber borrado la carpeta a mano.
+     */
+    public function estaEnElServer(): bool
+    {
+        return Storage::disk('local')->exists($this->archivo);
     }
 
     public function rutaEnElServer(): string

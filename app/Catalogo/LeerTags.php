@@ -8,24 +8,31 @@ use getid3_lib;
 /**
  * Lee un MP3 con getID3 y devuelve sus tags, o null si no es un MP3.
  *
- * Se lee el archivo entero (ya está en el disco del server), así que no hace
- * falta el truco de dharmify de pasarle el tamaño real: getID3 lo ve todo.
+ * Sirve para el archivo entero (una subida) y para el encabezado de uno que
+ * está en la nube. En ese caso:
+ *  - hay que pasarle el tamaño real: si no, getID3 calcula la duración sobre
+ *    el pedazo leído (medido en dharmify: daba 46 s en vez de 1:03:47);
+ *  - `$exigirAudio = false`: con una carátula grande, el encabezado puede
+ *    terminar antes del primer frame de audio, y los tags igual sirven.
  */
 class LeerTags
 {
-    public function __invoke(string $ruta): ?TagsDeMp3
+    public function __invoke(string $ruta, ?int $tamanioReal = null, bool $exigirAudio = true): ?TagsDeMp3
     {
         $getId3 = new getID3;
         $getId3->setOption(['encoding' => 'UTF-8']);
 
-        $info = $getId3->analyze($ruta);
+        $info = $getId3->analyze($ruta, $tamanioReal);
         getid3_lib::CopyTagsToComments($info);
 
         /*
          * La extensión no alcanza: un .mp3 puede ser cualquier cosa. Que getID3
          * haya encontrado frames de audio MPEG es lo que dice que suena.
          */
-        if (($info['fileformat'] ?? null) !== 'mp3' || ($info['audio']['dataformat'] ?? null) !== 'mp3') {
+        $esMp3 = ($info['fileformat'] ?? null) === 'mp3' && ($info['audio']['dataformat'] ?? null) === 'mp3';
+        $tieneTags = ! empty($info['tags']);
+
+        if ($exigirAudio ? ! $esMp3 : ! ($esMp3 || $tieneTags)) {
             return null;
         }
 

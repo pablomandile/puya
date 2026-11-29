@@ -8,6 +8,10 @@ export type AlbumDetalle = {
     portadaManual: boolean;
     revisar: boolean;
     duracionTotal: number;
+    /** El nombre de la nube de donde vino, o null si se subió a mano. */
+    nube: string | null;
+    /** Pistas importadas de la nube a las que todavía no se les leyeron los tags. */
+    sinLeer: number;
 };
 
 export type PistaDetalle = {
@@ -27,4 +31,10 @@ export type PistaDetalle = {
     tags: Record<string, Record<string, string>>;
     /** Un admin corrigió sus tags en la web. */
     editada: boolean;
+    /** El audio está en el disco del servidor y se puede escuchar ya. */
+    enServer: boolean;
+    /** Hay copia en la nube (se puede traer, o liberar del servidor). */
+    enNube: boolean;
+    /** Ya se leyeron sus tags (una importada de la nube nace sin leer). */
+    leida: boolean;
 };

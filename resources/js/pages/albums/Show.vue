@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Info, Pencil, Trash2 } from '@lucide/vue';
+import {
+    Cloud,
+    CloudUpload,
+    HardDriveDownload,
+    Info,
+    Loader2,
+    Pencil,
+    RefreshCw,
+    Trash2,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AlbumController from '@/actions/App/Http/Controllers/AlbumController';
 import PistaController from '@/actions/App/Http/Controllers/PistaController';
@@ -9,6 +18,8 @@ import EditarAlbum from '@/components/catalogo/EditarAlbum.vue';
 import InformacionPista from '@/components/catalogo/InformacionPista.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useImportarDeLaNube } from '@/composables/useImportarDeLaNube';
+import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { inicio } from '@/routes';
 import type { AlbumDetalle, PistaDetalle } from '@/types/catalogo';
@@ -52,12 +63,71 @@ const verInformacion = (p: PistaDetalle) => {
 const editarAbierto = ref(false);
 
 const borrarAlbum = () => {
+    const aviso = props.album.nube
+        ? `¿Quitar «${props.album.titulo}» de la biblioteca? Se borran las copias del servidor; en ${props.album.nube} queda intacto.`
+        : `¿Borrar «${props.album.titulo}» con sus ${props.pistas.length} pistas? Se borran también los archivos y no hay vuelta atrás.`;
+
+    if (window.confirm(aviso)) {
+        router.delete(AlbumController.destroy.url(props.album.id));
+    }
+};
+
+/* ---------- La nube ---------- */
+
+const soloEnLaNube = computed(() =>
+    props.pistas.filter((p) => p.enNube && !p.enServer),
+);
+const enElServerConCopia = computed(() =>
+    props.pistas.filter((p) => p.enNube && p.enServer),
+);
+
+const { estados: estadosDeTraer, traer } = useTraerDeLaNube();
+const trayendo = ref(false);
+const avanceDeTraer = ref(0);
+
+/** Trae al servidor, de a una, todas las pistas que están sólo en la nube. */
+const traerAlServidor = async () => {
+    trayendo.value = true;
+    avanceDeTraer.value = 0;
+
+    for (const p of soloEnLaNube.value) {
+        await traer(p.id);
+        avanceDeTraer.value++;
+    }
+
+    trayendo.value = false;
+    router.reload({ only: ['pistas'] });
+};
+
+const liberar = () => {
     if (
         window.confirm(
-            `¿Borrar «${props.album.titulo}» con sus ${props.pistas.length} pistas? Se borran también los archivos y no hay vuelta atrás.`,
+            `¿Liberar del servidor las ${enElServerConCopia.value.length} pistas de este álbum? Siguen en la nube y en la biblioteca; se vuelven a traer cuando alguien las escuche.`,
         )
     ) {
-        router.delete(AlbumController.destroy.url(props.album.id));
+        router.post(
+            AlbumController.liberar.url(props.album.id),
+            {},
+            { preserveScroll: true },
+        );
+    }
+};
+
+const { leerPendientes } = useImportarDeLaNube();
+const leyendo = ref(false);
+
+/** Termina de leer los tags que quedaron pendientes de una importación cortada. */
+const leerTags = async () => {
+    leyendo.value = true;
+
+    try {
+        await leerPendientes(
+            props.album.id,
+            props.pistas.filter((p) => !p.leida).map((p) => p.id),
+        );
+    } finally {
+        leyendo.value = false;
+        router.reload();
     }
 };
 
@@ -91,6 +161,15 @@ const borrarPista = (p: PistaDetalle) => {
                 <p class="text-lg">
                     {{ album.interprete ?? 'Intérprete desconocido' }}
                 </p>
+                <p
+                    v-if="album.nube"
+                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                >
+                    <Cloud class="size-3.5" />
+                    En {{ album.nube }} ·
+                    {{ pistas.length - soloEnLaNube.length }} de
+                    {{ pistas.length }} en el servidor
+                </p>
                 <p class="text-sm text-muted-foreground">
                     <template v-if="album.genero"
                         >{{ album.genero }} ·
@@ -117,13 +196,54 @@ const borrarPista = (p: PistaDetalle) => {
                         Editar
                     </Button>
                     <Button
+                        v-if="soloEnLaNube.length"
+                        size="sm"
+                        variant="outline"
+                        :disabled="trayendo"
+                        @click="traerAlServidor"
+                    >
+                        <Loader2 v-if="trayendo" class="size-4 animate-spin" />
+                        <HardDriveDownload v-else class="size-4" />
+                        <template v-if="trayendo">
+                            Trayendo {{ avanceDeTraer }} de
+                            {{ soloEnLaNube.length }}…
+                        </template>
+                        <template v-else>Traer al servidor</template>
+                    </Button>
+                    <Button
+                        v-if="enElServerConCopia.length && !trayendo"
+                        size="sm"
+                        variant="outline"
+                        @click="liberar"
+                    >
+                        <CloudUpload class="size-4" />
+                        Liberar del servidor
+                    </Button>
+                    <Button
+                        v-if="album.sinLeer"
+                        size="sm"
+                        variant="outline"
+                        :disabled="leyendo"
+                        @click="leerTags"
+                    >
+                        <RefreshCw
+                            class="size-4"
+                            :class="{ 'animate-spin': leyendo }"
+                        />
+                        Leer tags ({{ album.sinLeer }} pendientes)
+                    </Button>
+                    <Button
                         size="sm"
                         variant="ghost"
                         class="text-destructive hover:text-destructive"
                         @click="borrarAlbum"
                     >
                         <Trash2 class="size-4" />
-                        Borrar álbum
+                        {{
+                            album.nube
+                                ? 'Quitar de la biblioteca'
+                                : 'Borrar álbum'
+                        }}
                     </Button>
                 </div>
             </div>
@@ -151,6 +271,26 @@ const borrarPista = (p: PistaDetalle) => {
                         {{ p.interprete }}
                     </p>
                 </div>
+
+                <Loader2
+                    v-if="estadosDeTraer[p.id] === 'trayendo'"
+                    class="size-4 shrink-0 animate-spin text-primary"
+                    aria-label="Trayendo de la nube"
+                />
+                <Cloud
+                    v-else-if="p.enNube && !p.enServer"
+                    class="size-4 shrink-0"
+                    :class="
+                        estadosDeTraer[p.id] === 'error'
+                            ? 'text-destructive'
+                            : 'text-muted-foreground/60'
+                    "
+                    :aria-label="
+                        estadosDeTraer[p.id] === 'error'
+                            ? 'No se pudo traer de la nube'
+                            : 'Está en la nube: se trae al escucharla'
+                    "
+                />
 
                 <span class="shrink-0 text-muted-foreground tabular-nums">
                     {{ duracion(p.duracion) }}

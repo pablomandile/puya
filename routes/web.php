@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\NubeController;
 use App\Http\Controllers\Admin\SubirController;
 use App\Http\Controllers\Admin\UsuariosController;
 use App\Http\Controllers\AlbumController;
@@ -35,6 +36,10 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
 
     Route::get('albums/{album}', [AlbumController::class, 'show'])->name('albums.show');
     Route::get('albums/{album}/portada', [AlbumController::class, 'portada'])->name('albums.portada');
+
+    // Darle play a algo que está sólo en la nube lo trae al servidor.
+    Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->name('pistas.traer');
+    Route::get('pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
 });
 
 // Administrar: subir, corregir y borrar el catálogo, y decidir quién entra.
@@ -42,6 +47,7 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
     Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
     Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
     Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
+    Route::post('albums/{album}/liberar', [AlbumController::class, 'liberar'])->name('albums.liberar');
 
     Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
     Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
@@ -49,6 +55,15 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('subir', [SubirController::class, 'index'])->name('subir');
         Route::post('subir', [SubirController::class, 'store'])->name('subir.store');
+
+        Route::get('nube', [NubeController::class, 'index'])->name('nube');
+        Route::post('nube', [NubeController::class, 'store'])->name('nube.store');
+        Route::patch('nube/{fuente}', [NubeController::class, 'update'])->name('nube.update');
+        Route::delete('nube/{fuente}', [NubeController::class, 'destroy'])->name('nube.destroy');
+        Route::post('nube/{fuente}/probar', [NubeController::class, 'probar'])->name('nube.probar');
+        Route::get('nube/{fuente}/explorar', [NubeController::class, 'explorar'])->name('nube.explorar');
+        Route::post('nube/{fuente}/importar', [NubeController::class, 'importar'])->name('nube.importar');
+        Route::post('albums/{album}/leer', [NubeController::class, 'leer'])->name('nube.leer');
 
         Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
         Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');

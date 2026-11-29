@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  * Un CD.
  *
  * @property int $id
+ * @property int|null $fuente_id
+ * @property string|null $ruta_en_nube
  * @property string $titulo
  * @property string|null $interprete
  * @property string $clave
@@ -29,7 +31,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['titulo', 'interprete', 'clave', 'anio', 'genero', 'revisar', 'subido_por', 'lote'])]
+#[Fillable(['fuente_id', 'ruta_en_nube', 'titulo', 'interprete', 'clave', 'anio', 'genero', 'revisar', 'subido_por', 'lote'])]
 class Album extends Model
 {
     /** @use HasFactory<AlbumFactory> */
@@ -37,6 +39,9 @@ class Album extends Model
 
     /** Vino adentro de algún MP3. */
     public const PORTADA_EMBEBIDA = 'embebida';
+
+    /** Una imagen de la carpeta del CD en la nube (cover.jpg, folder.jpg…). */
+    public const PORTADA_CARPETA = 'carpeta';
 
     /** La subió un admin. Ninguna subida posterior la pisa. */
     public const PORTADA_MANUAL = 'manual';
@@ -90,6 +95,17 @@ class Album extends Model
             ->orderByRaw('numero is null')
             ->orderBy('numero')
             ->orderBy('nombre_original');
+    }
+
+    /** @return BelongsTo<Fuente, $this> */
+    public function fuente(): BelongsTo
+    {
+        return $this->belongsTo(Fuente::class);
+    }
+
+    public function esDeLaNube(): bool
+    {
+        return $this->fuente_id !== null;
     }
 
     /** @return BelongsTo<User, $this> */

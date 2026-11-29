@@ -34,6 +34,9 @@ Route::middleware('auth')->group(function () {
 // Escuchar: cualquier usuario aprobado.
 Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::get('/', [BibliotecaController::class, 'index'])->name('inicio');
+    Route::get('interpretes', [BibliotecaController::class, 'interpretes'])->name('interpretes');
+    Route::get('canciones', [BibliotecaController::class, 'canciones'])->name('canciones');
+    Route::get('buscar', [BibliotecaController::class, 'buscar'])->name('buscar');
 
     Route::get('albums/{album}', [AlbumController::class, 'show'])->name('albums.show');
     Route::get('albums/{album}/portada', [AlbumController::class, 'portada'])->name('albums.portada');

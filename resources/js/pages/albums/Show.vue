@@ -39,7 +39,7 @@ const props = defineProps<{
 defineOptions({
     layout: (props: { album: AlbumDetalle }) => ({
         breadcrumbs: [
-            { title: 'Biblioteca', href: inicio() },
+            { title: 'Álbumes', href: inicio() },
             {
                 title: props.album.titulo,
                 href: AlbumController.show(props.album.id),

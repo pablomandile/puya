@@ -38,3 +38,51 @@ export type PistaDetalle = {
     /** Ya se leyeron sus tags (una importada de la nube nace sin leer). */
     leida: boolean;
 };
+
+/** Un álbum en una grilla de carátulas. */
+export type TarjetaAlbum = {
+    id: number;
+    titulo: string;
+    interprete: string | null;
+    anio: number | null;
+    portada: string | null;
+    revisar: boolean;
+};
+
+/**
+ * Una canción en una lista (Canciones, el buscador, las playlists). Es también
+ * lo que recibe la cola del reproductor.
+ */
+export type FilaCancion = {
+    id: number;
+    titulo: string;
+    /** El de la pista o, si no tiene, el del álbum. */
+    interprete: string | null;
+    numero: number | null;
+    disco: number | null;
+    anio: number | null;
+    genero: string | null;
+    duracion: number | null;
+    /** Está sólo en la nube: se trae al darle play. */
+    enLaNube: boolean;
+    album: {
+        id: number;
+        titulo: string;
+        interprete: string | null;
+        portada: string | null;
+    };
+};
+
+export type ResumenInterprete = {
+    nombre: string;
+    albumes: number;
+    canciones: number;
+};
+
+export type OrdenCanciones =
+    | 'titulo'
+    | 'interprete'
+    | 'album'
+    | 'anio'
+    | 'genero'
+    | 'duracion';

@@ -1,20 +1,82 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Pause, Play, Search, SkipBack, SkipForward } from '@lucide/vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import {
+    Loader2,
+    Pause,
+    Play,
+    Repeat,
+    Repeat1,
+    Search,
+    SkipBack,
+    SkipForward,
+    Volume1,
+    Volume2,
+    VolumeX,
+} from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import Buscador from '@/components/Buscador.vue';
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import Visor from '@/components/Visor.vue';
+import { useReproductor } from '@/composables/useReproductor';
 import { buscar } from '@/routes';
 
 /**
  * La barra de arriba, como en un reproductor de escritorio: los controles a la
  * izquierda, el visor en el centro y el buscador a la derecha.
- *
- * Los controles y el visor todavía no tienen a quién mandar: el reproductor
- * llega en el paso siguiente. Mientras tanto el visor muestra la marca.
  */
-const sonando = false;
+const {
+    actual,
+    sonando,
+    trayendo,
+    volumen,
+    silenciado,
+    repetir,
+    alternar,
+    siguiente,
+    anterior,
+    cambiarRepetir,
+} = useReproductor();
+
+const textoRepetir = computed(
+    () =>
+        ({
+            no: 'Repetir: no',
+            lista: 'Repetir: la lista',
+            tema: 'Repetir: el tema',
+        })[repetir.value],
+);
+
+const iconoVolumen = computed(() =>
+    silenciado.value || volumen.value === 0
+        ? VolumeX
+        : volumen.value < 0.5
+          ? Volume1
+          : Volume2,
+);
+
+/** La barra espaciadora pausa y sigue, salvo que se esté escribiendo o sobre un botón. */
+const teclas = (e: KeyboardEvent) => {
+    const destino = e.target as HTMLElement | null;
+
+    if (
+        e.code !== 'Space' ||
+        e.repeat ||
+        destino?.closest(
+            'input, textarea, select, button, a, [role="slider"], [contenteditable="true"]',
+        )
+    ) {
+        return;
+    }
+
+    if (actual.value) {
+        e.preventDefault();
+        alternar();
+    }
+};
+
+onMounted(() => window.addEventListener('keydown', teclas));
+onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
 </script>
 
 <template>
@@ -33,7 +95,8 @@ const sonando = false;
                 variant="ghost"
                 class="hidden size-9 sm:inline-flex"
                 aria-label="Anterior"
-                disabled
+                :disabled="!actual"
+                @click="anterior()"
             >
                 <SkipBack class="size-4 fill-current" />
             </Button>
@@ -42,37 +105,66 @@ const sonando = false;
                 variant="ghost"
                 class="size-10"
                 :aria-label="sonando ? 'Pausa' : 'Reproducir'"
-                disabled
+                :disabled="!actual || trayendo"
+                data-test="play"
+                @click="alternar()"
             >
-                <Pause v-if="sonando" class="size-5 fill-current" />
+                <Loader2 v-if="trayendo" class="size-5 animate-spin" />
+                <Pause v-else-if="sonando" class="size-5 fill-current" />
                 <Play v-else class="size-5 fill-current" />
             </Button>
             <Button
                 size="icon"
                 variant="ghost"
-                class="hidden size-9 sm:inline-flex"
+                class="size-9"
                 aria-label="Siguiente"
-                disabled
+                :disabled="!actual"
+                @click="siguiente()"
             >
                 <SkipForward class="size-4 fill-current" />
             </Button>
         </div>
 
-        <!-- El visor. -->
-        <div
-            class="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-md border bg-muted/40 px-3 shadow-inner md:mx-auto md:max-w-xl"
-            aria-live="polite"
-            data-test="visor"
-        >
-            <AppLogoIcon class="size-7 shrink-0 text-muted-foreground/70" />
-            <span
-                class="hidden truncate text-sm font-medium tracking-wide text-muted-foreground sm:inline"
+        <div class="hidden shrink-0 items-center gap-1 lg:flex">
+            <Button
+                size="icon"
+                variant="ghost"
+                class="size-8"
+                :aria-label="silenciado ? 'Activar el sonido' : 'Silenciar'"
+                @click="silenciado = !silenciado"
             >
-                Puya
-            </span>
+                <component :is="iconoVolumen" class="size-4" />
+            </Button>
+            <input
+                v-model.number="volumen"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                aria-label="Volumen"
+                class="h-1 w-20 cursor-pointer accent-foreground"
+                @input="silenciado = false"
+            />
         </div>
 
-        <Buscador con-atajo class="hidden w-44 shrink-0 sm:block lg:w-60" />
+        <Visor />
+
+        <Button
+            size="icon"
+            variant="ghost"
+            class="hidden size-9 shrink-0 sm:inline-flex"
+            :class="{ 'bg-muted text-primary': repetir !== 'no' }"
+            :aria-label="textoRepetir"
+            :title="textoRepetir"
+            :aria-pressed="repetir !== 'no'"
+            data-test="repetir"
+            @click="cambiarRepetir()"
+        >
+            <Repeat1 v-if="repetir === 'tema'" class="size-4" />
+            <Repeat v-else class="size-4" />
+        </Button>
+
+        <Buscador con-atajo class="hidden w-44 shrink-0 sm:block lg:w-56" />
         <Button
             size="icon"
             variant="ghost"

@@ -1,0 +1,492 @@
+import { computed, reactive, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
+import AudioController from '@/actions/App/Http/Controllers/AudioController';
+import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
+import type { FilaCancion } from '@/types/catalogo';
+
+/**
+ * El reproductor: uno solo para toda la app.
+ *
+ * El estado vive a nivel de módulo (no dentro de un componente) y el <audio>
+ * se crea una sola vez: como el layout es persistente, la música sigue al
+ * navegar entre páginas.
+ *
+ * Lo que está sólo en la nube responde 202 y el <audio> no lo puede reproducir:
+ * se trae primero (con el mismo polling tolerante que usa la página del álbum)
+ * y recién después se le da play. Mientras suena una, la siguiente que esté en
+ * la nube se va trayendo de fondo, para que el salto entre temas no espere.
+ */
+
+export type ModoRepetir = 'no' | 'lista' | 'tema';
+
+/** Volver al principio del tema en vez de ir al anterior, pasado este tiempo. */
+const REINICIAR_DESPUES_DE_SEG = 3;
+/** Con tantos errores seguidos se deja de saltar al siguiente. */
+const MAXIMO_DE_ERRORES_SEGUIDOS = 3;
+
+const cola = ref<FilaCancion[]>([]);
+const indice = ref(-1);
+const sonando = ref(false);
+const esperando = ref(false);
+const trayendo = ref(false);
+const transcurrido = ref(0);
+const duracion = ref<number | null>(null);
+const volumen = ref(leer('puya.volumen', 1));
+const silenciado = ref(false);
+const repetir = ref<ModoRepetir>(leer<ModoRepetir>('puya.repetir', 'no'));
+
+/** Pistas que se trajeron de la nube en esta sesión: ya no hay que esperar. */
+const traidas = reactive(new Set<number>());
+
+const actual = computed(() => cola.value[indice.value] ?? null);
+
+let audio: HTMLAudioElement | null = null;
+/** Cada carga tiene su número: si mientras se traía una se eligió otra, la vieja no pisa. */
+let carga = 0;
+let erroresSeguidos = 0;
+let reintentada = new Set<number>();
+let reanudarEn: number | null = null;
+/** Las playlists (paso 6) dicen qué temas desmarcó el oyente. */
+let saltear: (p: FilaCancion) => boolean = () => false;
+
+const { traer } = useTraerDeLaNube();
+
+function leer<T>(clave: string, porDefecto: T): T {
+    try {
+        const valor = localStorage.getItem(clave);
+
+        return valor === null ? porDefecto : (JSON.parse(valor) as T);
+    } catch {
+        return porDefecto;
+    }
+}
+
+function guardar(clave: string, valor: unknown): void {
+    try {
+        localStorage.setItem(clave, JSON.stringify(valor));
+    } catch {
+        // Sin almacenamiento (ventana privada): sólo no se recuerda.
+    }
+}
+
+watch(volumen, (v) => {
+    if (audio) {
+        audio.volume = v;
+    }
+
+    guardar('puya.volumen', v);
+});
+watch(silenciado, (s) => audio && (audio.muted = s));
+watch(repetir, (r) => guardar('puya.repetir', r));
+
+const enLaNube = (p: FilaCancion) => p.enLaNube && !traidas.has(p.id);
+
+/* ---------- El <audio> ---------- */
+
+function elAudio(): HTMLAudioElement {
+    if (audio) {
+        return audio;
+    }
+
+    audio = new Audio();
+    audio.preload = 'auto';
+    audio.volume = volumen.value;
+
+    audio.addEventListener('play', () => (sonando.value = true));
+    audio.addEventListener('pause', () => (sonando.value = false));
+    audio.addEventListener('waiting', () => (esperando.value = true));
+    audio.addEventListener('playing', () => {
+        esperando.value = false;
+        erroresSeguidos = 0;
+        traerLaSiguiente();
+    });
+    audio.addEventListener('canplay', () => (esperando.value = false));
+    audio.addEventListener('timeupdate', () => {
+        transcurrido.value = audio!.currentTime;
+    });
+    audio.addEventListener('durationchange', () => {
+        if (isFinite(audio!.duration)) {
+            duracion.value = audio!.duration;
+            posicionEnElSistema();
+        }
+    });
+    audio.addEventListener('loadedmetadata', () => {
+        if (reanudarEn !== null) {
+            audio!.currentTime = reanudarEn;
+            reanudarEn = null;
+        }
+    });
+    audio.addEventListener('seeked', posicionEnElSistema);
+    audio.addEventListener('ended', alTerminar);
+    audio.addEventListener('error', alFallar);
+
+    controlesDelSistema();
+
+    return audio;
+}
+
+async function darPlay(): Promise<void> {
+    try {
+        await elAudio().play();
+    } catch (e) {
+        // Cambiar de tema mientras arrancaba el anterior aborta su play(): no es un error.
+        if ((e as DOMException).name !== 'AbortError') {
+            sonando.value = false;
+        }
+    }
+}
+
+/** Carga el tema `i` de la cola y lo reproduce. */
+async function cargar(i: number): Promise<void> {
+    const pista = cola.value[i];
+
+    if (!pista) {
+        return;
+    }
+
+    const mia = ++carga;
+    const a = elAudio();
+
+    a.pause();
+    indice.value = i;
+    transcurrido.value = 0;
+    duracion.value = pista.duracion;
+    reanudarEn = null;
+    metadatosEnElSistema(pista);
+
+    if (enLaNube(pista)) {
+        trayendo.value = true;
+        const ok = await traer(pista.id);
+
+        // Mientras se traía, alguien eligió otro tema.
+        if (mia !== carga) {
+            return;
+        }
+
+        trayendo.value = false;
+
+        if (!ok) {
+            fallo(pista);
+
+            return;
+        }
+
+        traidas.add(pista.id);
+    }
+
+    a.src = AudioController.audio.url(pista.id);
+    await darPlay();
+}
+
+/**
+ * El <audio> no pudo con el archivo. Lo más común: estaba en la nube aunque la
+ * lista no lo supiera (lo liberó un admin hace un rato), y el servidor contestó
+ * 202. Se trae y se reintenta una vez, desde donde iba.
+ */
+async function alFallar(): Promise<void> {
+    const pista = actual.value;
+
+    if (!pista || !audio?.getAttribute('src')) {
+        return;
+    }
+
+    const mia = carga;
+
+    if (!reintentada.has(pista.id)) {
+        reintentada.add(pista.id);
+        trayendo.value = true;
+        const ok = await traer(pista.id);
+
+        if (mia !== carga) {
+            return;
+        }
+
+        trayendo.value = false;
+
+        if (ok) {
+            traidas.add(pista.id);
+            reanudarEn = transcurrido.value > 0 ? transcurrido.value : null;
+            audio.load();
+            await darPlay();
+
+            return;
+        }
+    }
+
+    fallo(pista);
+}
+
+function fallo(pista: FilaCancion): void {
+    trayendo.value = false;
+    sonando.value = false;
+    erroresSeguidos++;
+    toast.error(`No se pudo reproducir «${pista.titulo}».`);
+
+    if (erroresSeguidos < MAXIMO_DE_ERRORES_SEGUIDOS) {
+        siguiente(true);
+    }
+}
+
+function alTerminar(): void {
+    if (repetir.value === 'tema') {
+        elAudio().currentTime = 0;
+        void darPlay();
+
+        return;
+    }
+
+    siguiente(true);
+}
+
+/* ---------- La cola ---------- */
+
+/** El índice del próximo tema que no se saltea, o null si no hay. */
+function proximo(
+    desde: number,
+    paso: 1 | -1,
+    darLaVuelta: boolean,
+): number | null {
+    const n = cola.value.length;
+
+    for (let k = 1; k <= n; k++) {
+        let i = desde + paso * k;
+
+        if (i < 0 || i >= n) {
+            if (!darLaVuelta) {
+                return null;
+            }
+
+            i = (i + n) % n;
+        }
+
+        if (!saltear(cola.value[i])) {
+            return i;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Arranca una cola nueva (un álbum, una lista, unas canciones) desde el tema
+ * elegido. Si el elegido está desmarcado, se reproduce igual: lo pidió.
+ */
+function reproducir(
+    pistas: FilaCancion[],
+    desde = 0,
+    opciones: { saltear?: (p: FilaCancion) => boolean } = {},
+): void {
+    cola.value = [...pistas];
+    saltear = opciones.saltear ?? (() => false);
+    erroresSeguidos = 0;
+    reintentada = new Set();
+
+    let i = Math.min(Math.max(desde, 0), pistas.length - 1);
+
+    // Con «Reproducir» (sin elegir tema), el primero que no esté desmarcado.
+    if (desde === 0 && pistas[0] && saltear(pistas[0])) {
+        i = proximo(0, 1, false) ?? 0;
+    }
+
+    void cargar(i);
+}
+
+/** `automatico`: terminó el tema (o falló), no lo pidió nadie. */
+function siguiente(automatico = false): void {
+    if (!actual.value) {
+        return;
+    }
+
+    const i = proximo(indice.value, 1, repetir.value !== 'no');
+
+    if (i === null) {
+        // Fin de la cola: queda el último tema, en pausa y al principio.
+        if (automatico) {
+            elAudio().pause();
+            elAudio().currentTime = 0;
+        }
+
+        return;
+    }
+
+    void cargar(i);
+}
+
+function anterior(): void {
+    if (!actual.value) {
+        return;
+    }
+
+    if (transcurrido.value > REINICIAR_DESPUES_DE_SEG) {
+        elAudio().currentTime = 0;
+
+        return;
+    }
+
+    const i = proximo(indice.value, -1, repetir.value === 'lista');
+
+    if (i === null) {
+        elAudio().currentTime = 0;
+
+        return;
+    }
+
+    void cargar(i);
+}
+
+function alternar(): void {
+    if (!actual.value || trayendo.value) {
+        return;
+    }
+
+    if (sonando.value) {
+        elAudio().pause();
+    } else {
+        void darPlay();
+    }
+}
+
+function adelantar(segundos: number): void {
+    if (!audio || !actual.value) {
+        return;
+    }
+
+    const tope = duracion.value ?? audio.duration;
+    audio.currentTime = Math.max(
+        0,
+        Math.min(segundos, isFinite(tope) ? tope : segundos),
+    );
+    transcurrido.value = audio.currentTime;
+}
+
+function cambiarRepetir(): void {
+    repetir.value = ({ no: 'lista', lista: 'tema', tema: 'no' } as const)[
+        repetir.value
+    ];
+}
+
+/** Mientras suena una, la siguiente que esté en la nube se trae de fondo. */
+function traerLaSiguiente(): void {
+    const i = proximo(indice.value, 1, repetir.value !== 'no');
+    const pista = i === null ? null : cola.value[i];
+
+    if (pista && enLaNube(pista)) {
+        void traer(pista.id).then((ok) => ok && traidas.add(pista.id));
+    }
+}
+
+/* ---------- Pantalla bloqueada y teclas multimedia (Media Session) ---------- */
+
+function metadatosEnElSistema(p: FilaCancion): void {
+    if (!('mediaSession' in navigator)) {
+        return;
+    }
+
+    const portada = p.album.portada
+        ? new URL(p.album.portada, window.location.origin).href
+        : new URL('/apple-touch-icon.png?v=1', window.location.origin).href;
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+        title: p.titulo,
+        artist: p.interprete ?? '',
+        album: p.album.titulo,
+        artwork: [{ src: portada }],
+    });
+}
+
+function posicionEnElSistema(): void {
+    if (!('mediaSession' in navigator) || !audio || !isFinite(audio.duration)) {
+        return;
+    }
+
+    try {
+        navigator.mediaSession.setPositionState({
+            duration: audio.duration,
+            position: Math.min(audio.currentTime, audio.duration),
+            playbackRate: audio.playbackRate,
+        });
+    } catch {
+        // Algunos navegadores lo rechazan mientras cargan: no es grave.
+    }
+}
+
+function controlesDelSistema(): void {
+    if (!('mediaSession' in navigator)) {
+        return;
+    }
+
+    const acciones: [MediaSessionAction, MediaSessionActionHandler][] = [
+        ['play', () => void darPlay()],
+        ['pause', () => audio?.pause()],
+        ['previoustrack', () => anterior()],
+        ['nexttrack', () => siguiente()],
+        ['seekto', (d) => d.seekTime !== undefined && adelantar(d.seekTime)],
+        [
+            'seekbackward',
+            (d) => adelantar(transcurrido.value - (d.seekOffset ?? 10)),
+        ],
+        [
+            'seekforward',
+            (d) => adelantar(transcurrido.value + (d.seekOffset ?? 10)),
+        ],
+    ];
+
+    for (const [accion, hacer] of acciones) {
+        try {
+            navigator.mediaSession.setActionHandler(accion, hacer);
+        } catch {
+            // Acción que este navegador no conoce.
+        }
+    }
+
+    watch(sonando, (s) => {
+        navigator.mediaSession.playbackState = s ? 'playing' : 'paused';
+        posicionEnElSistema();
+    });
+}
+
+/* ---------- Tocar una fila ---------- */
+
+const sinMouse =
+    typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
+
+/**
+ * Doble clic en una fila la reproduce, como en un reproductor de escritorio.
+ * En una pantalla táctil no hay doble clic: alcanza con tocarla. Los botones y
+ * links de la fila (el álbum, la información) hacen lo suyo.
+ */
+function tocarFila(e: MouseEvent, reproducirla: () => void): void {
+    if ((e.target as HTMLElement).closest('a, button, input, label')) {
+        return;
+    }
+
+    if (e.type === 'dblclick' || sinMouse) {
+        window.getSelection()?.removeAllRanges();
+        reproducirla();
+    }
+}
+
+export function useReproductor() {
+    return {
+        cola,
+        indice,
+        actual,
+        sonando,
+        esperando,
+        trayendo,
+        transcurrido,
+        duracion,
+        volumen,
+        silenciado,
+        repetir,
+        traidas,
+        reproducir,
+        siguiente,
+        anterior,
+        alternar,
+        adelantar,
+        cambiarRepetir,
+        tocarFila,
+        enLaNube,
+    };
+}

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ChevronDown, ChevronUp, Cloud } from '@lucide/vue';
+import {
+    AudioLines,
+    ChevronDown,
+    ChevronUp,
+    Cloud,
+    Loader2,
+    Play,
+} from '@lucide/vue';
+import { useReproductor } from '@/composables/useReproductor';
+import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion } from '@/lib/formato';
 import { interpretes } from '@/routes';
 import { show as verAlbum } from '@/routes/albums';
@@ -12,6 +21,9 @@ import type { FilaCancion, OrdenCanciones } from '@/types/catalogo';
  *
  * No va dentro de un contenedor con overflow: rompería el encabezado fijo.
  * Para que no desborde en pantallas chicas, las columnas se van escondiendo.
+ *
+ * Doble clic en una fila (o tocarla, en el celular) reproduce desde ahí: la
+ * cola son las filas de la tabla.
  */
 const props = defineProps<{
     pistas: FilaCancion[];
@@ -52,12 +64,34 @@ const sentido = (clave: OrdenCanciones) =>
         : undefined;
 
 const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
+
+const { actual, sonando, reproducir, alternar, tocarFila, enLaNube } =
+    useReproductor();
+const { estados } = useTraerDeLaNube();
+
+const esLaActual = (p: FilaCancion) => actual.value?.id === p.id;
+
+const reproducirDesde = (i: number) => {
+    if (esLaActual(props.pistas[i])) {
+        alternar();
+
+        return;
+    }
+
+    reproducir(props.pistas, i);
+};
 </script>
 
 <template>
     <table class="w-full table-fixed text-sm" data-test="canciones">
         <thead>
             <tr>
+                <th
+                    scope="col"
+                    class="sticky top-16 z-10 w-9 border-b bg-background/95 backdrop-blur"
+                >
+                    <span class="sr-only">Reproducir</span>
+                </th>
                 <th
                     v-for="c in columnas"
                     :key="c.clave"
@@ -88,24 +122,62 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
         </thead>
         <tbody :id="idDelCuerpo">
             <tr
-                v-for="p in pistas"
+                v-for="(p, i) in pistas"
                 :key="p.id"
-                class="border-b border-border/50 odd:bg-muted/30 hover:bg-muted/60"
+                class="group border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
+                :class="{ 'bg-muted! font-medium': esLaActual(p) }"
+                :aria-current="esLaActual(p) ? 'true' : undefined"
                 :data-test="`cancion-${p.id}`"
+                @click="tocarFila($event, () => reproducirDesde(i))"
+                @dblclick="tocarFila($event, () => reproducirDesde(i))"
             >
+                <td class="py-1 pl-1.5 text-center">
+                    <button
+                        type="button"
+                        class="inline-flex size-6 items-center justify-center rounded hover:bg-foreground/10"
+                        :class="
+                            esLaActual(p)
+                                ? ''
+                                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                        "
+                        :aria-label="
+                            esLaActual(p) && sonando
+                                ? `Pausar ${p.titulo}`
+                                : `Reproducir ${p.titulo}`
+                        "
+                        @click="reproducirDesde(i)"
+                    >
+                        <AudioLines
+                            v-if="esLaActual(p) && sonando"
+                            class="size-4 group-hover:hidden"
+                        />
+                        <Play
+                            class="size-3.5 fill-current"
+                            :class="{
+                                'hidden group-hover:block':
+                                    esLaActual(p) && sonando,
+                            }"
+                        />
+                    </button>
+                </td>
                 <td class="px-3 py-1.5">
                     <div class="flex min-w-0 items-center gap-2">
                         <span class="truncate" :title="p.titulo">{{
                             p.titulo
                         }}</span>
+                        <Loader2
+                            v-if="estados[p.id] === 'trayendo'"
+                            class="size-3.5 shrink-0 animate-spin text-muted-foreground"
+                            aria-label="Trayendo de la nube"
+                        />
                         <Cloud
-                            v-if="p.enLaNube"
+                            v-else-if="enLaNube(p)"
                             class="size-3.5 shrink-0 text-muted-foreground/60"
                             aria-label="Está en la nube: se trae al escucharla"
                         />
                     </div>
                     <!-- En el celular el intérprete va abajo del título. -->
-                    <p class="truncate text-xs text-muted-foreground md:hidden">
+                    <p class="truncate text-xs opacity-70 md:hidden">
                         {{ p.interprete ?? '' }}
                     </p>
                 </td>

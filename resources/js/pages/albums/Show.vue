@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
+    AudioLines,
     Cloud,
     CloudUpload,
     Download,
     HardDriveDownload,
     Info,
     Loader2,
+    Pause,
     Pencil,
+    Play,
     RefreshCw,
     Trash2,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AlbumController from '@/actions/App/Http/Controllers/AlbumController';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import PistaController from '@/actions/App/Http/Controllers/PistaController';
@@ -21,10 +24,11 @@ import InformacionPista from '@/components/catalogo/InformacionPista.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useImportarDeLaNube } from '@/composables/useImportarDeLaNube';
+import { useReproductor } from '@/composables/useReproductor';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { inicio } from '@/routes';
-import type { AlbumDetalle, PistaDetalle } from '@/types/catalogo';
+import type { AlbumDetalle, FilaCancion, PistaDetalle } from '@/types/catalogo';
 
 const props = defineProps<{
     album: AlbumDetalle;
@@ -74,13 +78,69 @@ const borrarAlbum = () => {
     }
 };
 
+/* ---------- Escuchar ---------- */
+
+const { actual, sonando, reproducir, alternar, tocarFila, traidas } =
+    useReproductor();
+
+/** Lo que trajo el reproductor ya está en el servidor, aunque la página no se haya recargado. */
+const enElServer = (p: PistaDetalle) => p.enServer || traidas.has(p.id);
+
+/*
+ * Cuando llegan pistas frescas del servidor, ellas mandan: si un admin liberó
+ * una que el reproductor había traído, vuelve a estar sólo en la nube.
+ */
+watch(
+    () => props.pistas,
+    (pistas) => pistas.forEach((p) => !p.enServer && traidas.delete(p.id)),
+);
+
+/** Las pistas como las entiende la cola del reproductor. */
+const cola = computed<FilaCancion[]>(() =>
+    props.pistas.map((p) => ({
+        id: p.id,
+        titulo: p.titulo,
+        interprete: p.interprete ?? props.album.interprete,
+        numero: p.numero,
+        disco: p.disco,
+        anio: p.anio ?? props.album.anio,
+        genero: p.genero ?? props.album.genero,
+        duracion: p.duracion,
+        enLaNube: p.enNube && !enElServer(p),
+        album: {
+            id: props.album.id,
+            titulo: props.album.titulo,
+            interprete: props.album.interprete,
+            portada: props.album.portada,
+        },
+    })),
+);
+
+const suenaEsteAlbum = computed(
+    () => actual.value?.album.id === props.album.id,
+);
+const esLaActual = (p: PistaDetalle) => actual.value?.id === p.id;
+
+const reproducirDesde = (i: number) => {
+    if (esLaActual(props.pistas[i])) {
+        alternar();
+
+        return;
+    }
+
+    reproducir(cola.value, i);
+};
+
+const reproducirAlbum = () =>
+    suenaEsteAlbum.value ? alternar() : reproducir(cola.value, 0);
+
 /* ---------- La nube ---------- */
 
 const soloEnLaNube = computed(() =>
-    props.pistas.filter((p) => p.enNube && !p.enServer),
+    props.pistas.filter((p) => p.enNube && !enElServer(p)),
 );
 const enElServerConCopia = computed(() =>
-    props.pistas.filter((p) => p.enNube && p.enServer),
+    props.pistas.filter((p) => p.enNube && enElServer(p)),
 );
 
 const { estados: estadosDeTraer, traer, traerTemporal } = useTraerDeLaNube();
@@ -218,88 +278,103 @@ const borrarPista = (p: PistaDetalle) => {
                     {{ duracionLarga(album.duracionTotal) }}
                 </p>
 
-                <div
-                    v-if="esAdmin"
-                    class="flex flex-wrap items-center gap-2 pt-2"
-                >
-                    <Badge v-if="album.revisar" variant="outline">
-                        Le faltaban tags: revisalo
-                    </Badge>
+                <div class="flex flex-wrap items-center gap-2 pt-2">
                     <Button
+                        v-if="pistas.length"
                         size="sm"
-                        variant="outline"
-                        @click="editarAbierto = true"
+                        data-test="reproducir-album"
+                        @click="reproducirAlbum"
                     >
-                        <Pencil class="size-4" />
-                        Editar
-                    </Button>
-                    <Button
-                        v-if="soloEnLaNube.length"
-                        size="sm"
-                        variant="outline"
-                        :disabled="trayendo"
-                        @click="traerAlServidor"
-                    >
-                        <Loader2 v-if="trayendo" class="size-4 animate-spin" />
-                        <HardDriveDownload v-else class="size-4" />
-                        <template v-if="trayendo">
-                            Trayendo {{ avanceDeTraer }} de
-                            {{ soloEnLaNube.length }}…
-                        </template>
-                        <template v-else>Traer al servidor</template>
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="preparandoZip || trayendo"
-                        @click="descargarAlbum"
-                    >
-                        <Loader2
-                            v-if="preparandoZip"
-                            class="size-4 animate-spin"
+                        <Pause
+                            v-if="suenaEsteAlbum && sonando"
+                            class="size-4 fill-current"
                         />
-                        <Download v-else class="size-4" />
-                        <template v-if="preparandoZip">
-                            Preparando {{ avanceDelZip }} de
-                            {{ soloEnLaNube.length }}…
-                        </template>
-                        <template v-else>Descargar álbum (ZIP)</template>
+                        <Play v-else class="size-4 fill-current" />
+                        {{ suenaEsteAlbum && sonando ? 'Pausa' : 'Reproducir' }}
                     </Button>
-                    <Button
-                        v-if="enElServerConCopia.length && !trayendo"
-                        size="sm"
-                        variant="outline"
-                        @click="liberar"
-                    >
-                        <CloudUpload class="size-4" />
-                        Liberar del servidor
-                    </Button>
-                    <Button
-                        v-if="album.sinLeer"
-                        size="sm"
-                        variant="outline"
-                        :disabled="leyendo"
-                        @click="leerTags"
-                    >
-                        <RefreshCw
-                            class="size-4"
-                            :class="{ 'animate-spin': leyendo }"
-                        />
-                        Leer tags ({{ album.sinLeer }} pendientes)
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        class="text-destructive hover:text-destructive"
-                        @click="borrarAlbum"
-                    >
-                        <Trash2 class="size-4" />
-                        {{
-                            album.nube
-                                ? 'Quitar de la biblioteca'
-                                : 'Borrar álbum'
-                        }}
-                    </Button>
+                    <template v-if="esAdmin">
+                        <Badge v-if="album.revisar" variant="outline">
+                            Le faltaban tags: revisalo
+                        </Badge>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            @click="editarAbierto = true"
+                        >
+                            <Pencil class="size-4" />
+                            Editar
+                        </Button>
+                        <Button
+                            v-if="soloEnLaNube.length"
+                            size="sm"
+                            variant="outline"
+                            :disabled="trayendo"
+                            @click="traerAlServidor"
+                        >
+                            <Loader2
+                                v-if="trayendo"
+                                class="size-4 animate-spin"
+                            />
+                            <HardDriveDownload v-else class="size-4" />
+                            <template v-if="trayendo">
+                                Trayendo {{ avanceDeTraer }} de
+                                {{ soloEnLaNube.length }}…
+                            </template>
+                            <template v-else>Traer al servidor</template>
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="preparandoZip || trayendo"
+                            @click="descargarAlbum"
+                        >
+                            <Loader2
+                                v-if="preparandoZip"
+                                class="size-4 animate-spin"
+                            />
+                            <Download v-else class="size-4" />
+                            <template v-if="preparandoZip">
+                                Preparando {{ avanceDelZip }} de
+                                {{ soloEnLaNube.length }}…
+                            </template>
+                            <template v-else>Descargar álbum (ZIP)</template>
+                        </Button>
+                        <Button
+                            v-if="enElServerConCopia.length && !trayendo"
+                            size="sm"
+                            variant="outline"
+                            @click="liberar"
+                        >
+                            <CloudUpload class="size-4" />
+                            Liberar del servidor
+                        </Button>
+                        <Button
+                            v-if="album.sinLeer"
+                            size="sm"
+                            variant="outline"
+                            :disabled="leyendo"
+                            @click="leerTags"
+                        >
+                            <RefreshCw
+                                class="size-4"
+                                :class="{ 'animate-spin': leyendo }"
+                            />
+                            Leer tags ({{ album.sinLeer }} pendientes)
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="text-destructive hover:text-destructive"
+                            @click="borrarAlbum"
+                        >
+                            <Trash2 class="size-4" />
+                            {{
+                                album.nube
+                                    ? 'Quitar de la biblioteca'
+                                    : 'Borrar álbum'
+                            }}
+                        </Button>
+                    </template>
                 </div>
                 <p v-if="errorDelZip" class="text-sm text-destructive">
                     {{ errorDelZip }}
@@ -309,16 +384,48 @@ const borrarPista = (p: PistaDetalle) => {
 
         <ol class="divide-y rounded-md border" data-test="pistas">
             <li
-                v-for="p in pistas"
+                v-for="(p, i) in pistas"
                 :key="p.id"
-                class="group flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50"
+                class="group flex items-center gap-3 px-3 py-2 text-sm select-none hover:bg-muted/50"
+                :class="{ 'bg-muted/60 font-medium': esLaActual(p) }"
+                :aria-current="esLaActual(p) ? 'true' : undefined"
+                :data-test="`pista-${p.id}`"
+                @click="tocarFila($event, () => reproducirDesde(i))"
+                @dblclick="tocarFila($event, () => reproducirDesde(i))"
             >
-                <span
-                    class="w-8 shrink-0 text-right text-muted-foreground tabular-nums"
+                <!-- El número; al pasar el mouse, play. Doble clic en la fila también. -->
+                <button
+                    type="button"
+                    class="flex h-6 w-8 shrink-0 items-center justify-end rounded tabular-nums"
+                    :aria-label="
+                        esLaActual(p) && sonando
+                            ? `Pausar ${p.titulo}`
+                            : `Reproducir ${p.titulo}`
+                    "
+                    @click="reproducirDesde(i)"
                 >
-                    <template v-if="variosDiscos">{{ p.disco ?? 1 }}-</template
-                    >{{ p.numero ?? '·' }}
-                </span>
+                    <AudioLines
+                        v-if="esLaActual(p) && sonando"
+                        class="size-4 group-hover:hidden"
+                    />
+                    <span
+                        v-else
+                        class="text-muted-foreground group-hover:hidden"
+                        :class="{ 'text-primary': esLaActual(p) }"
+                    >
+                        <template v-if="variosDiscos"
+                            >{{ p.disco ?? 1 }}-</template
+                        >{{ p.numero ?? '·' }}
+                    </span>
+                    <Pause
+                        v-if="esLaActual(p) && sonando"
+                        class="hidden size-3.5 fill-current group-hover:block"
+                    />
+                    <Play
+                        v-else
+                        class="hidden size-3.5 fill-current group-hover:block"
+                    />
+                </button>
 
                 <div class="min-w-0 flex-1">
                     <p class="truncate">{{ p.titulo }}</p>
@@ -336,7 +443,7 @@ const borrarPista = (p: PistaDetalle) => {
                     aria-label="Trayendo de la nube"
                 />
                 <Cloud
-                    v-else-if="p.enNube && !p.enServer"
+                    v-else-if="p.enNube && !enElServer(p)"
                     class="size-4 shrink-0"
                     :class="
                         estadosDeTraer[p.id] === 'error'

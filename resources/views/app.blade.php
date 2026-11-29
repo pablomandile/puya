@@ -2,7 +2,31 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark'])>
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+        {{--
+            La app instalable (PWA). Este script va antes que todo: Chrome dispara
+            beforeinstallprompt apenas carga la página, casi siempre antes de que
+            monte Vue, y si lo escuchara un componente se perdería (y el aviso de
+            instalar no aparecería nunca, de forma intermitente).
+        --}}
+        <script>
+            (function () {
+                window.__pwaInstall = { prompt: null, installed: false };
+
+                window.addEventListener('beforeinstallprompt', function (e) {
+                    e.preventDefault();
+                    window.__pwaInstall.prompt = e;
+                    window.dispatchEvent(new CustomEvent('pwa:installable'));
+                });
+
+                window.addEventListener('appinstalled', function () {
+                    window.__pwaInstall.prompt = null;
+                    window.__pwaInstall.installed = true;
+                    window.dispatchEvent(new CustomEvent('pwa:installed'));
+                });
+            })();
+        </script>
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -33,6 +57,13 @@
         <link rel="icon" href="/favicon.ico?v=1" sizes="any">
         <link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="Puya">
 
         @fonts
 

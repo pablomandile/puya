@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Cloud,
     Disc3,
@@ -9,7 +9,7 @@ import {
     Upload,
     Users,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import NubeController from '@/actions/App/Http/Controllers/Admin/NubeController';
 import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
@@ -17,6 +17,7 @@ import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import NavPlaylists from '@/components/playlists/NavPlaylists.vue';
+import NavInstalar from '@/components/pwa/NavInstalar.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -25,12 +26,25 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { canciones, dispositivo, inicio, interpretes } from '@/routes';
 import type { NavItem } from '@/types';
 
 const page = usePage();
+
+/*
+ * En el celular el menú es un cajón encima de todo. Navegar en una SPA no lo
+ * desmonta: sin esto, al elegir una sección la página nueva carga detrás y el
+ * menú queda tapándola (skill overlays-al-navegar).
+ */
+const { setOpenMobile } = useSidebar();
+let dejarDeEscuchar: (() => void) | undefined;
+onMounted(() => {
+    dejarDeEscuchar = router.on('navigate', () => setOpenMobile(false));
+});
+onBeforeUnmount(() => dejarDeEscuchar?.());
 const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 
 const biblioteca = computed<NavItem[]>(() => [
@@ -100,6 +114,7 @@ const administracion = computed<NavItem[]>(() =>
         </SidebarContent>
 
         <SidebarFooter>
+            <NavInstalar />
             <NavUser />
         </SidebarFooter>
     </Sidebar>

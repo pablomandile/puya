@@ -33,3 +33,8 @@
         Header unset Expires
     </FilesMatch>
 </IfModule>
+
+# El manifest como lo pide la spec (muchos hostings lo mandan como text/plain).
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>

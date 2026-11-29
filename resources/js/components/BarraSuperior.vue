@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import {
     Loader2,
     Pause,
@@ -19,11 +20,14 @@ import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import Visor from '@/components/Visor.vue';
 import { useReproductor } from '@/composables/useReproductor';
-import { buscar } from '@/routes';
+import { buscar, inicio } from '@/routes';
 
 /**
  * La barra de arriba, como en un reproductor de escritorio: los controles a la
  * izquierda, el visor en el centro y el buscador a la derecha.
+ *
+ * En el celular los controles y el visor no entran: se van a la barra fija de
+ * abajo (ReproductorMovil) y acá quedan el menú, la marca y buscar.
  */
 const {
     actual,
@@ -85,15 +89,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
     >
         <SidebarTrigger class="shrink-0" />
 
+        <Link
+            :href="inicio()"
+            class="flex min-w-0 flex-1 items-center gap-2 md:hidden"
+        >
+            <AppLogoIcon class="size-7 shrink-0" />
+            <span class="truncate font-semibold">Puya</span>
+        </Link>
+
         <div
-            class="flex shrink-0 items-center"
+            class="hidden shrink-0 items-center md:flex"
             role="group"
             aria-label="Reproducción"
         >
             <Button
                 size="icon"
                 variant="ghost"
-                class="hidden size-9 sm:inline-flex"
+                class="size-9"
                 aria-label="Anterior"
                 :disabled="!actual"
                 @click="anterior()"
@@ -147,12 +159,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
             />
         </div>
 
-        <Visor />
+        <Visor class="hidden md:flex" />
 
         <Button
             size="icon"
             variant="ghost"
-            class="hidden size-9 shrink-0 sm:inline-flex"
+            class="hidden size-9 shrink-0 md:inline-flex"
             :class="{ 'bg-muted text-primary': repetir !== 'no' }"
             :aria-label="textoRepetir"
             :title="textoRepetir"
@@ -164,11 +176,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
             <Repeat v-else class="size-4" />
         </Button>
 
-        <Buscador con-atajo class="hidden w-44 shrink-0 sm:block lg:w-56" />
+        <Buscador con-atajo class="hidden w-44 shrink-0 lg:block xl:w-56" />
         <Button
             size="icon"
             variant="ghost"
-            class="size-9 shrink-0 sm:hidden"
+            class="size-10 shrink-0 lg:hidden"
             as-child
         >
             <Link :href="buscar()" aria-label="Buscar">

@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { WifiOff } from '@lucide/vue';
-import { useOnline } from '@vueuse/core';
+import { useMediaQuery, useOnline } from '@vueuse/core';
 import AppSidebar from '@/components/AppSidebar.vue';
 import BarraSuperior from '@/components/BarraSuperior.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
+import AvisoInstalar from '@/components/pwa/AvisoInstalar.vue';
+import AyudaInstalar from '@/components/pwa/AyudaInstalar.vue';
+import ReproductorMovil from '@/components/reproductor/ReproductorMovil.vue';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
+import { useReproductor } from '@/composables/useReproductor';
 import { dispositivo } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
@@ -27,6 +31,13 @@ withDefaults(defineProps<{ breadcrumbs?: BreadcrumbItem[] }>(), {
 const page = usePage();
 const sidebarAbierta = page.props.sidebarOpen;
 const enLinea = useOnline();
+const { actual } = useReproductor();
+
+/*
+ * En el celular los avisos van arriba: abajo está el reproductor. Y el
+ * contenido deja lugar abajo para que la barra no tape la última fila.
+ */
+const esCompu = useMediaQuery('(min-width: 768px)');
 </script>
 
 <template>
@@ -59,9 +70,22 @@ const enLinea = useOnline();
             >
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </nav>
-            <slot />
+            <AvisoInstalar />
+            <div
+                :class="{
+                    'pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0':
+                        actual,
+                }"
+            >
+                <slot />
+            </div>
         </SidebarInset>
+        <ReproductorMovil />
         <NuevaPlaylist />
-        <Toaster />
+        <AyudaInstalar />
+        <Toaster
+            :position="esCompu ? 'bottom-right' : 'top-center'"
+            close-button
+        />
     </SidebarProvider>
 </template>

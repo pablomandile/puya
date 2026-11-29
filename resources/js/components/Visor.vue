@@ -1,40 +1,21 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { Loader2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import BarraDeTiempo from '@/components/reproductor/BarraDeTiempo.vue';
 import { useReproductor } from '@/composables/useReproductor';
-import { duracion as formatear } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
 
 /**
  * El visor del centro de la barra: qué suena, cuánto va y cuánto dura, y la
  * barra para adelantar. Sin nada en la cola muestra la marca.
  */
-const { actual, transcurrido, duracion, trayendo, esperando, adelantar } =
-    useReproductor();
-
-/** Mientras se arrastra la barra, el tiempo sigue al dedo y no al audio. */
-const arrastrando = ref<number | null>(null);
-const posicion = computed(() => arrastrando.value ?? transcurrido.value);
-const total = computed(() => duracion.value ?? 0);
-const avance = computed(() =>
-    total.value > 0 ? Math.min(100, (posicion.value / total.value) * 100) : 0,
-);
-
-const alArrastrar = (e: Event) => {
-    arrastrando.value = Number((e.target as HTMLInputElement).value);
-};
-
-const alSoltar = (e: Event) => {
-    adelantar(Number((e.target as HTMLInputElement).value));
-    arrastrando.value = null;
-};
+const { actual, trayendo } = useReproductor();
 </script>
 
 <template>
     <div
-        class="flex h-14 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-md border bg-muted/40 shadow-inner md:mx-auto md:max-w-xl"
+        class="h-14 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-md border bg-muted/40 shadow-inner md:mx-auto md:max-w-xl"
         data-test="visor"
     >
         <template v-if="actual">
@@ -78,42 +59,7 @@ const alSoltar = (e: Event) => {
                     </template>
                 </p>
 
-                <div class="mt-0.5 flex items-center gap-2">
-                    <span
-                        class="hidden w-9 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums sm:inline"
-                        data-test="transcurrido"
-                        >{{ formatear(posicion) }}</span
-                    >
-                    <div class="relative flex h-3 flex-1 items-center">
-                        <div
-                            class="pointer-events-none absolute inset-x-0 h-1 overflow-hidden rounded-full bg-foreground/15"
-                        >
-                            <div
-                                class="h-full bg-foreground/70"
-                                :class="{ 'animate-pulse': esperando }"
-                                :style="{ width: `${avance}%` }"
-                            />
-                        </div>
-                        <input
-                            type="range"
-                            min="0"
-                            :max="Math.max(total, 1)"
-                            step="1"
-                            :value="posicion"
-                            :disabled="!total || trayendo"
-                            aria-label="Posición en el tema"
-                            :aria-valuetext="`${formatear(posicion)} de ${formatear(total)}`"
-                            class="absolute inset-0 w-full cursor-pointer opacity-0 disabled:cursor-default"
-                            @input="alArrastrar"
-                            @change="alSoltar"
-                        />
-                    </div>
-                    <span
-                        class="hidden w-9 shrink-0 text-[11px] text-muted-foreground tabular-nums sm:inline"
-                        data-test="duracion"
-                        >{{ formatear(duracion) }}</span
-                    >
-                </div>
+                <BarraDeTiempo />
             </div>
         </template>
 

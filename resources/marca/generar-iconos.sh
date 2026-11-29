@@ -5,8 +5,8 @@
 #   bash resources/marca/generar-iconos.sh
 #
 # Rasteriza con Chrome headless (GD no lee SVG) y empaqueta el .ico con PHP.
-# Si cambian los íconos, hay que subirles el ?v= en app.blade.php (y, cuando
-# exista, en el manifest y el sw.js): el CDN de Hostinger cachea 7 días los
+# Si cambian los íconos, hay que subirles el ?v= en app.blade.php y en el
+# manifest (public/manifest.webmanifest): el CDN de Hostinger cachea 7 días los
 # estáticos de URL fija.
 set -euo pipefail
 
@@ -45,6 +45,13 @@ cp resources/marca/logo.svg public/favicon.svg
 # Apple no respeta la transparencia: le pone fondo negro. Va con el fondo de la marca.
 render 180 public/apple-touch-icon.png "$FONDO" 16
 
+# Los de la PWA (manifest). El maskable lleva aire: Android lo recorta en
+# círculo o en «squircle», y lo que quede fuera del 80 % central se pierde.
+mkdir -p public/icons
+render 192 public/icons/icon-192.png "$FONDO" 14
+render 512 public/icons/icon-512.png "$FONDO" 36
+render 512 public/icons/icon-maskable-512.png "$FONDO" 80
+
 render 32 "$TMP/32.png" transparente 0
 render 16 "$TMP/16.png" transparente 0
 
@@ -64,4 +71,4 @@ foreach ($pngs as $png) {
 file_put_contents($argv[1], $dir.$datos);
 ' public/favicon.ico "$TMP/32.png" "$TMP/16.png"
 
-echo "Listo: public/favicon.svg, public/favicon.ico y public/apple-touch-icon.png"
+echo "Listo: public/favicon.svg, public/favicon.ico, public/apple-touch-icon.png y public/icons/*"

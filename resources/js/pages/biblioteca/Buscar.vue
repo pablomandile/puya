@@ -27,8 +27,8 @@ const nada = () =>
 
     <div class="space-y-8 py-4 md:py-6">
         <div class="space-y-3 px-4 md:px-6">
-            <!-- En el celular la caja de la barra no entra: va acá. -->
-            <Buscador class="sm:hidden" />
+            <!-- Hasta lg la caja de la barra no entra: va acá. -->
+            <Buscador class="lg:hidden" />
             <h1 class="text-xl font-semibold">
                 <template v-if="q.length >= 2"
                     >Resultados para «{{ q }}»</template

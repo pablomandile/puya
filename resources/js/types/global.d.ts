@@ -39,3 +39,19 @@ declare module 'vue' {
         $headManager: ReturnType<typeof createHeadManager>;
     }
 }
+
+/** El evento de «instalar app» de Chrome (no está en lib.dom). */
+export interface BeforeInstallPromptEvent extends Event {
+    prompt(): Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+declare global {
+    interface Window {
+        /** Lo deja el script del <head> de app.blade.php. */
+        __pwaInstall?: {
+            prompt: BeforeInstallPromptEvent | null;
+            installed: boolean;
+        };
+    }
+}

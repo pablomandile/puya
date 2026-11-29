@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
-import { PanelLeftClose, PanelLeftOpen } from "@lucide/vue"
+import { Menu } from "@lucide/vue"
 import { cn } from "@/lib/utils"
 import { Button } from '@/components/ui/button'
 import { useSidebar } from "./utils"
@@ -9,20 +9,24 @@ const props = defineProps<{
   class?: HTMLAttributes["class"]
 }>()
 
-const { isMobile, state, toggleSidebar } = useSidebar()
+const { toggleSidebar } = useSidebar()
 </script>
 
+<!--
+  La hamburguesa clásica, y no el panel con flecha del kit: en el celular es el
+  único camino a todas las secciones, y el panel no se lee como «menú». Un solo
+  ícono (que no cambie según el estado) y 40 px de área táctil.
+-->
 <template>
   <Button
     data-sidebar="trigger"
     data-slot="sidebar-trigger"
     variant="ghost"
     size="icon"
-    :class="cn('h-7 w-7', props.class)"
+    :class="cn('size-10', props.class)"
     @click="toggleSidebar"
   >
-    <PanelLeftOpen v-if="isMobile || state === 'collapsed'" />
-    <PanelLeftClose v-else />
-    <span class="sr-only">Mostrar u ocultar la barra lateral</span>
+    <Menu class="size-6" />
+    <span class="sr-only">Abrir o cerrar el menú</span>
   </Button>
 </template>

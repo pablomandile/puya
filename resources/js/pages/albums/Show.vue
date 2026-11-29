@@ -581,11 +581,15 @@ const borrarPista = (p: PistaDetalle) => {
                     >
                         <Info class="size-4" />
                     </Button>
+                    <!--
+                        Descargar y borrar, desde sm: en el celular le comen
+                        el lugar al título, y son tareas de admin de la compu.
+                    -->
                     <Button
                         v-if="esAdmin"
                         size="icon"
                         variant="ghost"
-                        class="size-8"
+                        class="hidden size-8 sm:inline-flex"
                         as-child
                     >
                         <!--
@@ -605,7 +609,7 @@ const borrarPista = (p: PistaDetalle) => {
                         v-if="esAdmin"
                         size="icon"
                         variant="ghost"
-                        class="size-8 text-muted-foreground hover:text-destructive"
+                        class="hidden size-8 text-muted-foreground hover:text-destructive sm:inline-flex"
                         :aria-label="`Borrar ${p.titulo}`"
                         @click="borrarPista(p)"
                     >

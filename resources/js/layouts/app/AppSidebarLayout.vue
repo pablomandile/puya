@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { WifiOff } from '@lucide/vue';
+import { useOnline } from '@vueuse/core';
 import AppSidebar from '@/components/AppSidebar.vue';
 import BarraSuperior from '@/components/BarraSuperior.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
+import { dispositivo } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 
 /**
@@ -21,7 +24,9 @@ withDefaults(defineProps<{ breadcrumbs?: BreadcrumbItem[] }>(), {
     breadcrumbs: () => [],
 });
 
-const sidebarAbierta = usePage().props.sidebarOpen;
+const page = usePage();
+const sidebarAbierta = page.props.sidebarOpen;
+const enLinea = useOnline();
 </script>
 
 <template>
@@ -29,6 +34,23 @@ const sidebarAbierta = usePage().props.sidebarOpen;
         <AppSidebar />
         <SidebarInset class="min-w-0 overflow-x-clip">
             <BarraSuperior />
+            <div
+                v-if="!enLinea"
+                class="flex items-center gap-2 border-b bg-muted px-4 py-1.5 text-xs md:px-6"
+                role="status"
+            >
+                <WifiOff class="size-3.5 shrink-0" />
+                <span>
+                    Sin conexión.
+                    <template v-if="page.props.auth.user?.esAdmin">
+                        Lo que guardaste
+                        <Link :href="dispositivo()" class="underline"
+                            >en este dispositivo</Link
+                        >
+                        se puede escuchar igual.
+                    </template>
+                </span>
+            </div>
             <!-- Las migas sólo cuando hay adónde volver (una carpeta de la nube, un álbum). -->
             <nav
                 v-if="breadcrumbs.length > 1"

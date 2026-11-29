@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Cloud, Disc3, MicVocal, Music, Upload, Users } from '@lucide/vue';
+import {
+    Cloud,
+    Disc3,
+    MicVocal,
+    Music,
+    Smartphone,
+    Upload,
+    Users,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import NubeController from '@/actions/App/Http/Controllers/Admin/NubeController';
 import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
@@ -19,7 +27,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { canciones, inicio, interpretes } from '@/routes';
+import { canciones, dispositivo, inicio, interpretes } from '@/routes';
 import type { NavItem } from '@/types';
 
 const page = usePage();
@@ -50,6 +58,11 @@ const administracion = computed<NavItem[]>(() =>
                   href: NubeController.index(),
                   icon: Cloud,
                   isActive: isCurrentOrParentUrl('/admin/nube'),
+              },
+              {
+                  title: 'En este dispositivo',
+                  href: dispositivo(),
+                  icon: Smartphone,
               },
               {
                   title: 'Usuarios',

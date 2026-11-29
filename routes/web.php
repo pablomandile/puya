@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Route;
  * Entrada: sólo con Google. Las rutas de /auth van en inglés porque el redirect
  * queda registrado en Google Cloud y cambiarlo después es un trámite.
  */
+// Lo que muestra el service worker sin conexión. Pública: sin red no hay sesión que valga.
+Route::view('sin-conexion', 'sin-conexion')->name('sin-conexion');
+
 Route::middleware('guest')->group(function () {
     Route::get('login', [SesionController::class, 'login'])->name('login');
 
@@ -80,6 +83,10 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
 
     Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
     Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
+
+    // Lo guardado en este dispositivo para escuchar sin conexión. La página no
+    // trae datos del servidor: los lee de la caché del navegador.
+    Route::inertia('dispositivo', 'Dispositivo')->name('dispositivo');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('subir', [SubirController::class, 'index'])->name('subir');

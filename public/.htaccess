@@ -23,3 +23,13 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# El service worker y el manifest no pueden quedar cacheados: el CDN de
+# Hostinger guarda 7 días las URLs fijas, y un service worker viejo servido
+# desde el borde congela todas las actualizaciones (ver la skill adaptar-a-pwa).
+<IfModule mod_headers.c>
+    <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+        Header set Cache-Control "no-cache, must-revalidate, max-age=0"
+        Header unset Expires
+    </FilesMatch>
+</IfModule>

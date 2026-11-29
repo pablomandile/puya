@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import {
     AudioLines,
+    CircleCheck,
     Cloud,
     CloudUpload,
     Download,
@@ -12,9 +13,11 @@ import {
     Pencil,
     Play,
     RefreshCw,
+    Smartphone,
     Trash2,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import AlbumController from '@/actions/App/Http/Controllers/AlbumController';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import PistaController from '@/actions/App/Http/Controllers/PistaController';
@@ -25,6 +28,7 @@ import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useImportarDeLaNube } from '@/composables/useImportarDeLaNube';
+import { useOffline } from '@/composables/useOffline';
 import { useReproductor } from '@/composables/useReproductor';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
@@ -134,6 +138,59 @@ const reproducirDesde = (i: number) => {
 
 const reproducirAlbum = () =>
     suenaEsteAlbum.value ? alternar() : reproducir(cola.value, 0);
+
+/* ---------- En este dispositivo (sólo admins) ---------- */
+
+const offline = useOffline();
+const { guardadas, progreso: progresoOffline, enCurso } = offline;
+
+onMounted(() => {
+    if (esAdmin.value) {
+        void offline.revisar();
+    }
+});
+
+const enElDispositivo = computed(
+    () => props.pistas.filter((p) => guardadas.value.has(p.id)).length,
+);
+const todoEnElDispositivo = computed(
+    () =>
+        props.pistas.length > 0 &&
+        enElDispositivo.value === props.pistas.length,
+);
+const guardando = computed(() => enCurso[props.album.id]);
+
+/** El porcentaje de la pista que se está bajando ahora, para el botón. */
+const avanceDeLaActual = computed(() => {
+    const id = props.pistas.find((p) =>
+        (progresoOffline[p.id] ?? '').endsWith('%'),
+    )?.id;
+
+    return id === undefined ? '' : progresoOffline[id];
+});
+
+/**
+ * Lo que está sólo en la nube se trae a una copia temporal, el dispositivo la
+ * baja y el servidor la borra: no queda en el servidor.
+ */
+const guardarEnElDispositivo = async () => {
+    const fallidas = await offline.guardarAlbum(cola.value);
+
+    if (fallidas) {
+        toast.error(
+            `No se pudieron guardar ${fallidas} ${fallidas === 1 ? 'pista' : 'pistas'}. Probá de nuevo.`,
+        );
+    } else {
+        toast.success(
+            `«${props.album.titulo}» quedó guardado en este dispositivo.`,
+        );
+    }
+};
+
+const quitarDelDispositivo = async () => {
+    await Promise.all(props.pistas.map((p) => offline.borrar(p.id)));
+    toast.success(`Se quitó «${props.album.titulo}» de este dispositivo.`);
+};
 
 /* ---------- La nube ---------- */
 
@@ -347,6 +404,41 @@ const borrarPista = (p: PistaDetalle) => {
                             <template v-else>Descargar álbum (ZIP)</template>
                         </Button>
                         <Button
+                            v-if="guardando"
+                            size="sm"
+                            variant="outline"
+                            disabled
+                        >
+                            <Loader2 class="size-4 animate-spin" />
+                            Guardando {{ guardando.hechas + 1 }} de
+                            {{ guardando.total }}… {{ avanceDeLaActual }}
+                        </Button>
+                        <Button
+                            v-else-if="todoEnElDispositivo"
+                            size="sm"
+                            variant="outline"
+                            title="Quitar de este dispositivo"
+                            data-test="quitar-del-dispositivo"
+                            @click="quitarDelDispositivo"
+                        >
+                            <CircleCheck class="size-4" />
+                            En este dispositivo · Quitar
+                        </Button>
+                        <Button
+                            v-else
+                            size="sm"
+                            variant="outline"
+                            :disabled="trayendo || preparandoZip"
+                            data-test="guardar-en-el-dispositivo"
+                            @click="guardarEnElDispositivo"
+                        >
+                            <Smartphone class="size-4" />
+                            Guardar en el dispositivo
+                            <template v-if="enElDispositivo">
+                                ({{ enElDispositivo }} de {{ pistas.length }})
+                            </template>
+                        </Button>
+                        <Button
                             v-if="enElServerConCopia.length && !trayendo"
                             size="sm"
                             variant="outline"
@@ -444,6 +536,16 @@ const borrarPista = (p: PistaDetalle) => {
                     </p>
                 </div>
 
+                <span
+                    v-if="esAdmin && progresoOffline[p.id]"
+                    class="shrink-0 text-xs text-muted-foreground"
+                    >{{ progresoOffline[p.id] }}</span
+                >
+                <CircleCheck
+                    v-else-if="esAdmin && guardadas.has(p.id)"
+                    class="size-4 shrink-0 text-emerald-500"
+                    aria-label="Guardada en este dispositivo"
+                />
                 <Loader2
                     v-if="estadosDeTraer[p.id] === 'trayendo'"
                     class="size-4 shrink-0 animate-spin text-primary"

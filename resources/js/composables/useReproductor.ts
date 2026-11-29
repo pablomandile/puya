@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
+import { useOffline } from '@/composables/useOffline';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import type { FilaCancion } from '@/types/catalogo';
 
@@ -50,6 +51,7 @@ let reanudarEn: number | null = null;
 let saltear: (p: FilaCancion) => boolean = () => false;
 
 const { traer } = useTraerDeLaNube();
+const { estaGuardada } = useOffline();
 
 function leer<T>(clave: string, porDefecto: T): T {
     try {
@@ -154,7 +156,15 @@ async function cargar(i: number): Promise<void> {
     reanudarEn = null;
     metadatosEnElSistema(pista);
 
-    if (enLaNube(pista)) {
+    /*
+     * Lo guardado en el dispositivo lo sirve el service worker: no hay que
+     * traerlo de ningún lado (y sin conexión, intentarlo fallaría).
+     */
+    if (enLaNube(pista) && !(await estaGuardada(pista.id))) {
+        if (mia !== carga) {
+            return;
+        }
+
         trayendo.value = true;
         const ok = await traer(pista.id);
 
@@ -371,7 +381,11 @@ function traerLaSiguiente(): void {
     const pista = i === null ? null : cola.value[i];
 
     if (pista && enLaNube(pista)) {
-        void traer(pista.id).then((ok) => ok && traidas.add(pista.id));
+        void estaGuardada(pista.id).then(
+            (guardada) =>
+                !guardada &&
+                traer(pista.id).then((ok) => ok && traidas.add(pista.id)),
+        );
     }
 }
 

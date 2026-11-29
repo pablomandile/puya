@@ -33,6 +33,13 @@ export function tamanio(bytes: number): string {
 
     const mb = bytes / (1024 * 1024);
 
+    // El espacio libre de un teléfono se lee en GB: «10.240 MB» no se entiende.
+    if (mb >= 1024) {
+        const gb = mb / 1024;
+
+        return `${gb.toLocaleString('es-AR', { maximumFractionDigits: gb < 10 ? 1 : 0 })} GB`;
+    }
+
     return `${mb.toLocaleString('es-AR', { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
 }
 

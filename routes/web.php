@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UsuariosController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,12 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::inertia('/', 'Biblioteca')->name('inicio');
+});
+
+Route::middleware(['auth', 'aprobado', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
+    Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
+    Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
 });
 
 require __DIR__.'/settings.php';

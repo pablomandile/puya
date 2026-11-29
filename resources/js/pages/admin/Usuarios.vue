@@ -1,0 +1,206 @@
+<script setup lang="ts">
+import { Head, Link, router } from '@inertiajs/vue3';
+import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useInitials } from '@/composables/useInitials';
+
+type Estado = 'pendiente' | 'aprobado' | 'bloqueado';
+
+type Usuario = {
+    id: number;
+    name: string;
+    email: string;
+    avatar: string | null;
+    rol: 'admin' | 'usuario';
+    estado: Estado;
+    desde: string | null;
+    esYo: boolean;
+};
+
+defineProps<{
+    usuarios: Usuario[];
+    filtro: Estado | null;
+    pendientes: number;
+}>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [{ title: 'Usuarios', href: UsuariosController.index() }],
+    },
+});
+
+const { getInitials } = useInitials();
+
+const filtros: { valor: Estado | null; texto: string }[] = [
+    { valor: null, texto: 'Todos' },
+    { valor: 'pendiente', texto: 'Pendientes' },
+    { valor: 'aprobado', texto: 'Aprobados' },
+    { valor: 'bloqueado', texto: 'Bloqueados' },
+];
+
+const etiquetaDeEstado: Record<Estado, string> = {
+    pendiente: 'Pendiente',
+    aprobado: 'Aprobado',
+    bloqueado: 'Bloqueado',
+};
+
+const cambiarEstado = (u: Usuario, estado: 'aprobado' | 'bloqueado') =>
+    router.patch(
+        UsuariosController.estado.url(u.id),
+        { estado },
+        { preserveScroll: true },
+    );
+
+const cambiarRol = (u: Usuario, rol: 'admin' | 'usuario') =>
+    router.patch(
+        UsuariosController.rol.url(u.id),
+        { rol },
+        { preserveScroll: true },
+    );
+
+const fecha = (iso: string | null) =>
+    iso
+        ? new Date(iso).toLocaleDateString('es-AR', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          })
+        : '';
+</script>
+
+<template>
+    <Head title="Usuarios" />
+
+    <div class="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+        <div>
+            <h1 class="text-xl font-semibold">Usuarios</h1>
+            <p class="text-sm text-muted-foreground">
+                Quién puede escuchar la biblioteca y quién la administra.
+                <template v-if="pendientes">
+                    Hay {{ pendientes }}
+                    {{ pendientes === 1 ? 'cuenta' : 'cuentas' }} esperando
+                    aprobación.
+                </template>
+            </p>
+        </div>
+
+        <nav class="flex flex-wrap gap-1" aria-label="Filtrar por estado">
+            <Button
+                v-for="f in filtros"
+                :key="f.texto"
+                size="sm"
+                :variant="filtro === f.valor ? 'secondary' : 'ghost'"
+                as-child
+            >
+                <Link
+                    :href="
+                        UsuariosController.index({
+                            query: f.valor ? { estado: f.valor } : {},
+                        })
+                    "
+                    preserve-state
+                >
+                    {{ f.texto }}
+                </Link>
+            </Button>
+        </nav>
+
+        <p
+            v-if="!usuarios.length"
+            class="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground"
+        >
+            No hay usuarios en este estado.
+        </p>
+
+        <ul v-else class="divide-y rounded-md border">
+            <li
+                v-for="u in usuarios"
+                :key="u.id"
+                class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4"
+                :data-test="`usuario-${u.id}`"
+            >
+                <div class="flex min-w-0 flex-1 basis-60 items-center gap-3">
+                    <Avatar class="size-9 shrink-0">
+                        <AvatarImage v-if="u.avatar" :src="u.avatar" alt="" />
+                        <AvatarFallback>{{
+                            getInitials(u.name)
+                        }}</AvatarFallback>
+                    </Avatar>
+                    <div class="min-w-0">
+                        <p class="truncate font-medium">
+                            {{ u.name }}
+                            <span
+                                v-if="u.esYo"
+                                class="font-normal text-muted-foreground"
+                                >(vos)</span
+                            >
+                        </p>
+                        <p class="truncate text-sm text-muted-foreground">
+                            {{ u.email }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            Entró por primera vez el {{ fecha(u.desde) }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <Badge
+                        :variant="
+                            u.estado === 'aprobado'
+                                ? 'secondary'
+                                : u.estado === 'pendiente'
+                                  ? 'default'
+                                  : 'destructive'
+                        "
+                    >
+                        {{ etiquetaDeEstado[u.estado] }}
+                    </Badge>
+                    <Badge v-if="u.rol === 'admin'" variant="outline">
+                        Admin
+                    </Badge>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-if="u.estado !== 'aprobado'"
+                        size="sm"
+                        @click="cambiarEstado(u, 'aprobado')"
+                    >
+                        {{
+                            u.estado === 'bloqueado' ? 'Desbloquear' : 'Aprobar'
+                        }}
+                    </Button>
+                    <Button
+                        v-if="u.estado !== 'bloqueado' && !u.esYo"
+                        size="sm"
+                        variant="ghost"
+                        @click="cambiarEstado(u, 'bloqueado')"
+                    >
+                        {{ u.estado === 'pendiente' ? 'Rechazar' : 'Bloquear' }}
+                    </Button>
+                    <template v-if="u.estado === 'aprobado'">
+                        <Button
+                            v-if="u.rol === 'usuario'"
+                            size="sm"
+                            variant="outline"
+                            @click="cambiarRol(u, 'admin')"
+                        >
+                            Hacer admin
+                        </Button>
+                        <Button
+                            v-else
+                            size="sm"
+                            variant="outline"
+                            @click="cambiarRol(u, 'usuario')"
+                        >
+                            Quitar admin
+                        </Button>
+                    </template>
+                </div>
+            </li>
+        </ul>
+    </div>
+</template>

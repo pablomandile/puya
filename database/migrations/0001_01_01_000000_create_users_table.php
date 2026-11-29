@@ -16,15 +16,15 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            // Sólo se entra con Google: nadie tiene contraseña.
+            $table->string('google_id')->nullable()->unique();
+            $table->string('avatar_url', 2048)->nullable();
+            $table->string('rol', 20)->default('usuario');
+            $table->string('estado', 20)->default('pendiente')->index();
+            $table->foreignId('aprobado_por')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('aprobado_en')->nullable();
             $table->rememberToken();
             $table->timestamps();
-        });
-
-        Schema::create('password_reset_tokens', function (Blueprint $table) {
-            $table->string('email')->primary();
-            $table->string('token');
-            $table->timestamp('created_at')->nullable();
         });
 
         Schema::create('sessions', function (Blueprint $table) {
@@ -43,7 +43,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('users');
-        Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }
 };

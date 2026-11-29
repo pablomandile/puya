@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\Aprobado;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SoloAdministrador;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,7 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            /*
+             * Con un preload por chunk el header `Link` pasó los 8 KB en otra app
+             * de este hosting y LiteSpeed lo cortó con un 500 sin nada en el log.
+             * Veinte alcanzan para lo que importa en la primera pintada.
+             */
+            AddLinkHeadersForPreloadedAssets::using(20),
+        ]);
+
+        $middleware->alias([
+            'aprobado' => Aprobado::class,
+            'admin' => SoloAdministrador::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

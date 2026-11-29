@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    /*
+     * Ingreso con Google, la única puerta de entrada. Sin credenciales, las rutas
+     * de /auth/google contestan 404 en vez de explotar con un error de Socialite.
+     */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
+    ],
+
 ];

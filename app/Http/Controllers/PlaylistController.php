@@ -1,0 +1,222 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Catalogo\FilaDePista;
+use App\Models\Playlist;
+use App\Models\PlaylistItem;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Las playlists. Todas públicas: cualquier aprobado las ve y las escucha, y
+ * cualquiera puede armar las suyas. Las edita su dueño o un admin.
+ *
+ * El checkbox de cada fila es de cada oyente (items_desmarcados): marcar y
+ * desmarcar lo puede hacer cualquiera, sobre cualquier playlist, y sólo le
+ * cambia a él.
+ */
+class PlaylistController extends Controller
+{
+    private const MAXIMO_POR_VEZ = 500;
+
+    public function show(Request $request, Playlist $playlist): Response
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        $playlist->load(['user:id,name', 'items.pista.album']);
+
+        $desmarcados = $usuario->desmarcados()
+            ->whereIn('playlist_items.id', $playlist->items->modelKeys())
+            ->pluck('playlist_items.id')
+            ->flip();
+
+        $items = $playlist->items->map(fn (PlaylistItem $i) => [
+            'item' => $i->id,
+            'marcada' => ! isset($desmarcados[$i->id]),
+            ...FilaDePista::de($i->pista),
+        ]);
+
+        return Inertia::render('playlists/Show', [
+            'playlist' => [
+                'id' => $playlist->id,
+                'nombre' => $playlist->nombre,
+                'descripcion' => $playlist->descripcion,
+                'autor' => $playlist->user->name,
+                'mia' => $playlist->user_id === $usuario->id,
+                'editable' => $playlist->laPuedeEditar($usuario),
+                'duracionTotal' => (int) $playlist->items->sum(fn (PlaylistItem $i) => $i->pista->duracion_seg),
+                // Un mosaico con las carátulas de los primeros álbumes distintos.
+                'portadas' => $items->pluck('album.portada')->filter()->unique()->take(4)->values(),
+            ],
+            'items' => $items,
+        ]);
+    }
+
+    /**
+     * Crea una playlist. Si vienen pistas («Nueva playlist…» desde el menú de
+     * un tema o un álbum) se le agregan y se vuelve a donde se estaba.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:100'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
+            'pistas' => ['nullable', 'array', 'max:'.self::MAXIMO_POR_VEZ],
+            'pistas.*' => ['integer', 'exists:pistas,id'],
+        ]);
+
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        $playlist = $usuario->playlists()->create([
+            'nombre' => $datos['nombre'],
+            'descripcion' => $datos['descripcion'] ?? null,
+        ]);
+
+        if (! empty($datos['pistas'])) {
+            $n = $playlist->agregar(array_values($datos['pistas']));
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con {$n} ".($n === 1 ? 'tema' : 'temas').'.']);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la playlist «{$playlist->nombre}»."]);
+
+        return redirect()->route('playlists.show', $playlist);
+    }
+
+    public function update(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $playlist->update($request->validate([
+            'nombre' => ['required', 'string', 'max:100'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
+        ]));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Se guardó la playlist.']);
+
+        return back();
+    }
+
+    public function destroy(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $playlist->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró la playlist «{$playlist->nombre}»."]);
+
+        return redirect()->route('inicio');
+    }
+
+    /** Agrega temas al final (un tema, o un álbum entero). */
+    public function agregar(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $datos = $request->validate([
+            'pistas' => ['required', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
+            'pistas.*' => ['integer', 'exists:pistas,id'],
+        ]);
+
+        $n = $playlist->agregar(array_values($datos['pistas']));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas")." a «{$playlist->nombre}»."]);
+
+        return back();
+    }
+
+    public function quitar(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $item->delete();
+
+        return back();
+    }
+
+    /**
+     * El orden nuevo, con todos los ítems de la playlist. Si falta o sobra
+     * alguno (alguien la editó en otra pestaña), se rechaza y la pantalla se
+     * vuelve a cargar con lo que hay.
+     */
+    public function ordenar(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $datos = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*' => ['integer', 'distinct'],
+        ]);
+
+        $nuevos = array_map('intval', $datos['items']);
+        $actuales = $playlist->items()->pluck('id')->all();
+
+        if (count($nuevos) !== count($actuales) || array_diff($nuevos, $actuales) !== []) {
+            throw ValidationException::withMessages([
+                'items' => 'La playlist cambió mientras la ordenabas. Volvé a intentarlo.',
+            ]);
+        }
+
+        DB::transaction(function () use ($nuevos) {
+            foreach ($nuevos as $posicion => $id) {
+                PlaylistItem::query()->whereKey($id)->update(['posicion' => $posicion + 1]);
+            }
+        });
+
+        $playlist->touch();
+
+        return back();
+    }
+
+    /** Marca o desmarca un tema, sólo para quien lo toca. */
+    public function marcar(Request $request, Playlist $playlist, PlaylistItem $item): JsonResponse
+    {
+        $marcada = $request->validate(['marcada' => ['required', 'boolean']])['marcada'];
+
+        $this->marcarPara($request, [$item->id], (bool) $marcada);
+
+        return response()->json(['marcada' => (bool) $marcada]);
+    }
+
+    /** El checkbox del encabezado: todos marcados o todos desmarcados. */
+    public function marcarTodos(Request $request, Playlist $playlist): JsonResponse
+    {
+        $marcada = (bool) $request->validate(['marcada' => ['required', 'boolean']])['marcada'];
+
+        $this->marcarPara($request, array_values(array_map('intval', $playlist->items()->pluck('id')->all())), $marcada);
+
+        return response()->json(['marcada' => $marcada]);
+    }
+
+    /**
+     * @param  list<int>  $items
+     */
+    private function marcarPara(Request $request, array $items, bool $marcada): void
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        if ($marcada) {
+            $usuario->desmarcados()->detach($items);
+        } else {
+            $usuario->desmarcados()->syncWithoutDetaching(
+                array_fill_keys($items, ['created_at' => now()]),
+            );
+        }
+    }
+
+    private function soloQuienLaEdita(Request $request, Playlist $playlist): void
+    {
+        abort_unless($playlist->laPuedeEditar($request->user()), 403, 'Esta playlist la edita su dueño o un admin.');
+    }
+}

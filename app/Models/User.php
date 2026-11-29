@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -71,6 +73,22 @@ class User extends Authenticatable
     public function aprobador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'aprobado_por');
+    }
+
+    /** @return HasMany<Playlist, $this> */
+    public function playlists(): HasMany
+    {
+        return $this->hasMany(Playlist::class);
+    }
+
+    /**
+     * Los temas de playlists que este oyente desmarcó para sí.
+     *
+     * @return BelongsToMany<PlaylistItem, $this>
+     */
+    public function desmarcados(): BelongsToMany
+    {
+        return $this->belongsToMany(PlaylistItem::class, 'items_desmarcados')->withPivot('created_at');
     }
 
     /** @param  Builder<User>  $query */

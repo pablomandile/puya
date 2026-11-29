@@ -21,6 +21,7 @@ import PistaController from '@/actions/App/Http/Controllers/PistaController';
 import Caratula from '@/components/Caratula.vue';
 import EditarAlbum from '@/components/catalogo/EditarAlbum.vue';
 import InformacionPista from '@/components/catalogo/InformacionPista.vue';
+import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useImportarDeLaNube } from '@/composables/useImportarDeLaNube';
@@ -292,6 +293,12 @@ const borrarPista = (p: PistaDetalle) => {
                         <Play v-else class="size-4 fill-current" />
                         {{ suenaEsteAlbum && sonando ? 'Pausa' : 'Reproducir' }}
                     </Button>
+                    <AgregarAPlaylist
+                        v-if="pistas.length"
+                        :pistas="pistas.map((p) => p.id)"
+                        :que="`el álbum ${album.titulo}`"
+                        con-texto
+                    />
                     <template v-if="esAdmin">
                         <Badge v-if="album.revisar" variant="outline">
                             Le faltaban tags: revisalo
@@ -462,6 +469,7 @@ const borrarPista = (p: PistaDetalle) => {
                 </span>
 
                 <div class="flex shrink-0 items-center">
+                    <AgregarAPlaylist :pistas="[p.id]" :que="p.titulo" />
                     <Button
                         size="icon"
                         variant="ghost"

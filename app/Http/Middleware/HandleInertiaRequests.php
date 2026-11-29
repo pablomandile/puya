@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Playlist;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -90,7 +92,37 @@ class HandleInertiaRequests extends Middleware
                     'esAdmin' => $request->user()->esAdmin(),
                 ] : null,
             ],
+            /*
+             * Las playlists de la barra lateral: las mías primero y después
+             * las de los demás. Sólo para quien ya puede escuchar; una closure,
+             * así una recarga parcial que no la pide no la calcula.
+             */
+            'playlists' => fn () => $this->playlists($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string}>
+     */
+    private function playlists(?User $usuario): array
+    {
+        if ($usuario === null || ! $usuario->estaAprobado()) {
+            return [];
+        }
+
+        return array_values(Playlist::query()
+            ->with('user:id,name')
+            ->orderByRaw('user_id = ? desc', [$usuario->id])
+            ->orderBy('nombre')
+            ->get()
+            ->map(fn (Playlist $p) => [
+                'id' => $p->id,
+                'nombre' => $p->nombre,
+                'mia' => $p->user_id === $usuario->id,
+                'editable' => $p->laPuedeEditar($usuario),
+                'autor' => $p->user->name,
+            ])
+            ->all());
     }
 }

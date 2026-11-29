@@ -8,6 +8,7 @@ import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosCon
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
+import NavPlaylists from '@/components/playlists/NavPlaylists.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -77,6 +78,7 @@ const administracion = computed<NavItem[]>(() =>
 
         <SidebarContent class="gap-2 py-2">
             <NavMain titulo="Biblioteca" :items="biblioteca" />
+            <NavPlaylists />
             <NavMain
                 v-if="administracion.length"
                 titulo="Administración"

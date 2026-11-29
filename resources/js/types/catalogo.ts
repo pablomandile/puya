@@ -65,6 +65,11 @@ export type FilaCancion = {
     duracion: number | null;
     /** Está sólo en la nube: se trae al darle play. */
     enLaNube: boolean;
+    /**
+     * En una playlist, el ítem: el mismo tema puede estar dos veces, y es el
+     * ítem (no la pista) lo que se desmarca y lo que suena.
+     */
+    item?: number;
     album: {
         id: number;
         titulo: string;
@@ -86,3 +91,29 @@ export type OrdenCanciones =
     | 'anio'
     | 'genero'
     | 'duracion';
+
+/** Un tema de una playlist, con el checkbox de quien la está mirando. */
+export type FilaDePlaylist = FilaCancion & {
+    item: number;
+    marcada: boolean;
+};
+
+/** Una playlist en la barra lateral y en el menú «Agregar a playlist». */
+export type ResumenPlaylist = {
+    id: number;
+    nombre: string;
+    mia: boolean;
+    editable: boolean;
+    autor: string;
+};
+
+export type PlaylistDetalle = {
+    id: number;
+    nombre: string;
+    descripcion: string | null;
+    autor: string;
+    mia: boolean;
+    editable: boolean;
+    duracionTotal: number;
+    portadas: string[];
+};

@@ -1,0 +1,232 @@
+<?php
+
+use App\Models\Album;
+use App\Models\Pista;
+use App\Models\Playlist;
+use App\Models\PlaylistItem;
+use App\Models\User;
+
+beforeEach(function () {
+    $this->duenio = User::factory()->create();
+    $this->otro = User::factory()->create();
+    $this->admin = User::factory()->admin()->create();
+    $this->album = Album::factory()->create();
+    $this->pistas = Pista::factory()->count(3)->for($this->album)->sequence(
+        ['titulo' => 'Uno', 'numero' => 1],
+        ['titulo' => 'Dos', 'numero' => 2],
+        ['titulo' => 'Tres', 'numero' => 3],
+    )->create();
+});
+
+/** Una playlist del dueño con las tres pistas, en orden. */
+function playlistConTemas(): Playlist
+{
+    $playlist = Playlist::factory()->for(test()->duenio)->create(['nombre' => 'Para el viaje']);
+    $playlist->agregar(test()->pistas->modelKeys());
+
+    return $playlist;
+}
+
+function titulosDe(Playlist $playlist): array
+{
+    return $playlist->items()->with('pista')->get()->pluck('pista.titulo')->all();
+}
+
+/* ---------- Crear y ver ---------- */
+
+test('cualquier aprobado crea una playlist y queda en la suya', function () {
+    $this->actingAs($this->otro)
+        ->post(route('playlists.store'), ['nombre' => 'Mis zambas'])
+        ->assertRedirect(route('playlists.show', Playlist::sole()));
+
+    expect(Playlist::sole()->user_id)->toBe($this->otro->id);
+});
+
+test('crear con temas (desde el menú de un tema) los agrega y vuelve', function () {
+    $this->actingAs($this->otro)
+        ->from(route('albums.show', $this->album))
+        ->post(route('playlists.store'), ['nombre' => 'Nueva', 'pistas' => [$this->pistas[2]->id, $this->pistas[0]->id]])
+        ->assertRedirect(route('albums.show', $this->album));
+
+    expect(titulosDe(Playlist::sole()))->toBe(['Tres', 'Uno']);
+});
+
+test('un pendiente no crea ni ve playlists', function () {
+    $playlist = playlistConTemas();
+    $pendiente = User::factory()->pendiente()->create();
+
+    $this->actingAs($pendiente)->post(route('playlists.store'), ['nombre' => 'X'])->assertRedirect(route('espera'));
+    $this->actingAs($pendiente)->get(route('playlists.show', $playlist))->assertRedirect(route('espera'));
+});
+
+test('todas son públicas: otro la ve y la escucha, pero no la edita', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->otro)
+        ->get(route('playlists.show', $playlist))
+        ->assertOk()
+        ->assertInertia(fn ($p) => $p
+            ->component('playlists/Show')
+            ->where('playlist.nombre', 'Para el viaje')
+            ->where('playlist.autor', $this->duenio->name)
+            ->where('playlist.editable', false)
+            ->where('playlist.mia', false)
+            ->has('items', 3)
+            ->where('items.0.titulo', 'Uno')
+            ->where('items.0.marcada', true)
+            ->where('items.0.album.id', $this->album->id));
+});
+
+test('la barra lateral recibe las playlists: las mías primero', function () {
+    Playlist::factory()->for($this->otro)->create(['nombre' => 'Aaa de otro']);
+    Playlist::factory()->for($this->duenio)->create(['nombre' => 'Zzz mía']);
+
+    $this->actingAs($this->duenio)
+        ->get(route('inicio'))
+        ->assertInertia(fn ($p) => $p
+            ->has('playlists', 2)
+            ->where('playlists.0.nombre', 'Zzz mía')
+            ->where('playlists.0.mia', true)
+            ->where('playlists.0.editable', true)
+            ->where('playlists.1.nombre', 'Aaa de otro')
+            ->where('playlists.1.editable', false));
+});
+
+/* ---------- Editar: el dueño o un admin ---------- */
+
+test('otro usuario no puede cambiarle nada', function () {
+    $playlist = playlistConTemas();
+    $item = $playlist->items()->first();
+
+    $this->actingAs($this->otro);
+    $this->patch(route('playlists.update', $playlist), ['nombre' => 'Mía'])->assertForbidden();
+    $this->post(route('playlists.agregar', $playlist), ['pistas' => [$this->pistas[0]->id]])->assertForbidden();
+    $this->delete(route('playlists.quitar', [$playlist, $item]))->assertForbidden();
+    $this->put(route('playlists.ordenar', $playlist), ['items' => $playlist->items()->pluck('id')->reverse()->values()->all()])->assertForbidden();
+    $this->delete(route('playlists.destroy', $playlist))->assertForbidden();
+
+    expect($playlist->fresh()->nombre)->toBe('Para el viaje')
+        ->and(titulosDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
+});
+
+test('el dueño la renombra y un admin también', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->duenio)->patch(route('playlists.update', $playlist), ['nombre' => 'Viaje largo'])->assertRedirect();
+    $this->actingAs($this->admin)->patch(route('playlists.update', $playlist), ['nombre' => 'Viaje corto', 'descripcion' => 'Para la ruta'])->assertRedirect();
+
+    expect($playlist->fresh())->nombre->toBe('Viaje corto')->descripcion->toBe('Para la ruta');
+});
+
+test('agregar suma al final, y el mismo tema puede estar dos veces', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregar', $playlist), ['pistas' => [$this->pistas[0]->id]])
+        ->assertRedirect();
+
+    expect(titulosDe($playlist))->toBe(['Uno', 'Dos', 'Tres', 'Uno']);
+});
+
+test('quitar saca ese ítem y no el otro igual', function () {
+    $playlist = playlistConTemas();
+    $playlist->agregar([$this->pistas[0]->id]);
+    $primerUno = $playlist->items()->first();
+
+    $this->actingAs($this->duenio)->delete(route('playlists.quitar', [$playlist, $primerUno]))->assertRedirect();
+
+    expect(titulosDe($playlist))->toBe(['Dos', 'Tres', 'Uno']);
+});
+
+test('un ítem de otra playlist no se puede quitar por esta', function () {
+    $playlist = playlistConTemas();
+    $ajeno = Playlist::factory()->for($this->duenio)->create();
+    $ajeno->agregar([$this->pistas[0]->id]);
+
+    $this->actingAs($this->duenio)
+        ->delete(route('playlists.quitar', [$playlist, $ajeno->items()->first()]))
+        ->assertNotFound();
+});
+
+test('reordenar guarda el orden nuevo', function () {
+    $playlist = playlistConTemas();
+    [$uno, $dos, $tres] = $playlist->items()->pluck('id')->all();
+
+    $this->actingAs($this->duenio)
+        ->put(route('playlists.ordenar', $playlist), ['items' => [$tres, $uno, $dos]])
+        ->assertRedirect();
+
+    expect(titulosDe($playlist))->toBe(['Tres', 'Uno', 'Dos']);
+});
+
+test('reordenar con ítems que faltan o sobran se rechaza', function () {
+    $playlist = playlistConTemas();
+    [$uno, $dos] = $playlist->items()->pluck('id')->all();
+    $ajeno = Playlist::factory()->create();
+    $ajeno->agregar([$this->pistas[0]->id]);
+
+    $this->actingAs($this->duenio)
+        ->put(route('playlists.ordenar', $playlist), ['items' => [$dos, $uno]])
+        ->assertSessionHasErrors('items');
+    $this->actingAs($this->duenio)
+        ->put(route('playlists.ordenar', $playlist), ['items' => [$dos, $uno, $ajeno->items()->value('id')]])
+        ->assertSessionHasErrors('items');
+
+    expect(titulosDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
+});
+
+test('borrar la playlist se lleva sus ítems y los desmarcados', function () {
+    $playlist = playlistConTemas();
+    $this->actingAs($this->otro)->putJson(route('playlists.marcarTodos', $playlist), ['marcada' => false])->assertOk();
+
+    $this->actingAs($this->duenio)->delete(route('playlists.destroy', $playlist))->assertRedirect(route('inicio'));
+
+    expect(PlaylistItem::count())->toBe(0)
+        ->and($this->otro->desmarcados()->count())->toBe(0);
+});
+
+test('si se borra una pista del catálogo, sale de las playlists', function () {
+    $playlist = playlistConTemas();
+
+    $this->pistas[1]->delete();
+
+    expect(titulosDe($playlist))->toBe(['Uno', 'Tres']);
+});
+
+/* ---------- El checkbox: de cada oyente ---------- */
+
+test('lo que desmarca uno no le cambia nada a otro', function () {
+    $playlist = playlistConTemas();
+    $dos = $playlist->items()->skip(1)->first();
+
+    // Cualquiera marca y desmarca, aunque la playlist no sea suya.
+    $this->actingAs($this->otro)
+        ->putJson(route('playlists.marcar', [$playlist, $dos]), ['marcada' => false])
+        ->assertOk()
+        ->assertJson(['marcada' => false]);
+
+    $this->actingAs($this->otro)->get(route('playlists.show', $playlist))
+        ->assertInertia(fn ($p) => $p->where('items.1.marcada', false)->where('items.0.marcada', true));
+
+    $this->actingAs($this->duenio)->get(route('playlists.show', $playlist))
+        ->assertInertia(fn ($p) => $p->where('items.1.marcada', true));
+
+    // Volver a marcarlo, y marcar dos veces seguidas, no rompe nada.
+    $this->actingAs($this->otro)->putJson(route('playlists.marcar', [$playlist, $dos]), ['marcada' => true])->assertOk();
+    $this->actingAs($this->otro)->putJson(route('playlists.marcar', [$playlist, $dos]), ['marcada' => true])->assertOk();
+    expect($this->otro->desmarcados()->count())->toBe(0);
+});
+
+test('el checkbox del encabezado desmarca y marca todos', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->otro)->putJson(route('playlists.marcarTodos', $playlist), ['marcada' => false])->assertOk();
+    expect($this->otro->desmarcados()->count())->toBe(3);
+
+    // Desmarcar todos otra vez no duplica.
+    $this->actingAs($this->otro)->putJson(route('playlists.marcarTodos', $playlist), ['marcada' => false])->assertOk();
+    expect($this->otro->desmarcados()->count())->toBe(3);
+
+    $this->actingAs($this->otro)->putJson(route('playlists.marcarTodos', $playlist), ['marcada' => true])->assertOk();
+    expect($this->otro->desmarcados()->count())->toBe(0);
+});

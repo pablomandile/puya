@@ -1,5 +1,6 @@
 import type { Directive } from 'vue';
 import type { Auth } from '@/types/auth';
+import type { ResumenPlaylist } from '@/types/catalogo';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -19,6 +20,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            /** Las de la barra lateral: las mías primero. */
+            playlists: ResumenPlaylist[];
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

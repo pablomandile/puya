@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
 use App\Http\Controllers\PistaController;
+use App\Http\Controllers\PlaylistController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -46,6 +47,21 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     // Darle play a algo que está sólo en la nube lo trae al servidor.
     Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->name('pistas.traer');
     Route::get('pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
+
+    // Playlists: todas públicas. Cualquiera arma las suyas; el controlador
+    // deja editar sólo al dueño o a un admin. El checkbox es de cada oyente.
+    Route::post('playlists', [PlaylistController::class, 'store'])->name('playlists.store');
+    Route::get('playlists/{playlist}', [PlaylistController::class, 'show'])->name('playlists.show');
+    Route::patch('playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');
+    Route::delete('playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
+    Route::post('playlists/{playlist}/pistas', [PlaylistController::class, 'agregar'])->name('playlists.agregar');
+    Route::put('playlists/{playlist}/orden', [PlaylistController::class, 'ordenar'])->name('playlists.ordenar');
+    Route::put('playlists/{playlist}/marcas', [PlaylistController::class, 'marcarTodos'])->name('playlists.marcarTodos');
+
+    Route::scopeBindings()->group(function () {
+        Route::delete('playlists/{playlist}/items/{item}', [PlaylistController::class, 'quitar'])->name('playlists.quitar');
+        Route::put('playlists/{playlist}/items/{item}/marca', [PlaylistController::class, 'marcar'])->name('playlists.marcar');
+    });
 });
 
 // Administrar: subir, corregir y borrar el catálogo, y decidir quién entra.

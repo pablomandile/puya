@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import AppSidebar from '@/components/AppSidebar.vue';
 import BarraSuperior from '@/components/BarraSuperior.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
@@ -38,6 +39,7 @@ const sidebarAbierta = usePage().props.sidebarOpen;
             </nav>
             <slot />
         </SidebarInset>
+        <NuevaPlaylist />
         <Toaster />
     </SidebarProvider>
 </template>

@@ -8,6 +8,7 @@ import {
     Loader2,
     Play,
 } from '@lucide/vue';
+import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { useReproductor } from '@/composables/useReproductor';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion } from '@/lib/formato';
@@ -118,6 +119,12 @@ const reproducirDesde = (i: number) => {
                     </button>
                     <template v-else>{{ c.titulo }}</template>
                 </th>
+                <th
+                    scope="col"
+                    class="sticky top-16 z-10 w-10 border-b bg-background/95 backdrop-blur"
+                >
+                    <span class="sr-only">Agregar a playlist</span>
+                </th>
             </tr>
         </thead>
         <tbody :id="idDelCuerpo">
@@ -214,6 +221,11 @@ const reproducirDesde = (i: number) => {
                     class="px-3 py-1.5 text-right text-muted-foreground tabular-nums"
                 >
                     {{ duracion(p.duracion) }}
+                </td>
+                <td
+                    class="py-0.5 text-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                >
+                    <AgregarAPlaylist :pistas="[p.id]" :que="p.titulo" />
                 </td>
             </tr>
         </tbody>

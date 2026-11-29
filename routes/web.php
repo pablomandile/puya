@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\SubirController;
 use App\Http\Controllers\Admin\UsuariosController;
+use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
+use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\PistaController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,14 +29,31 @@ Route::middleware('auth')->group(function () {
     Route::get('espera', [SesionController::class, 'espera'])->name('espera');
 });
 
+// Escuchar: cualquier usuario aprobado.
 Route::middleware(['auth', 'aprobado'])->group(function () {
-    Route::inertia('/', 'Biblioteca')->name('inicio');
+    Route::get('/', [BibliotecaController::class, 'index'])->name('inicio');
+
+    Route::get('albums/{album}', [AlbumController::class, 'show'])->name('albums.show');
+    Route::get('albums/{album}/portada', [AlbumController::class, 'portada'])->name('albums.portada');
 });
 
-Route::middleware(['auth', 'aprobado', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
-    Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
-    Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
+// Administrar: subir, corregir y borrar el catálogo, y decidir quién entra.
+Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
+    Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
+    Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
+    Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
+
+    Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
+    Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('subir', [SubirController::class, 'index'])->name('subir');
+        Route::post('subir', [SubirController::class, 'store'])->name('subir.store');
+
+        Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
+        Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
+        Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
+    });
 });
 
 require __DIR__.'/settings.php';

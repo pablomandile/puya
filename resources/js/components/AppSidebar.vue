@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Library, Users } from '@lucide/vue';
+import { Library, Upload, Users } from '@lucide/vue';
 import { computed } from 'vue';
+import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -23,7 +24,18 @@ const page = usePage();
 const mainNavItems = computed<NavItem[]>(() => [
     { title: 'Biblioteca', href: inicio(), icon: Library },
     ...(page.props.auth.user?.esAdmin
-        ? [{ title: 'Usuarios', href: UsuariosController.index(), icon: Users }]
+        ? [
+              {
+                  title: 'Subir CD',
+                  href: SubirController.index(),
+                  icon: Upload,
+              },
+              {
+                  title: 'Usuarios',
+                  href: UsuariosController.index(),
+                  icon: Users,
+              },
+          ]
         : []),
 ]);
 </script>

@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Catalogo\NormalizarImagen;
+use App\Models\Album;
+use App\Models\Pista;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+class AlbumController extends Controller
+{
+    public function show(Album $album): Response
+    {
+        $album->load('pistas');
+
+        return Inertia::render('albums/Show', [
+            'album' => [
+                'id' => $album->id,
+                'titulo' => $album->titulo,
+                'interprete' => $album->interprete,
+                'anio' => $album->anio,
+                'genero' => $album->genero,
+                'portada' => $album->urlPortada(),
+                'portadaManual' => $album->portada_origen === Album::PORTADA_MANUAL,
+                'revisar' => $album->revisar,
+                'duracionTotal' => (int) $album->pistas->sum('duracion_seg'),
+            ],
+            'pistas' => $album->pistas->map(fn (Pista $p) => [
+                'id' => $p->id,
+                'titulo' => $p->titulo,
+                'interprete' => $p->interprete,
+                'compositor' => $p->compositor,
+                'numero' => $p->numero,
+                'disco' => $p->disco,
+                'anio' => $p->anio,
+                'genero' => $p->genero,
+                'duracion' => $p->duracion_seg,
+                'bitrate' => $p->bitrate,
+                'tamanio' => $p->tamanio,
+                'nombreOriginal' => $p->nombre_original,
+                'tags' => $p->tags ?? [],
+                'editada' => $p->tags_editados_en !== null,
+            ]),
+        ]);
+    }
+
+    public function update(Request $request, Album $album): RedirectResponse
+    {
+        $datos = $request->validate([
+            'titulo' => ['required', 'string', 'max:255'],
+            'interprete' => ['nullable', 'string', 'max:255'],
+            'anio' => ['nullable', 'integer', 'between:1800,2100'],
+            'genero' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $clave = Album::claveDe($datos['titulo'], $datos['interprete'] ?? null);
+
+        // Dos álbumes con el mismo título e intérprete se confundirían al subir más pistas.
+        if (Album::query()->where('clave', $clave)->whereKeyNot($album->id)->exists()) {
+            return back()->withErrors(['titulo' => 'Ya hay otro álbum con ese título e intérprete.']);
+        }
+
+        $album->fill($datos);
+        $album->clave = $clave;
+        // Si un admin lo guardó, ya lo miró.
+        $album->revisar = false;
+        $album->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Álbum actualizado.']);
+
+        return back();
+    }
+
+    public function destroy(Album $album): RedirectResponse
+    {
+        $titulo = $album->titulo;
+        $album->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró «{$titulo}»."]);
+
+        return to_route('inicio');
+    }
+
+    /**
+     * La carátula. Fuera del docroot como el audio: la biblioteca es privada.
+     */
+    public function portada(Album $album): BinaryFileResponse
+    {
+        abort_unless($album->portada && Storage::disk('local')->exists($album->portada), 404);
+
+        return response()->file(Storage::disk('local')->path($album->portada), [
+            'Content-Type' => 'image/jpeg',
+            // La URL lleva ?v= con la fecha del álbum: se puede cachear fuerte.
+            'Cache-Control' => 'private, max-age=604800',
+        ]);
+    }
+
+    /**
+     * Cambiar la carátula a mano. Queda como «manual» y ninguna subida
+     * posterior la pisa.
+     */
+    public function subirPortada(Request $request, Album $album, NormalizarImagen $normalizar): RedirectResponse
+    {
+        $request->validate([
+            'imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], [
+            'imagen.image' => 'El archivo tiene que ser una imagen.',
+            'imagen.mimes' => 'Tiene que ser un jpg, un png o un webp.',
+            'imagen.max' => 'La imagen no puede pesar más de 8 MB.',
+        ]);
+
+        $archivo = $request->file('imagen');
+        $jpg = $archivo instanceof UploadedFile
+            ? $normalizar((string) file_get_contents((string) $archivo->getRealPath()))
+            : null;
+
+        if ($jpg === null) {
+            return back()->withErrors(['imagen' => 'No pude leer esa imagen. Probá con otra.']);
+        }
+
+        $ruta = "portadas/album-{$album->id}.jpg";
+        Storage::disk('local')->put($ruta, $jpg);
+
+        $album->forceFill([
+            'portada' => $ruta,
+            'portada_origen' => Album::PORTADA_MANUAL,
+        ]);
+        // Aunque la ruta sea la misma, la fecha cambia el ?v= de la URL.
+        $album->touch();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Carátula actualizada.']);
+
+        return back();
+    }
+}

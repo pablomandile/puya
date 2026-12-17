@@ -23,8 +23,11 @@ class TraerPista
 
     public const ERROR = 'error';
 
-    /** Después de esto, una copia temporal que nadie borró se da por abandonada. */
-    public const HORAS_DE_UNA_TEMPORAL = 6;
+    /**
+     * Después de esto, una copia temporal que nadie borró se da por abandonada.
+     * Sobra: una copia vive lo que tarda en bajarse una pista.
+     */
+    public const HORAS_DE_UNA_TEMPORAL = 2;
 
     public function __invoke(Pista $pista): string
     {
@@ -72,7 +75,7 @@ class TraerPista
     /**
      * Trae la pista a una copia temporal, sólo para descargarla: no pasa a
      * estar «en el servidor» y quien la pidió la borra apenas terminó (y, por
-     * si nadie lo hace, se barre a las pocas horas).
+     * si nadie lo hace, la barre el middleware BarrerTemporales).
      *
      * Si ya está en el servidor no hace falta nada: se descarga de ahí.
      */
@@ -120,8 +123,11 @@ class TraerPista
         Storage::disk('local')->delete($pista->archivoTemporal());
     }
 
-    /** Las copias temporales que nadie borró (se cortó la descarga, se cerró la pestaña). */
-    private function barrerTemporalesViejos(): void
+    /**
+     * Las copias temporales que nadie borró (se cortó la descarga, se cerró la
+     * pestaña), y los `.parcial` de una bajada que se murió a la mitad.
+     */
+    public function barrerTemporalesViejos(): void
     {
         $disco = Storage::disk('local');
         $limite = now()->subHours(self::HORAS_DE_UNA_TEMPORAL)->getTimestamp();

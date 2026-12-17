@@ -201,7 +201,12 @@ const enElServerConCopia = computed(() =>
     props.pistas.filter((p) => p.enNube && enElServer(p)),
 );
 
-const { estados: estadosDeTraer, traer, traerTemporal } = useTraerDeLaNube();
+const {
+    estados: estadosDeTraer,
+    traer,
+    traerTemporal,
+    borrarTemporal,
+} = useTraerDeLaNube();
 const trayendo = ref(false);
 const avanceDeTraer = ref(0);
 
@@ -248,6 +253,9 @@ const descargarAlbum = async () => {
 
     if (fallidas) {
         errorDelZip.value = `No se pudieron traer ${fallidas} pistas de la nube. Probá de nuevo en un rato.`;
+
+        // Sin ZIP, las copias que sí se prepararon no sirven: que no queden.
+        await Promise.all(soloEnLaNube.value.map((p) => borrarTemporal(p.id)));
 
         return;
     }

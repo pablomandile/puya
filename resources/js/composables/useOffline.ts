@@ -1,7 +1,6 @@
 import { reactive, ref } from 'vue';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
-import { pedirJson } from '@/lib/http';
 import { dispositivo } from '@/routes';
 import type { FilaCancion } from '@/types/catalogo';
 
@@ -165,7 +164,7 @@ async function pedirPersistencia(): Promise<void> {
     }
 }
 
-const { traerTemporal } = useTraerDeLaNube();
+const { traerTemporal, borrarTemporal } = useTraerDeLaNube();
 
 /**
  * Baja una pista y la guarda, con el porcentaje en `progreso`.
@@ -184,6 +183,7 @@ async function guardar(pista: FilaCancion): Promise<boolean> {
     }
 
     progreso[id] = 'Preparando…';
+    // Si se pidió una copia temporal (salga bien o mal), hay que pedir que se borre.
     let temporal = false;
 
     try {
@@ -192,6 +192,7 @@ async function guardar(pista: FilaCancion): Promise<boolean> {
         if (res.status === 202) {
             await res.body?.cancel();
             progreso[id] = 'Trayendo de la nube…';
+            temporal = true;
 
             if (!(await traerTemporal(id))) {
                 progreso[id] = 'No se pudo traer de la nube.';
@@ -199,7 +200,6 @@ async function guardar(pista: FilaCancion): Promise<boolean> {
                 return false;
             }
 
-            temporal = true;
             res = await fetch(urlAudio(id));
         }
 
@@ -282,9 +282,7 @@ async function guardar(pista: FilaCancion): Promise<boolean> {
     } finally {
         if (temporal) {
             // La copia temporal era sólo para esto: que no quede en el servidor.
-            void pedirJson(AudioController.borrarTemporal.url(id), {
-                method: 'DELETE',
-            }).catch(() => {});
+            void borrarTemporal(id);
         }
     }
 }

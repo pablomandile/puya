@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\Aprobado;
+use App\Http\Middleware\BarrerTemporales;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SoloAdministrador;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
              * Veinte alcanzan para lo que importa en la primera pintada.
              */
             AddLinkHeadersForPreloadedAssets::using(20),
+            BarrerTemporales::class,
         ]);
 
         $middleware->alias([

@@ -118,6 +118,21 @@ async function traerTemporal(id: number): Promise<boolean> {
     return false;
 }
 
+/**
+ * Que el servidor borre la copia temporal. Se pide también cuando traerla
+ * falló: si la nube la termina de mandar después de que dejamos de esperar,
+ * así no queda. Si el pedido no llega, la barre el servidor solo.
+ */
+async function borrarTemporal(id: number): Promise<void> {
+    try {
+        await pedirJson(AudioController.borrarTemporal.url(id), {
+            method: 'DELETE',
+        });
+    } catch {
+        // Sin red: queda para el barrido del servidor.
+    }
+}
+
 export function useTraerDeLaNube() {
-    return { estados, traer, traerTemporal };
+    return { estados, traer, traerTemporal, borrarTemporal };
 }

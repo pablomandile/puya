@@ -209,3 +209,35 @@ test('las copias temporales abandonadas se barren solas', function () {
     expect($vieja->tieneTemporal())->toBeFalse()
         ->and($nueva->tieneTemporal())->toBeTrue();
 });
+
+test('las copias abandonadas se barren con cualquier pedido, aunque nadie prepare otra', function () {
+    $disco = Storage::disk('local');
+    $vieja = now()->subHours(3)->getTimestamp();
+
+    // Una copia que nadie borró, un .parcial de una bajada que se murió y una recién hecha.
+    $disco->put('temporal/pista-1.mp3', 'audio');
+    $disco->put('temporal/pista-2.mp3.parcial', 'medio audio');
+    $disco->put('temporal/pista-3.mp3', 'audio nuevo');
+    touch($disco->path('temporal/pista-1.mp3'), $vieja);
+    touch($disco->path('temporal/pista-2.mp3.parcial'), $vieja);
+
+    $this->actingAs($this->usuario)->get(route('inicio'))->assertOk();
+
+    expect($disco->allFiles('temporal'))->toBe(['temporal/pista-3.mp3']);
+});
+
+test('el barrido corre a lo sumo cada diez minutos', function () {
+    $disco = Storage::disk('local');
+    $this->actingAs($this->usuario)->get(route('inicio'))->assertOk();
+
+    $disco->put('temporal/pista-1.mp3', 'audio');
+    touch($disco->path('temporal/pista-1.mp3'), now()->subHours(3)->getTimestamp());
+
+    // Recién se barrió: este pedido no vuelve a mirar el disco.
+    $this->actingAs($this->usuario)->get(route('inicio'))->assertOk();
+    expect($disco->exists('temporal/pista-1.mp3'))->toBeTrue();
+
+    $this->travel(11)->minutes();
+    $this->actingAs($this->usuario)->get(route('inicio'))->assertOk();
+    expect($disco->exists('temporal/pista-1.mp3'))->toBeFalse();
+});

@@ -97,6 +97,8 @@ export type TemaDePlaylist = FilaCancion & {
     tipo: 'tema';
     item: number;
     marcada: boolean;
+    /** Su álbum está habilitado para quien mira. Si no, aparece en gris y no suena. */
+    escuchable: boolean;
 };
 
 /**
@@ -125,6 +127,8 @@ export type ResumenPlaylist = {
     mia: boolean;
     editable: boolean;
     autor: string;
+    /** No está en ningún lugar: la ven sólo su dueño y los admins. */
+    privada: boolean;
 };
 
 export type PlaylistDetalle = {
@@ -144,6 +148,10 @@ export type PlaylistDetalle = {
 export type ResumenScript = {
     id: number;
     nombre: string;
+    /** No está en ningún lugar: lo ven sólo su dueño y los admins. */
+    privado: boolean;
+    /** Quien mira lo puede cambiar (y soltarle playlists encima). */
+    editable: boolean;
 };
 
 export type ScriptDetalle = {
@@ -153,8 +161,9 @@ export type ScriptDetalle = {
     notasFin: string | null;
     autor: string;
     actualizado: string | null;
-    /** Quien mira es editor o admin. */
+    /** Lo puede cambiar quien mira: su dueño, un admin o un editor. */
     editable: boolean;
+    mio: boolean;
     duracionTotal: number;
     temas: number;
 };

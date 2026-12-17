@@ -29,7 +29,11 @@ function pistaSubida(string $titulo = 'Zamba', int $numero = 1, int $frames = 40
         'archivo' => Mp3DePrueba::crear(['title' => $titulo, 'artist' => 'Ana', 'album' => 'El disco', 'track_number' => (string) $numero], frames: $frames),
     ], ['Accept' => 'application/json'])->assertSuccessful();
 
-    return Pista::query()->where('titulo', $titulo)->sole();
+    $pista = Pista::query()->where('titulo', $titulo)->sole();
+    // Habilitada en el lugar del oyente: lo que se prueba acá es el audio.
+    enLugar(test()->usuario, $pista->album);
+
+    return $pista;
 }
 
 /** Una pista importada de una «nube» local, que todavía no se trajo. */
@@ -42,7 +46,10 @@ function pistaEnLaNube(string $nombre = '01 - Vidala.mp3', int $frames = 300): P
     $fuente = Fuente::firstOrCreate(['nombre' => 'Nube'], ['tipo' => Fuente::TIPO_LOCAL, 'ruta' => test()->nube]);
     test()->actingAs(test()->admin)->postJson(route('admin.nube.importar', $fuente), ['carpeta' => 'CD'])->assertOk();
 
-    return Pista::query()->where('nombre_original', $nombre)->sole();
+    $pista = Pista::query()->where('nombre_original', $nombre)->sole();
+    enLugar(test()->usuario, $pista->album);
+
+    return $pista;
 }
 
 test('el audio entero sale con 200 y anuncia que acepta rangos', function () {
@@ -56,6 +63,18 @@ test('el audio entero sale con 200 y anuncia que acepta rangos', function () {
         ->assertHeader('Accept-Ranges', 'bytes')
         ->assertHeader('Content-Length', (string) strlen($bytes));
     expect($res->streamedContent())->toBe($bytes);
+});
+
+test('el audio de un álbum que no está en sus lugares no existe para él', function () {
+    $pista = pistaSubida();
+    $pista->album->lugares()->detach();
+
+    $this->actingAs($this->usuario)->get(route('pistas.audio', $pista))->assertNotFound();
+    $this->actingAs($this->usuario)->postJson(route('pistas.traer', $pista))->assertNotFound();
+    $this->actingAs($this->usuario)->getJson(route('pistas.estado', $pista))->assertNotFound();
+
+    // El admin escucha todo.
+    $this->actingAs($this->admin)->get(route('pistas.audio', $pista))->assertOk();
 });
 
 test('con Range contesta 206 con el pedazo pedido: así se puede adelantar', function () {

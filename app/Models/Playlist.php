@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SeHabilitaEnLugares;
 use Carbon\CarbonImmutable;
 use Database\Factories\PlaylistFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,8 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Una playlist. Todas son públicas: cualquier aprobado la ve y la escucha; la
- * edita su dueño, un editor o un admin.
+ * Una playlist. La ven su dueño, los admins y quienes pertenecen a algún lugar
+ * donde un admin la habilitó; la edita su dueño, un admin o un editor que la ve.
  *
  * @property int $id
  * @property int $user_id
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\DB;
 class Playlist extends Model
 {
     /** @use HasFactory<PlaylistFactory> */
-    use HasFactory;
+    use HasFactory, SeHabilitaEnLugares;
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
@@ -40,10 +41,16 @@ class Playlist extends Model
         return $this->hasMany(PlaylistItem::class)->orderBy('posicion')->orderBy('id');
     }
 
-    /** Su dueño, un editor o un admin. */
+    /** Su dueño, un admin, o un editor que la puede ver. */
     public function laPuedeEditar(?User $user): bool
     {
-        return $user !== null && ($user->id === $this->user_id || $user->esEditor());
+        if ($user === null || ! $user->estaAprobado()) {
+            return false;
+        }
+
+        return $user->id === $this->user_id
+            || $user->esAdmin()
+            || ($user->esEditor() && $this->esVisiblePara($user));
     }
 
     /**

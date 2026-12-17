@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Catalogo\FilaDePista;
+use App\Lugares\Habilitar;
+use App\Lugares\LugaresDeItem;
 use App\Models\Album;
 use App\Models\Pista;
 use App\Models\Playlist;
@@ -17,8 +19,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Las playlists. Todas públicas: cualquier aprobado las ve y las escucha, y
- * cualquiera puede armar las suyas. Las edita su dueño, un editor o un admin.
+ * Las playlists. Cualquiera arma las suyas; las ven su dueño, los admins y los
+ * lugares donde un admin la habilitó. Las edita su dueño, un admin o un editor
+ * que la ve.
  *
  * Además de temas, una playlist puede tener pausas: un silencio de la duración
  * que se elija, sin archivo de audio.
@@ -40,12 +43,25 @@ class PlaylistController extends Controller
     /** La nota de una pausa: un renglón corto. */
     private const MAXIMO_DE_UNA_NOTA = 120;
 
+    /** Lo que ve un coordinador o un editor al crear algo que nadie más ve todavía. */
+    public const AVISO_PRIVADA = 'La ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.';
+
     public function show(Request $request, Playlist $playlist): Response
     {
-        /** @var User $usuario */
-        $usuario = $request->user();
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
 
         $playlist->load(['user:id,name', 'items.pista.album']);
+
+        /*
+         * Un tema de un álbum que no está habilitado en sus lugares (lo sumó
+         * alguien que sí lo ve) aparece, pero no suena: queda en gris.
+         */
+        $escuchables = Album::query()
+            ->visiblesPara($usuario)
+            ->whereIn('id', $playlist->items->pluck('pista.album_id')->filter()->unique()->values())
+            ->pluck('id')
+            ->flip();
 
         $desmarcados = $usuario->desmarcados()
             ->whereIn('playlist_items.id', $playlist->items->modelKeys())
@@ -63,6 +79,7 @@ class PlaylistController extends Controller
             'tipo' => 'tema',
             'item' => $i->id,
             'marcada' => ! isset($desmarcados[$i->id]),
+            'escuchable' => isset($escuchables[$i->pista->album_id]),
             ...FilaDePista::de($i->pista),
         ]);
 
@@ -81,6 +98,7 @@ class PlaylistController extends Controller
                 'portadas' => $items->pluck('album.portada')->filter()->unique()->take(4)->values(),
             ],
             'items' => $items,
+            'lugares' => fn () => LugaresDeItem::de($playlist, $usuario),
         ]);
     }
 
@@ -97,22 +115,25 @@ class PlaylistController extends Controller
             'pistas.*' => ['integer', 'exists:pistas,id'],
         ]);
 
-        /** @var User $usuario */
-        $usuario = $request->user();
+        $usuario = $this->usuario($request);
+        $pistas = $this->soloEscuchables($usuario, array_values(array_map(intval(...), $datos['pistas'] ?? [])));
 
         $playlist = $usuario->playlists()->create([
             'nombre' => $datos['nombre'],
             'descripcion' => $datos['descripcion'] ?? null,
         ]);
 
-        if (! empty($datos['pistas'])) {
-            $n = $playlist->agregar(array_values($datos['pistas']));
-            Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con {$n} ".($n === 1 ? 'tema' : 'temas').'.']);
+        // Nueva, no está en ningún lugar: quien no es admin tiene que saberlo.
+        $privada = $usuario->esAdmin() ? '' : ' '.self::AVISO_PRIVADA;
+
+        if ($pistas !== []) {
+            $n = $playlist->agregar($pistas);
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con {$n} ".($n === 1 ? 'tema' : 'temas').'.'.$privada]);
 
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la playlist «{$playlist->nombre}»."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la playlist «{$playlist->nombre}».".$privada]);
 
         return redirect()->route('playlists.show', $playlist);
     }
@@ -147,7 +168,7 @@ class PlaylistController extends Controller
      * entero (`album`, en el orden del disco). Lo usan el menú «Agregar a
      * playlist» y arrastrar canciones o álbumes sobre una playlist.
      */
-    public function agregar(Request $request, Playlist $playlist): RedirectResponse
+    public function agregar(Request $request, Playlist $playlist, Habilitar $habilitar): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);
 
@@ -155,10 +176,21 @@ class PlaylistController extends Controller
 
         $n = $playlist->agregar($pistas);
 
+        /*
+         * Si la suma un admin a una playlist que ya está en lugares, sus álbumes
+         * se habilitan ahí también. Si la suma otro, no: eso lo decide un admin.
+         */
+        $sumados = $this->usuario($request)->esAdmin() ? $habilitar->completar($playlist) : 0;
+
         $temas = $n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas";
         $de = $album ? " de «{$album->titulo}»" : '';
+        $tambien = match ($sumados) {
+            0 => '',
+            1 => ' Su álbum se habilitó en los lugares de la playlist.',
+            default => " Sus {$sumados} álbumes se habilitaron en los lugares de la playlist.",
+        };
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "{$temas}{$de} a «{$playlist->nombre}»."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$temas}{$de} a «{$playlist->nombre}».{$tambien}"]);
 
         return back();
     }
@@ -202,8 +234,10 @@ class PlaylistController extends Controller
             'pistas.*' => ['integer', 'exists:pistas,id'],
         ]);
 
+        $usuario = $this->usuario($request);
+
         if (isset($datos['album'])) {
-            $album = Album::query()->findOrFail((int) $datos['album']);
+            $album = Album::query()->visiblesPara($usuario)->findOrFail((int) $datos['album']);
             $pistas = array_values($album->pistas()->pluck('id')->map(fn ($id) => (int) $id)->all());
 
             if ($pistas === []) {
@@ -213,7 +247,30 @@ class PlaylistController extends Controller
             return [$pistas, $album];
         }
 
-        return [array_values(array_map('intval', $datos['pistas'])), null];
+        $pistas = array_values(array_map('intval', $datos['pistas']));
+
+        if (count($this->soloEscuchables($usuario, $pistas)) !== count($pistas)) {
+            throw ValidationException::withMessages(['pistas' => 'Alguno de esos temas no está habilitado para vos.']);
+        }
+
+        return [$pistas, null];
+    }
+
+    /**
+     * Las que puede escuchar, en el mismo orden (y con las repetidas).
+     *
+     * @param  list<int>  $pistas
+     * @return list<int>
+     */
+    private function soloEscuchables(User $usuario, array $pistas): array
+    {
+        if ($pistas === [] || $usuario->esAdmin()) {
+            return $pistas;
+        }
+
+        $si = Pista::query()->escuchablesPara($usuario)->whereKey(array_unique($pistas))->pluck('id')->flip();
+
+        return array_values(array_filter($pistas, fn (int $id) => isset($si[$id])));
     }
 
     /** Una pausa (un silencio de `segundos`, con su nota) después de un ítem, o al final. */
@@ -311,6 +368,8 @@ class PlaylistController extends Controller
     /** Marca o desmarca un tema, sólo para quien lo toca. */
     public function marcar(Request $request, Playlist $playlist, PlaylistItem $item): JsonResponse
     {
+        $this->soloSiLoPuedeVer($playlist->esVisiblePara($this->usuario($request)));
+
         $marcada = $request->validate(['marcada' => ['required', 'boolean']])['marcada'];
 
         $this->marcarPara($request, [$item->id], (bool) $marcada);
@@ -321,6 +380,8 @@ class PlaylistController extends Controller
     /** El checkbox del encabezado: todos marcados o todos desmarcados. */
     public function marcarTodos(Request $request, Playlist $playlist): JsonResponse
     {
+        $this->soloSiLoPuedeVer($playlist->esVisiblePara($this->usuario($request)));
+
         $marcada = (bool) $request->validate(['marcada' => ['required', 'boolean']])['marcada'];
 
         $this->marcarPara($request, array_values(array_map('intval', $playlist->items()->pluck('id')->all())), $marcada);
@@ -333,8 +394,7 @@ class PlaylistController extends Controller
      */
     private function marcarPara(Request $request, array $items, bool $marcada): void
     {
-        /** @var User $usuario */
-        $usuario = $request->user();
+        $usuario = $this->usuario($request);
 
         if ($marcada) {
             $usuario->desmarcados()->detach($items);
@@ -347,6 +407,9 @@ class PlaylistController extends Controller
 
     private function soloQuienLaEdita(Request $request, Playlist $playlist): void
     {
-        abort_unless($playlist->laPuedeEditar($request->user()), 403, 'Esta playlist la edita su dueño, un editor o un admin.');
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
+
+        abort_unless($playlist->laPuedeEditar($usuario), 403, 'Esta playlist la edita su dueño, un admin o un editor.');
     }
 }

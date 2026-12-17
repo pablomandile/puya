@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $name
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
+ * @property string|null $password
  * @property string|null $google_id
  * @property string|null $avatar_url
  * @property string $rol
@@ -29,27 +31,26 @@ use Illuminate\Notifications\Notifiable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'email', 'google_id', 'avatar_url', 'rol', 'estado'])]
-#[Hidden(['remember_token', 'google_id'])]
-class User extends Authenticatable
+#[Fillable(['name', 'email', 'password', 'google_id', 'avatar_url', 'rol', 'estado'])]
+#[Hidden(['password', 'remember_token', 'google_id'])]
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Todo: el catálogo, la nube, los usuarios, los lugares y qué se ve en cada uno. */
     public const ROL_ADMIN = 'admin';
 
-    public const ROL_USUARIO = 'usuario';
+    /** Escucha lo habilitado en sus lugares y arma sus propias playlists y scripts. */
+    public const ROL_COORDINADOR = 'coordinador';
 
-    /**
-     * Arma los scripts y edita cualquier playlist. Subir CDs, la nube y los
-     * usuarios siguen siendo sólo de los admins.
-     */
+    /** Lo mismo que un coordinador, y además edita las playlists y scripts de otros que puede ver. */
     public const ROL_EDITOR = 'editor';
 
     /** @var list<string> */
-    public const ROLES = [self::ROL_USUARIO, self::ROL_EDITOR, self::ROL_ADMIN];
+    public const ROLES = [self::ROL_COORDINADOR, self::ROL_EDITOR, self::ROL_ADMIN];
 
-    /** Entró con Google y espera que un admin lo habilite. */
+    /** Se registró y espera que un admin lo habilite. */
     public const ESTADO_PENDIENTE = 'pendiente';
 
     public const ESTADO_APROBADO = 'aprobado';
@@ -65,6 +66,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'aprobado_en' => 'datetime',
+            'password' => 'hashed',
         ];
     }
 
@@ -73,7 +75,7 @@ class User extends Authenticatable
         return $this->rol === self::ROL_ADMIN && $this->estaAprobado();
     }
 
-    /** Editor o admin: arma scripts y edita cualquier playlist. */
+    /** Editor o admin: edita las playlists y scripts de otros que puede ver. */
     public function esEditor(): bool
     {
         return in_array($this->rol, [self::ROL_EDITOR, self::ROL_ADMIN], true) && $this->estaAprobado();
@@ -84,10 +86,51 @@ class User extends Authenticatable
         return $this->estado === self::ESTADO_APROBADO;
     }
 
+    /**
+     * Los emails de ADMIN_EMAILS entran aprobados y como admins. Manda siempre,
+     * también sobre una cuenta que ya existía: es la forma de recuperar el
+     * acceso si alguien bloqueó o le sacó el rol al único admin.
+     *
+     * SÓLO con el email confirmado (por Google o por el link del mail): si no,
+     * cualquiera se registraría con el email del admin y lo sería. No guarda.
+     */
+    public function aplicarAdminEmails(): void
+    {
+        if ($this->email_verified_at === null
+            || ! in_array(mb_strtolower($this->email), config('puya.admin_emails'), strict: true)) {
+            return;
+        }
+
+        $this->rol = self::ROL_ADMIN;
+
+        if (! $this->estaAprobado()) {
+            $this->estado = self::ESTADO_APROBADO;
+            $this->aprobado_en = now();
+        }
+    }
+
     /** @return BelongsTo<User, $this> */
     public function aprobador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'aprobado_por');
+    }
+
+    /** @return BelongsToMany<Lugar, $this> */
+    public function lugares(): BelongsToMany
+    {
+        return $this->belongsToMany(Lugar::class);
+    }
+
+    /**
+     * Los lugares a los que pertenece, para filtrar lo que ve. No se guarda en
+     * memoria: un admin puede cambiarlos en el medio y la respuesta tiene que
+     * ser la de ahora.
+     *
+     * @return list<int>
+     */
+    public function idsDeLugares(): array
+    {
+        return array_values(array_map(intval(...), $this->lugares()->pluck('lugares.id')->all()));
     }
 
     /** @return HasMany<Playlist, $this> */

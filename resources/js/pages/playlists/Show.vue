@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     AudioLines,
     Check,
@@ -23,6 +23,8 @@ import { toast } from 'vue-sonner';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import InputError from '@/components/InputError.vue';
+import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
+import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
 import EditorDePausa from '@/components/playlists/EditorDePausa.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -50,15 +52,15 @@ import type {
     FilaDePlaylist,
     PlaylistDetalle,
 } from '@/types/catalogo';
+import type { LugaresDeItem } from '@/types/lugares';
 
 const props = defineProps<{
     playlist: PlaylistDetalle;
     items: FilaDePlaylist[];
+    lugares: LugaresDeItem;
 }>();
 
-/** «Armar script»: un script nuevo con el nombre y el contenido de esta playlist. */
-const page = usePage();
-const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
+/** «Armar script»: un script nuevo con el nombre y el contenido de esta playlist. Lo puede hacer cualquiera. */
 const { armarDesdePlaylist } = useScripts();
 
 /*
@@ -179,8 +181,15 @@ const {
 } = useReproductor();
 const { estados } = useTraerDeLaNube();
 
+/** Temas de álbumes que no están habilitados para quien mira: en gris, y no suenan. */
+const noEscuchable = (f: FilaDePlaylist) => f.tipo === 'tema' && !f.escuchable;
+const itemsNoEscuchables = computed(
+    () => new Set(filas.value.filter(noEscuchable).map((f) => f.item)),
+);
+
 const saltear = (p: EnLaCola) =>
-    p.item !== undefined && desmarcados.has(p.item);
+    p.item !== undefined &&
+    (desmarcados.has(p.item) || itemsNoEscuchables.value.has(p.item));
 
 /** La píldora de una pausa: su tiempo o, mientras corre, cuánto le falta. */
 const textoDeLaPildora = (f: FilaDePausa) =>
@@ -206,6 +215,12 @@ const suenaEstaPlaylist = computed(
 );
 
 const reproducirDesde = (i: number) => {
+    if (noEscuchable(filas.value[i])) {
+        toast.info('Ese tema no está habilitado en tus lugares.');
+
+        return;
+    }
+
     if (esLaActual(filas.value[i])) {
         alternar();
 
@@ -484,6 +499,11 @@ const alSoltarTemas = (e: DragEvent) => {
                         · escuchás {{ temasMarcados }}
                     </template>
                 </p>
+                <EtiquetaDeLugares
+                    v-if="playlist.mia || lugares.puedeHabilitar"
+                    :se-ve-en="lugares.seVeEn"
+                    que="playlist"
+                />
                 <p
                     v-if="playlist.descripcion"
                     class="text-sm whitespace-pre-line"
@@ -510,6 +530,23 @@ const alSoltarTemas = (e: DragEvent) => {
                                 : 'Reproducir'
                         }}
                     </Button>
+                    <Button
+                        v-if="filas.length"
+                        size="sm"
+                        variant="outline"
+                        title="Un script nuevo con esta playlist, para comentarla y exportarla a PDF"
+                        data-test="armar-script"
+                        @click="armarDesdePlaylist(playlist.id)"
+                    >
+                        <FileText class="size-4" />
+                        Armar script
+                    </Button>
+                    <HabilitarEnLugares
+                        v-if="lugares.puedeHabilitar"
+                        tipo="playlist"
+                        :id="playlist.id"
+                        :lugares="lugares"
+                    />
                     <template v-if="playlist.editable">
                         <Button
                             size="sm"
@@ -533,17 +570,6 @@ const alSoltarTemas = (e: DragEvent) => {
                                 Agregar pausa
                             </Button>
                         </EditorDePausa>
-                        <Button
-                            v-if="esEditor && filas.length"
-                            size="sm"
-                            variant="outline"
-                            title="Un script nuevo con esta playlist, para comentarla y exportarla a PDF"
-                            data-test="armar-script"
-                            @click="armarDesdePlaylist(playlist.id)"
-                        >
-                            <FileText class="size-4" />
-                            Armar script
-                        </Button>
                         <Button
                             size="sm"
                             variant="ghost"
@@ -771,9 +797,16 @@ const alSoltarTemas = (e: DragEvent) => {
                                 'text-muted-foreground/60': desmarcados.has(
                                     f.item,
                                 ),
+                                'opacity-45': !f.escuchable,
                             }"
+                            :title="
+                                f.escuchable
+                                    ? undefined
+                                    : 'No está habilitado en tus lugares: no suena'
+                            "
                             :aria-current="esLaActual(f) ? 'true' : undefined"
                             :data-test="`item-${f.item}`"
+                            :data-escuchable="f.escuchable"
                             @click="tocarFila($event, () => reproducirDesde(i))"
                             @dblclick="
                                 tocarFila($event, () => reproducirDesde(i))

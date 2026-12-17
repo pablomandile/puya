@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\PistaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -78,6 +79,26 @@ class Pista extends Model
     public function album(): BelongsTo
     {
         return $this->belongsTo(Album::class);
+    }
+
+    /**
+     * Las que puede escuchar: las de álbumes habilitados en sus lugares (los
+     * admins, todas).
+     *
+     * @param  Builder<Pista>  $query
+     */
+    public function scopeEscuchablesPara(Builder $query, User $usuario): void
+    {
+        if ($usuario->esAdmin()) {
+            return;
+        }
+
+        $query->whereIn($this->qualifyColumn('album_id'), Album::query()->visiblesPara($usuario)->select('albums.id'));
+    }
+
+    public function esEscuchablePara(User $usuario): bool
+    {
+        return $usuario->esAdmin() || $this->album->esVisiblePara($usuario);
     }
 
     /** Hay que traerla de la nube antes de poder escucharla. */

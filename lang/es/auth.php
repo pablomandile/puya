@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'failed' => 'Estas credenciales no coinciden con nuestros registros.',
+    'failed' => 'El email o la contraseña no son correctos.',
     'password' => 'La contraseña es incorrecta.',
     'throttle' => 'Demasiados intentos de acceso. Probá de nuevo en :seconds segundos.',
 ];

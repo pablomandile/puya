@@ -3,8 +3,9 @@ export type User = {
     name: string;
     email: string;
     avatar?: string | null;
+    rol: 'coordinador' | 'editor' | 'admin';
     esAdmin: boolean;
-    /** Editor o admin: arma scripts y edita cualquier playlist. */
+    /** Editor o admin: edita las playlists y scripts de otros que ve. */
     esEditor: boolean;
 };
 

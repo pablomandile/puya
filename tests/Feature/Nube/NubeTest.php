@@ -222,16 +222,18 @@ test('renombrar un álbum de la nube no lo duplica al reimportar', function () {
     expect(Album::count())->toBe(1);
 });
 
-test('traer una pista la deja en el servidor, y cualquier aprobado puede pedirlo', function () {
+test('traer una pista la deja en el servidor, y cualquier aprobado que la ve puede pedirlo', function () {
     enLaNube('Cantos/01.mp3');
     importar('Cantos');
     $pista = Pista::sole();
+    $oyente = User::factory()->create();
+    enLugar($oyente, $pista->album);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs($oyente)
         ->getJson(route('pistas.estado', $pista))
         ->assertJson(['enServer' => false, 'enNube' => true]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs($oyente)
         ->postJson(route('pistas.traer', $pista))
         ->assertOk()
         ->assertJson(['estado' => 'listo']);
@@ -304,8 +306,10 @@ test('en la página del álbum se ve dónde está cada pista', function () {
     importar('Cantos');
     $primera = Pista::orderBy('id')->first();
     $this->actingAs($this->admin)->postJson(route('pistas.traer', $primera))->assertOk();
+    $oyente = User::factory()->create();
+    enLugar($oyente, $primera->album);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs($oyente)
         ->get(route('albums.show', $primera->album))
         ->assertInertia(fn ($p) => $p
             ->where('album.nube', 'OneDrive')

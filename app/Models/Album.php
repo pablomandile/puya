@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SeHabilitaEnLugares;
 use Carbon\CarbonImmutable;
 use Database\Factories\AlbumFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,7 +36,7 @@ use Illuminate\Support\Str;
 class Album extends Model
 {
     /** @use HasFactory<AlbumFactory> */
-    use HasFactory;
+    use HasFactory, SeHabilitaEnLugares;
 
     /** Vino adentro de algún MP3. */
     public const PORTADA_EMBEBIDA = 'embebida';

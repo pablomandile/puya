@@ -90,26 +90,27 @@ class HandleInertiaRequests extends Middleware
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
                     'avatar' => $request->user()->avatar_url,
+                    'rol' => $request->user()->rol,
                     'esAdmin' => $request->user()->esAdmin(),
                     'esEditor' => $request->user()->esEditor(),
                 ] : null,
             ],
             /*
              * Las playlists de la barra lateral: las mías primero y después
-             * las de los demás. Sólo para quien ya puede escuchar; una closure,
-             * así una recarga parcial que no la pide no la calcula.
+             * las de los demás que veo (las de mis lugares). Sólo para quien ya
+             * puede escuchar; una closure, así una recarga parcial que no la
+             * pide no la calcula.
              */
             'playlists' => fn () => $this->playlists($request->user()),
-            // Los scripts de la barra lateral: todos los ven.
-            'scripts' => fn () => $request->user()?->estaAprobado()
-                ? Script::query()->orderBy('nombre')->get(['id', 'nombre'])->map(fn (Script $s) => ['id' => $s->id, 'nombre' => $s->nombre])->all()
-                : [],
+            'scripts' => fn () => $this->scripts($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
 
     /**
-     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string}>
+     * `privada`: no está en ningún lugar; sólo la ven su dueño y los admins.
+     *
+     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool}>
      */
     private function playlists(?User $usuario): array
     {
@@ -118,6 +119,8 @@ class HandleInertiaRequests extends Middleware
         }
 
         return array_values(Playlist::query()
+            ->visiblesPara($usuario)
+            ->withCount('lugares')
             ->with('user:id,name')
             ->orderByRaw('user_id = ? desc', [$usuario->id])
             ->orderBy('nombre')
@@ -126,8 +129,33 @@ class HandleInertiaRequests extends Middleware
                 'id' => $p->id,
                 'nombre' => $p->nombre,
                 'mia' => $p->user_id === $usuario->id,
-                'editable' => $p->laPuedeEditar($usuario),
+                // Ya se sabe que la ve: no hace falta preguntarle a la base otra vez.
+                'editable' => $p->user_id === $usuario->id || $usuario->esEditor(),
                 'autor' => $p->user->name,
+                'privada' => $p->lugares_count === 0,
+            ])
+            ->all());
+    }
+
+    /**
+     * @return list<array{id: int, nombre: string, privado: bool, editable: bool}>
+     */
+    private function scripts(?User $usuario): array
+    {
+        if ($usuario === null || ! $usuario->estaAprobado()) {
+            return [];
+        }
+
+        return array_values(Script::query()
+            ->visiblesPara($usuario)
+            ->withCount('lugares')
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'user_id'])
+            ->map(fn (Script $s) => [
+                'id' => $s->id,
+                'nombre' => $s->nombre,
+                'privado' => $s->lugares_count === 0,
+                'editable' => $s->user_id === $usuario->id || $usuario->esEditor(),
             ])
             ->all());
     }

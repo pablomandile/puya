@@ -2,6 +2,7 @@
 
 use App\Catalogo\AgregarPista;
 use App\Models\Album;
+use App\Models\Lugar;
 use App\Models\Pista;
 use App\Models\User;
 
@@ -9,9 +10,13 @@ beforeEach(function () {
     $this->usuario = User::factory()->create();
 });
 
+/** Un álbum habilitado en el lugar del oyente de estos tests. */
 function albumDe(string $titulo, ?string $interprete, array $extra = []): Album
 {
-    return Album::factory()->create(['titulo' => $titulo, 'interprete' => $interprete, 'clave' => sha1($titulo.$interprete)] + $extra);
+    $album = Album::factory()->create(['titulo' => $titulo, 'interprete' => $interprete, 'clave' => sha1($titulo.$interprete)] + $extra);
+    enLugar(test()->usuario, $album);
+
+    return $album;
 }
 
 /* ---------- Intérpretes ---------- */
@@ -162,4 +167,34 @@ test('el buscador con menos de dos letras no busca', function () {
     $this->actingAs($this->usuario)
         ->get(route('buscar', ['q' => 'a']))
         ->assertInertia(fn ($p) => $p->has('albums', 0)->has('pistas', 0));
+});
+
+/* ---------- Lo que no está en sus lugares ---------- */
+
+test('álbumes, intérpretes, canciones y el buscador muestran sólo lo de sus lugares', function () {
+    $suyo = albumDe('Gracias a la vida', 'Mercedes Sosa');
+    Pista::factory()->for($suyo)->create(['titulo' => 'Zamba suya', 'interprete' => null]);
+
+    // De otro lugar: existe, pero para este oyente no.
+    $ajeno = Album::factory()->create(['titulo' => 'Otro disco', 'interprete' => 'Atahualpa Yupanqui', 'clave' => 'ajeno']);
+    Pista::factory()->for($ajeno)->create(['titulo' => 'Zamba ajena', 'interprete' => null]);
+    $otroLugar = Lugar::factory()->create();
+    $ajeno->lugares()->attach($otroLugar);
+
+    $this->actingAs($this->usuario);
+
+    $this->get(route('inicio'))->assertInertia(fn ($p) => $p->has('albums', 1)->where('albums.0.titulo', 'Gracias a la vida'));
+    $this->get(route('interpretes'))->assertInertia(fn ($p) => $p->has('interpretes', 1)->where('interpretes.0.nombre', 'Mercedes Sosa'));
+    $this->get(route('canciones'))->assertInertia(fn ($p) => $p->where('total', 1));
+    $this->get(route('buscar', ['q' => 'zamba']))->assertInertia(fn ($p) => $p->has('pistas', 1)->where('pistas.0.titulo', 'Zamba suya'));
+    $this->get(route('buscar', ['q' => 'otro']))->assertInertia(fn ($p) => $p->has('albums', 0));
+    $this->get(route('albums.show', $ajeno))->assertNotFound();
+
+    // Sumarlo al otro lugar se lo muestra.
+    $this->usuario->lugares()->attach($otroLugar);
+    $this->get(route('inicio'))->assertInertia(fn ($p) => $p->has('albums', 2));
+
+    // Un admin ve todo, esté donde esté.
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('canciones'))->assertInertia(fn ($p) => $p->where('total', 2));
 });

@@ -8,6 +8,7 @@ use App\Catalogo\Interpretes;
 use App\Catalogo\TarjetaDeAlbum;
 use App\Models\Album;
 use App\Models\Pista;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,7 @@ use Inertia\Response;
 
 /**
  * Las vistas de la biblioteca: Álbumes, Intérpretes, Canciones y el buscador.
+ * Cada persona ve sólo lo habilitado en sus lugares; los admins, todo.
  */
 class BibliotecaController extends Controller
 {
@@ -36,9 +38,10 @@ class BibliotecaController extends Controller
         'duracion' => ['pistas.duracion_seg'],
     ];
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $albums = Album::query()
+            ->visiblesPara($this->usuario($request))
             ->orderByRaw('interprete is null')
             ->orderBy('interprete')
             ->orderBy('titulo')
@@ -52,7 +55,8 @@ class BibliotecaController extends Controller
 
     public function interpretes(Request $request): Response
     {
-        $interpretes = Interpretes::todos();
+        $usuario = $this->usuario($request);
+        $interpretes = Interpretes::todos($usuario);
 
         // Sin elegir, el primero: como un reproductor de escritorio, que nunca
         // muestra la columna de la derecha vacía.
@@ -62,7 +66,7 @@ class BibliotecaController extends Controller
 
         if ($nombre !== null) {
             $albums = Album::query()
-                ->whereIn('id', Interpretes::albumesDe($nombre))
+                ->whereIn('id', Interpretes::albumesDe($usuario, $nombre))
                 ->orderByRaw('anio is null')
                 ->orderBy('anio')
                 ->orderBy('titulo')
@@ -104,7 +108,8 @@ class BibliotecaController extends Controller
         $orden = $datos['orden'] ?? 'titulo';
         $dir = $datos['dir'] ?? 'asc';
 
-        $consulta = $this->pistasConAlbum();
+        $usuario = $this->usuario($request);
+        $consulta = $this->pistasConAlbum($usuario);
 
         foreach (self::ORDENES[$orden] as $i => $columna) {
             // Los que no tienen el dato, al final en los dos sentidos.
@@ -118,7 +123,7 @@ class BibliotecaController extends Controller
         return Inertia::render('biblioteca/Canciones', [
             'orden' => $orden,
             'dir' => $dir,
-            'total' => Pista::query()->count(),
+            'total' => Pista::query()->escuchablesPara($usuario)->count(),
             'pistas' => Inertia::scroll(fn () => tap(
                 $consulta->paginate(self::CANCIONES_POR_TANDA),
                 fn ($pagina) => $pagina->setCollection($pagina->getCollection()->map(fn (Pista $p) => FilaDePista::de($p))),
@@ -144,8 +149,10 @@ class BibliotecaController extends Controller
         }
 
         $patron = Buscar::patron($q);
+        $usuario = $this->usuario($request);
 
         $albums = Album::query()
+            ->visiblesPara($usuario)
             ->where(fn (Builder $w) => $w
                 ->whereRaw("titulo like ? escape '!'", [$patron])
                 ->orWhereRaw("interprete like ? escape '!'", [$patron]))
@@ -153,7 +160,7 @@ class BibliotecaController extends Controller
             ->limit(12)
             ->get();
 
-        $pistas = $this->pistasConAlbum()
+        $pistas = $this->pistasConAlbum($usuario)
             ->where(fn (Builder $w) => $w
                 ->whereRaw("pistas.titulo like ? escape '!'", [$patron])
                 ->orWhereRaw(Interpretes::EXPRESION." like ? escape '!'", [$patron])
@@ -164,7 +171,7 @@ class BibliotecaController extends Controller
         return Inertia::render('biblioteca/Buscar', [
             'q' => $q,
             'albums' => $albums->map(fn (Album $a) => TarjetaDeAlbum::de($a)),
-            'interpretes' => Interpretes::todos($q, 12),
+            'interpretes' => Interpretes::todos($usuario, $q, 12),
             'pistas' => $pistas
                 ->orderBy('pistas.titulo')
                 ->orderBy('pistas.id')
@@ -176,9 +183,10 @@ class BibliotecaController extends Controller
     }
 
     /** @return Builder<Pista> */
-    private function pistasConAlbum(): Builder
+    private function pistasConAlbum(User $usuario): Builder
     {
         return Pista::query()
+            ->escuchablesPara($usuario)
             ->join('albums', 'albums.id', '=', 'pistas.album_id')
             ->select('pistas.*')
             ->with('album');

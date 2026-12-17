@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Album;
+use App\Models\Lugar;
 use App\Models\Pista;
 use App\Models\Playlist;
 use App\Models\Script;
@@ -24,6 +25,9 @@ beforeEach(function () {
 
     $this->cierre = Playlist::factory()->for($this->usuario)->create(['nombre' => 'El cierre']);
     $this->cierre->agregar([$this->pistas[2]->id]);
+
+    // Todos en el mismo lugar, con el álbum y las playlists habilitados ahí.
+    enLugar($this->editor, $this->usuario, $album, $this->viaje, $this->cierre);
 });
 
 function scriptDe(User $quien, string $nombre = 'Ceremonia de mayo'): Script
@@ -35,18 +39,27 @@ function scriptDe(User $quien, string $nombre = 'Ceremonia de mayo'): Script
 
 /* ---------- Permisos ---------- */
 
-test('un editor y un admin crean scripts; un usuario común no', function () {
+test('cualquiera crea scripts, también un coordinador, y queda privado con aviso', function () {
     scriptDe($this->editor, 'Del editor');
     scriptDe($this->admin, 'Del admin');
 
-    $this->actingAs($this->usuario)->post(route('scripts.store'), ['nombre' => 'X'])->assertForbidden();
+    $this->actingAs($this->usuario)->post(route('scripts.store'), ['nombre' => 'Del coordinador'])
+        ->assertRedirect()
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'Lo ven solo vos y los administradores'));
 
-    expect(Script::count())->toBe(2);
+    expect(Script::count())->toBe(3);
+
+    // Ninguno está en un lugar: cada uno ve el suyo, el admin ve todos.
+    $this->actingAs($this->usuario)->get(route('inicio'))
+        ->assertInertia(fn ($p) => $p->has('scripts', 1)->where('scripts.0.nombre', 'Del coordinador')->where('scripts.0.privado', true));
+    $this->actingAs($this->admin)->get(route('inicio'))->assertInertia(fn ($p) => $p->has('scripts', 3));
+    $this->actingAs($this->usuario)->get(route('scripts.show', Script::query()->where('nombre', 'Del editor')->sole()))->assertNotFound();
 });
 
-test('todos ven el script y bajan el PDF y el texto, pero sólo los editores lo cambian', function () {
+test('habilitado en su lugar: lo ven y bajan el PDF y el texto; lo cambian su dueño, un admin o un editor', function () {
     $script = scriptDe($this->editor);
     $this->actingAs($this->editor)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->viaje->id]);
+    enLugar($script);
     $linea = ScriptLinea::query()->first();
 
     $this->actingAs($this->usuario)->get(route('scripts.show', $script))
@@ -60,10 +73,27 @@ test('todos ven el script y bajan el PDF y el texto, pero sólo los editores lo 
     $this->actingAs($this->usuario)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->cierre->id])->assertForbidden();
     $this->actingAs($this->usuario)->delete(route('scripts.destroy', $script))->assertForbidden();
 
-    // Otro editor (y un admin) sí: cualquier editor, cualquier script.
+    // Otro editor que lo ve, sí; uno de otro lugar, no lo ve.
     $otroEditor = User::factory()->editor()->create();
+    $this->actingAs($otroEditor)->patch(route('scripts.update', $script), ['nombre' => 'X'])->assertNotFound();
+    enLugar($otroEditor);
     $this->actingAs($otroEditor)->patch(route('scripts.update', $script), ['nombre' => 'Renombrado'])->assertRedirect();
     expect($script->fresh()->nombre)->toBe('Renombrado');
+});
+
+test('habilitar un script en un lugar habilita también los álbumes de sus temas', function () {
+    $script = scriptDe($this->editor);
+    $this->actingAs($this->editor)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->viaje->id]);
+    $otro = Lugar::factory()->anexo()->create();
+
+    $this->actingAs($this->admin)
+        ->put(route('scripts.lugares', $script), ['lugares' => [$otro->id]])
+        ->assertSessionHas('inertia.flash_data.toast.message', 'El script se ve en 1 lugar. También se habilitó 1 álbum de sus temas.');
+
+    expect($this->pistas[0]->album->lugares()->pluck('lugares.id')->all())->toContain($otro->id);
+
+    // Sólo un admin decide dónde se ve.
+    $this->actingAs($this->editor)->put(route('scripts.lugares', $script), ['lugares' => []])->assertNotFound();
 });
 
 test('un pendiente no entra', function () {
@@ -74,9 +104,10 @@ test('un pendiente no entra', function () {
         ->assertRedirect(route('espera'));
 });
 
-test('la barra lateral recibe los scripts y si quien mira es editor', function () {
-    scriptDe($this->editor, 'Bbb');
-    scriptDe($this->editor, 'Aaa');
+test('la barra lateral recibe los scripts que ve y si quien mira es editor', function () {
+    enLugar(scriptDe($this->editor, 'Bbb'));
+    enLugar(scriptDe($this->editor, 'Aaa'));
+    scriptDe($this->editor, 'Privado');
 
     $this->actingAs($this->usuario)->get(route('inicio'))
         ->assertInertia(fn ($p) => $p
@@ -125,7 +156,10 @@ test('«Armar script» desde una playlist: nace con su nombre y su contenido', f
         ->and($script->bloques[0]->titulo)->toBe('Para el viaje')
         ->and($script->bloques[0]->lineas->pluck('titulo')->all())->toBe(['Zamba del amanecer', 'Chacarera']);
 
-    $this->actingAs($this->usuario)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id])->assertForbidden();
+    // Un coordinador también, pero sólo desde una playlist que ve.
+    $this->actingAs($this->usuario)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id])->assertRedirect();
+    $ajena = Playlist::factory()->for($this->editor)->create();
+    $this->actingAs($this->usuario)->post(route('scripts.store'), ['playlist_id' => $ajena->id])->assertNotFound();
 });
 
 test('es una copia fija: lo que pase después con la playlist o el catálogo no lo cambia', function () {
@@ -194,6 +228,7 @@ test('las notas se guardan solas (JSON) y renombrar redirige', function () {
 test('el PDF sale como PDF, con el nombre del script', function () {
     $script = scriptDe($this->editor, 'Ceremonia: mayo');
     $this->actingAs($this->editor)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->viaje->id]);
+    enLugar($script);
 
     $res = $this->actingAs($this->usuario)->get(route('scripts.pdf', $script));
 
@@ -208,6 +243,7 @@ test('el texto trae los bloques, los temas numerados con su duración y los come
     $this->actingAs($this->editor)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->cierre->id]);
     $linea = $script->lineas()->orderBy('script_lineas.id')->first();
     $this->actingAs($this->editor)->patchJson(route('scripts.comentar', [$script, $linea]), ['comentario' => 'Luces bajas']);
+    enLugar($script);
 
     $texto = $this->actingAs($this->usuario)->get(route('scripts.texto', $script))
         ->assertOk()
@@ -254,6 +290,7 @@ test('las pausas se copian al script: sin número, pero suman al subtotal', func
 
     $this->actingAs($this->editor)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id]);
     $script = Script::sole();
+    enLugar($script);
 
     $pausa = $script->lineas()->where('es_pausa', true)->sole();
     expect($pausa->pista_id)->toBeNull()
@@ -288,6 +325,7 @@ test('la nota de una pausa queda como su comentario en el script', function () {
 
     $this->actingAs($this->editor)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id]);
     $script = Script::sole();
+    enLugar($script);
 
     expect($script->lineas()->where('es_pausa', true)->sole()->comentario)->toBe('Tiempo para acomodar el micrófono')
         ->and($script->lineas()->where('es_pausa', false)->pluck('comentario')->filter()->all())->toBe([]);

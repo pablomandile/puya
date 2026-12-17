@@ -30,8 +30,10 @@ class AudioController extends Controller
      * 404: existe, sólo hay que traerla. El reproductor la pide con
      * pistas/{pista}/traer y vuelve a intentar.
      */
-    public function audio(Pista $pista): StreamedResponse|JsonResponse
+    public function audio(Request $request, Pista $pista): StreamedResponse|JsonResponse
     {
+        $this->soloSiLoPuedeVer($pista->esEscuchablePara($this->usuario($request)));
+
         $archivo = $pista->archivoParaServir();
 
         if ($archivo === null) {

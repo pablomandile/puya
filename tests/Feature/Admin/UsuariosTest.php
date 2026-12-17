@@ -81,7 +81,7 @@ test('hacer admin y quitar admin', function () {
     $this->actingAs($admin)->patch(route('admin.usuarios.rol', $usuario), ['rol' => 'admin']);
     expect($usuario->fresh()->esAdmin())->toBeTrue();
 
-    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $usuario), ['rol' => 'usuario']);
+    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $usuario), ['rol' => 'coordinador']);
     expect($usuario->fresh()->esAdmin())->toBeFalse();
 });
 
@@ -91,13 +91,13 @@ test('un pendiente no puede pasar a admin sin aprobarlo antes', function () {
 
     $this->actingAs($admin)->patch(route('admin.usuarios.rol', $pendiente), ['rol' => 'admin']);
 
-    expect($pendiente->fresh()->rol)->toBe(User::ROL_USUARIO);
+    expect($pendiente->fresh()->rol)->toBe(User::ROL_COORDINADOR);
 });
 
 test('no se puede quitar ni bloquear al único admin', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $admin), ['rol' => 'usuario']);
+    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $admin), ['rol' => 'coordinador']);
     $this->actingAs($admin)->patch(route('admin.usuarios.estado', $admin), ['estado' => 'bloqueado']);
 
     expect($admin->fresh()->esAdmin())->toBeTrue();
@@ -107,7 +107,7 @@ test('con dos admins, uno puede quitarle el rol al otro', function () {
     $admin = User::factory()->admin()->create();
     $otro = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $otro), ['rol' => 'usuario']);
+    $this->actingAs($admin)->patch(route('admin.usuarios.rol', $otro), ['rol' => 'coordinador']);
 
     expect($otro->fresh()->esAdmin())->toBeFalse();
 });

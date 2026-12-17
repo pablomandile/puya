@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\HabilitarController;
+use App\Http\Controllers\Admin\LugaresController;
 use App\Http\Controllers\Admin\NubeController;
 use App\Http\Controllers\Admin\SubirController;
 use App\Http\Controllers\Admin\UsuariosController;
@@ -14,15 +16,14 @@ use App\Http\Controllers\ScriptController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Entrada: sólo con Google. Las rutas de /auth van en inglés porque el redirect
- * queda registrado en Google Cloud y cambiarlo después es un trámite.
+ * Entrada: con email y contraseña (las rutas las pone Fortify, ver
+ * config/fortify.php) o con Google. Las de /auth van en inglés porque el
+ * redirect queda registrado en Google Cloud y cambiarlo después es un trámite.
  */
 // Lo que muestra el service worker sin conexión. Pública: sin red no hay sesión que valga.
 Route::view('sin-conexion', 'sin-conexion')->name('sin-conexion');
 
 Route::middleware('guest')->group(function () {
-    Route::get('login', [SesionController::class, 'login'])->name('login');
-
     Route::get('auth/google/redirect', [GoogleController::class, 'redirigir'])
         ->name('google.redirect');
 
@@ -30,14 +31,14 @@ Route::middleware('guest')->group(function () {
         ->name('google.callback');
 });
 
-Route::middleware('auth')->group(function () {
-    Route::post('logout', [SesionController::class, 'logout'])->name('logout');
-
+// Con el email confirmado pero sin aprobar: espera, y mientras tanto elige sus lugares.
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('espera', [SesionController::class, 'espera'])->name('espera');
+    Route::put('espera/lugares', [SesionController::class, 'lugares'])->name('espera.lugares');
 });
 
-// Escuchar: cualquier usuario aprobado.
-Route::middleware(['auth', 'aprobado'])->group(function () {
+// Escuchar: cualquier usuario aprobado, lo que esté habilitado en sus lugares.
+Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     Route::get('/', [BibliotecaController::class, 'index'])->name('inicio');
     Route::get('interpretes', [BibliotecaController::class, 'interpretes'])->name('interpretes');
     Route::get('canciones', [BibliotecaController::class, 'canciones'])->name('canciones');
@@ -52,8 +53,9 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->name('pistas.traer');
     Route::get('pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
 
-    // Playlists: todas públicas. Cualquiera arma las suyas; el controlador
-    // deja editar sólo al dueño o a un admin. El checkbox es de cada oyente.
+    // Playlists: cualquiera arma las suyas. Las ven su dueño, los admins y los
+    // lugares donde un admin la habilitó (ver PlaylistPolicy). El checkbox es de
+    // cada oyente.
     Route::post('playlists', [PlaylistController::class, 'store'])->name('playlists.store');
     Route::get('playlists/{playlist}', [PlaylistController::class, 'show'])->name('playlists.show');
     Route::patch('playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');
@@ -70,26 +72,23 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
         Route::patch('playlists/{playlist}/pausas/{item}', [PlaylistController::class, 'cambiarPausa'])->name('playlists.cambiarPausa');
     });
 
-    // Scripts: los ve y los descarga cualquiera; los arman los editores y los admins.
+    // Scripts: como las playlists, los arma cualquiera y se ven según ScriptPolicy.
     Route::get('scripts/{script}', [ScriptController::class, 'show'])->name('scripts.show');
     Route::get('scripts/{script}/pdf', [ScriptController::class, 'pdf'])->name('scripts.pdf');
     Route::get('scripts/{script}/texto', [ScriptController::class, 'texto'])->name('scripts.texto');
+    Route::post('scripts', [ScriptController::class, 'store'])->name('scripts.store');
+    Route::patch('scripts/{script}', [ScriptController::class, 'update'])->name('scripts.update');
+    Route::delete('scripts/{script}', [ScriptController::class, 'destroy'])->name('scripts.destroy');
+    Route::post('scripts/{script}/playlists', [ScriptController::class, 'agregarPlaylist'])->name('scripts.agregarPlaylist');
 
-    Route::middleware('editor')->group(function () {
-        Route::post('scripts', [ScriptController::class, 'store'])->name('scripts.store');
-        Route::patch('scripts/{script}', [ScriptController::class, 'update'])->name('scripts.update');
-        Route::delete('scripts/{script}', [ScriptController::class, 'destroy'])->name('scripts.destroy');
-        Route::post('scripts/{script}/playlists', [ScriptController::class, 'agregarPlaylist'])->name('scripts.agregarPlaylist');
-
-        Route::scopeBindings()->group(function () {
-            Route::delete('scripts/{script}/bloques/{bloque}', [ScriptController::class, 'quitarBloque'])->name('scripts.quitarBloque');
-            Route::patch('scripts/{script}/lineas/{linea}', [ScriptController::class, 'comentar'])->name('scripts.comentar');
-        });
+    Route::scopeBindings()->group(function () {
+        Route::delete('scripts/{script}/bloques/{bloque}', [ScriptController::class, 'quitarBloque'])->name('scripts.quitarBloque');
+        Route::patch('scripts/{script}/lineas/{linea}', [ScriptController::class, 'comentar'])->name('scripts.comentar');
     });
 });
 
-// Administrar: subir, corregir y borrar el catálogo, y decidir quién entra.
-Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
+// Administrar: subir, corregir y borrar el catálogo, decidir quién entra y qué se ve en cada lugar.
+Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () {
     Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
     Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
     Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
@@ -101,6 +100,13 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
     Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
     Route::post('pistas/{pista}/temporal', [AudioController::class, 'prepararTemporal'])->name('pistas.temporal');
     Route::delete('pistas/{pista}/temporal', [AudioController::class, 'borrarTemporal'])->name('pistas.temporal.destroy');
+
+    // Qué lugares ven cada álbum, playlist y script.
+    Route::put('albums/{album}/lugares', [HabilitarController::class, 'album'])->name('albums.lugares');
+    Route::put('playlists/{playlist}/lugares', [HabilitarController::class, 'playlist'])->name('playlists.lugares');
+    Route::post('playlists/{playlist}/lugares/completar', [HabilitarController::class, 'completarPlaylist'])->name('playlists.lugares.completar');
+    Route::put('scripts/{script}/lugares', [HabilitarController::class, 'script'])->name('scripts.lugares');
+    Route::post('scripts/{script}/lugares/completar', [HabilitarController::class, 'completarScript'])->name('scripts.lugares.completar');
 
     Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
     Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
@@ -125,6 +131,16 @@ Route::middleware(['auth', 'aprobado', 'admin'])->group(function () {
         Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
         Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
         Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
+        Route::put('usuarios/{usuario}/lugares', [UsuariosController::class, 'lugares'])->name('usuarios.lugares');
+
+        Route::get('lugares', [LugaresController::class, 'index'])->name('lugares');
+        Route::post('lugares', [LugaresController::class, 'store'])->name('lugares.store');
+        Route::get('lugares/{lugar}', [LugaresController::class, 'show'])->name('lugares.show');
+        Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');
+        Route::delete('lugares/{lugar}', [LugaresController::class, 'destroy'])->name('lugares.destroy');
+        Route::put('lugares/{lugar}/{tipo}', [LugaresController::class, 'habilitar'])
+            ->whereIn('tipo', ['albums', 'playlists', 'scripts', 'personas'])
+            ->name('lugares.habilitar');
     });
 });
 

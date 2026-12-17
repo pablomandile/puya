@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
+import LugaresDeUsuario from '@/components/lugares/LugaresDeUsuario.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/composables/useInitials';
+import type { Lugar } from '@/types/lugares';
 
 type Estado = 'pendiente' | 'aprobado' | 'bloqueado';
 
-type Rol = 'usuario' | 'editor' | 'admin';
+type Rol = 'coordinador' | 'editor' | 'admin';
 
-/** Usuario escucha y arma sus playlists; Editor, además, arma scripts y edita cualquier playlist; Admin, todo. */
+/**
+ * Coordinador: escucha lo de sus lugares y arma sus playlists y scripts.
+ * Editor: además edita las playlists y scripts de otros que ve. Admin: todo.
+ */
 const roles: { valor: Rol; nombre: string }[] = [
-    { valor: 'usuario', nombre: 'Usuario' },
+    { valor: 'coordinador', nombre: 'Coordinador' },
     { valor: 'editor', nombre: 'Editor' },
     { valor: 'admin', nombre: 'Admin' },
 ];
@@ -24,6 +29,9 @@ type Usuario = {
     avatar: string | null;
     rol: Rol;
     estado: Estado;
+    confirmado: boolean;
+    conGoogle: boolean;
+    lugares: number[];
     desde: string | null;
     esYo: boolean;
 };
@@ -32,6 +40,7 @@ defineProps<{
     usuarios: Usuario[];
     filtro: Estado | null;
     pendientes: number;
+    lugares: Lugar[];
 }>();
 
 defineOptions({
@@ -86,7 +95,7 @@ const fecha = (iso: string | null) =>
         <div>
             <h1 class="text-xl font-semibold">Usuarios</h1>
             <p class="text-sm text-muted-foreground">
-                Quién puede escuchar la biblioteca y quién la administra.
+                Quién puede escuchar, con qué rol y en qué lugares.
                 <template v-if="pendientes">
                     Hay {{ pendientes }}
                     {{ pendientes === 1 ? 'cuenta' : 'cuentas' }} esperando
@@ -150,7 +159,8 @@ const fecha = (iso: string | null) =>
                             {{ u.email }}
                         </p>
                         <p class="text-xs text-muted-foreground">
-                            Entró por primera vez el {{ fecha(u.desde) }}
+                            Se registró el {{ fecha(u.desde) }}
+                            {{ u.conGoogle ? '· con Google' : '· con email' }}
                         </p>
                     </div>
                 </div>
@@ -167,15 +177,30 @@ const fecha = (iso: string | null) =>
                     >
                         {{ etiquetaDeEstado[u.estado] }}
                     </Badge>
-                    <Badge v-if="u.rol !== 'usuario'" variant="outline">
+                    <Badge v-if="u.rol !== 'coordinador'" variant="outline">
                         {{ u.rol === 'admin' ? 'Admin' : 'Editor' }}
+                    </Badge>
+                    <Badge
+                        v-if="!u.confirmado"
+                        variant="outline"
+                        class="border-dashed"
+                        title="Todavía no abrió el enlace que le mandamos por email. Hasta entonces no se puede aprobar."
+                        :data-test="`sin-confirmar-${u.id}`"
+                    >
+                        Email sin confirmar
                     </Badge>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
+                    <LugaresDeUsuario
+                        v-if="u.estado !== 'bloqueado' && u.rol !== 'admin'"
+                        :usuario="u"
+                        :lugares="lugares"
+                    />
                     <Button
                         v-if="u.estado !== 'aprobado'"
                         size="sm"
+                        :disabled="!u.confirmado"
                         @click="cambiarEstado(u, 'aprobado')"
                     >
                         {{
@@ -195,7 +220,7 @@ const fecha = (iso: string | null) =>
                         v-if="u.estado === 'aprobado'"
                         :value="u.rol"
                         :aria-label="`Rol de ${u.name}`"
-                        title="Editor: arma scripts y edita cualquier playlist. Admin: además sube CDs, la nube y los usuarios."
+                        title="Coordinador: escucha lo de sus lugares y arma lo suyo. Editor: además edita lo de otros que ve. Admin: todo."
                         class="h-8 rounded-md border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         :data-test="`rol-${u.id}`"
                         @change="

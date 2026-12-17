@@ -16,6 +16,8 @@ import {
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import ScriptController from '@/actions/App/Http/Controllers/ScriptController';
 import InputError from '@/components/InputError.vue';
+import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
+import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -45,7 +47,10 @@ import type {
     ScriptDetalle,
 } from '@/types/catalogo';
 
+import type { LugaresDeItem } from '@/types/lugares';
+
 const props = defineProps<{
+    lugares: LugaresDeItem;
     script: ScriptDetalle;
     bloques: BloqueDeScript[];
 }>();
@@ -346,8 +351,19 @@ const actualizado = computed(() =>
                     }}
                 </span>
             </p>
+            <EtiquetaDeLugares
+                v-if="script.mio || lugares.puedeHabilitar"
+                :se-ve-en="lugares.seVeEn"
+                que="script"
+            />
 
             <div class="flex flex-wrap items-center gap-2 pt-2">
+                <HabilitarEnLugares
+                    v-if="lugares.puedeHabilitar"
+                    tipo="script"
+                    :id="script.id"
+                    :lugares="lugares"
+                />
                 <Button size="sm" as-child>
                     <a
                         :href="ScriptController.pdf.url(script.id)"

@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Catalogo\FilaDePista;
+use App\Lugares\LugaresDeItem;
+use App\Models\Album;
 use App\Models\Playlist;
 use App\Models\Script;
 use App\Models\ScriptBloque;
 use App\Models\ScriptLinea;
-use App\Models\User;
 use App\Scripts\CopiarPlaylist;
 use App\Scripts\ScriptEnTexto;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,18 +23,28 @@ use Symfony\Component\HttpFoundation\Response as RespuestaHttp;
  * Los scripts: playlists copiadas en texto, con un comentario por tema y
  * notas, para imprimir o mandar en PDF.
  *
- * Los ve y los descarga cualquier aprobado. Crearlos y cambiarlos es de los
- * editores y los admins (middleware `editor`), cualquiera de ellos sobre
- * cualquier script.
+ * Los arma cualquiera, a partir de las playlists que ve. Los ven su dueño, los
+ * admins y los lugares donde un admin lo habilitó; los cambia su dueño, un
+ * admin o un editor que lo ve (ver ScriptPolicy).
  */
 class ScriptController extends Controller
 {
+    /** Lo que ve un coordinador o un editor al crear un script que nadie más ve todavía. */
+    public const AVISO_PRIVADO = 'Lo ven solo vos y los administradores. Para que lo vean otros lugares, pedile a un admin que lo habilite.';
+
     public function show(Request $request, Script $script): Response
     {
-        /** @var User $usuario */
-        $usuario = $request->user();
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($script->esVisiblePara($usuario));
 
         $script->load(['user:id,name', 'bloques.lineas.pista.album']);
+
+        // Sólo suenan los temas de álbumes habilitados para quien lo mira.
+        $escuchables = Album::query()
+            ->visiblesPara($usuario)
+            ->whereIn('id', $script->bloques->flatMap(fn (ScriptBloque $b) => $b->lineas->pluck('pista.album_id'))->filter()->unique()->values())
+            ->pluck('id')
+            ->flip();
 
         $numeros = $script->bloques->mapWithKeys(fn (ScriptBloque $b) => [$b->id => $b->numeros()]);
 
@@ -54,7 +65,7 @@ class ScriptController extends Controller
                 'duracion' => $l->duracion_seg,
                 'comentario' => $l->comentario,
                 // Para escucharla desde el script, si sigue en el catálogo.
-                'fila' => $l->pista ? FilaDePista::de($l->pista) : null,
+                'fila' => $l->pista && isset($escuchables[$l->pista->album_id]) ? FilaDePista::de($l->pista) : null,
             ]),
         ]);
 
@@ -66,11 +77,13 @@ class ScriptController extends Controller
                 'notasFin' => $script->notas_fin,
                 'autor' => $script->user->name,
                 'actualizado' => $script->updated_at?->toIso8601String(),
-                'editable' => $usuario->esEditor(),
+                'editable' => $script->laPuedeEditar($usuario),
+                'mio' => $script->user_id === $usuario->id,
                 'duracionTotal' => (int) $bloques->sum('duracion'),
                 'temas' => (int) $bloques->sum('temas'),
             ],
             'bloques' => $bloques,
+            'lugares' => fn () => LugaresDeItem::de($script, $usuario),
         ]);
     }
 
@@ -85,9 +98,10 @@ class ScriptController extends Controller
             'nombre' => ['required_without:playlist_id', 'nullable', 'string', 'max:150'],
         ]);
 
-        /** @var User $usuario */
-        $usuario = $request->user();
-        $playlist = isset($datos['playlist_id']) ? Playlist::query()->findOrFail((int) $datos['playlist_id']) : null;
+        $usuario = $this->usuario($request);
+        $playlist = isset($datos['playlist_id'])
+            ? Playlist::query()->visiblesPara($usuario)->findOrFail((int) $datos['playlist_id'])
+            : null;
 
         $script = Script::query()->create([
             'user_id' => $usuario->id,
@@ -98,9 +112,11 @@ class ScriptController extends Controller
             $copiar($script, $playlist);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $playlist !== null
+        $privado = $usuario->esAdmin() ? '' : ' '.self::AVISO_PRIVADO;
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($playlist !== null
             ? "Se armó el script «{$script->nombre}»."
-            : "Se creó el script «{$script->nombre}»."]);
+            : "Se creó el script «{$script->nombre}».").$privado]);
 
         return redirect()->route('scripts.show', $script);
     }
@@ -111,6 +127,8 @@ class ScriptController extends Controller
      */
     public function update(Request $request, Script $script): RedirectResponse|JsonResponse
     {
+        $this->soloQuienLoEdita($request, $script);
+
         $script->update($request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:150'],
             'notas_inicio' => ['sometimes', 'nullable', 'string', 'max:20000'],
@@ -126,8 +144,10 @@ class ScriptController extends Controller
         return back();
     }
 
-    public function destroy(Script $script): RedirectResponse
+    public function destroy(Request $request, Script $script): RedirectResponse
     {
+        $this->soloQuienLoEdita($request, $script);
+
         $script->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró el script «{$script->nombre}»."]);
@@ -142,7 +162,9 @@ class ScriptController extends Controller
             'playlist_id' => ['required', 'integer', 'exists:playlists,id'],
         ]);
 
-        $playlist = Playlist::query()->findOrFail((int) $datos['playlist_id']);
+        $this->soloQuienLoEdita($request, $script);
+
+        $playlist = Playlist::query()->visiblesPara($this->usuario($request))->findOrFail((int) $datos['playlist_id']);
         $bloque = $copiar($script, $playlist);
         $n = $bloque->lineas()->count();
 
@@ -151,8 +173,10 @@ class ScriptController extends Controller
         return back();
     }
 
-    public function quitarBloque(Script $script, ScriptBloque $bloque): RedirectResponse
+    public function quitarBloque(Request $request, Script $script, ScriptBloque $bloque): RedirectResponse
     {
+        $this->soloQuienLoEdita($request, $script);
+
         $bloque->delete();
         $script->touch();
 
@@ -162,6 +186,8 @@ class ScriptController extends Controller
     /** El comentario de un tema. JSON: lo guarda la pantalla sola mientras se escribe. */
     public function comentar(Request $request, Script $script, ScriptLinea $linea): JsonResponse
     {
+        $this->soloQuienLoEdita($request, $script);
+
         $datos = $request->validate(['comentario' => ['nullable', 'string', 'max:5000']]);
 
         $linea->update(['comentario' => filled($datos['comentario'] ?? null) ? $datos['comentario'] : null]);
@@ -170,8 +196,10 @@ class ScriptController extends Controller
         return response()->json(['guardado' => true]);
     }
 
-    public function texto(Script $script): RespuestaHttp
+    public function texto(Request $request, Script $script): RespuestaHttp
     {
+        $this->soloSiLoPuedeVer($script->esVisiblePara($this->usuario($request)));
+
         return response(ScriptEnTexto::de($script), 200, [
             'Content-Type' => 'text/plain; charset=utf-8',
             'Content-Disposition' => $this->adjunto($script->nombreDeArchivo('txt')),
@@ -182,8 +210,10 @@ class ScriptController extends Controller
      * El PDF, con dompdf: PHP puro, anda en el hosting compartido (que no tiene
      * Chrome). La fuente es DejaVu Sans, que trae acentos y eñes.
      */
-    public function pdf(Script $script): RespuestaHttp
+    public function pdf(Request $request, Script $script): RespuestaHttp
     {
+        $this->soloSiLoPuedeVer($script->esVisiblePara($this->usuario($request)));
+
         $script->load(['user:id,name', 'bloques.lineas']);
 
         $pdf = Pdf::loadView('pdf.script', [
@@ -212,6 +242,14 @@ class ScriptController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => $this->adjunto($script->nombreDeArchivo('pdf')),
         ]);
+    }
+
+    private function soloQuienLoEdita(Request $request, Script $script): void
+    {
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($script->esVisiblePara($usuario));
+
+        abort_unless($script->laPuedeEditar($usuario), 403, 'Este script lo edita su dueño, un admin o un editor.');
     }
 
     private function adjunto(string $nombre): string

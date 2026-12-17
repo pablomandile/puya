@@ -32,10 +32,13 @@ function cdSubido(int $pistas = 2, bool $conPortada = true): Album
     return Album::sole();
 }
 
-test('la biblioteca lista los álbumes a cualquier aprobado', function () {
-    Album::factory()->count(2)->create();
+test('la biblioteca lista los álbumes habilitados en sus lugares', function () {
+    [$uno, $dos] = Album::factory()->count(2)->create();
+    Album::factory()->create(); // en ningún lugar
+    $usuario = User::factory()->create();
+    enLugar($usuario, $uno, $dos);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs($usuario)
         ->get(route('inicio'))
         ->assertOk()
         ->assertInertia(fn ($p) => $p->component('Biblioteca')->has('albums', 2));
@@ -51,8 +54,10 @@ test('un pendiente no ve los álbumes', function () {
 
 test('la página del álbum trae las pistas en orden, con sus tags', function () {
     $album = cdSubido(3);
+    $usuario = User::factory()->create();
+    enLugar($usuario, $album);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs($usuario)
         ->get(route('albums.show', $album))
         ->assertOk()
         ->assertInertia(fn ($p) => $p
@@ -66,8 +71,13 @@ test('la página del álbum trae las pistas en orden, con sus tags', function ()
 
 test('la carátula se sirve sólo con sesión', function () {
     $album = cdSubido(1);
+    $usuario = User::factory()->create();
 
-    $this->actingAs(User::factory()->create())
+    // Fuera de sus lugares, no existe.
+    $this->actingAs($usuario)->get(route('albums.portada', $album))->assertNotFound();
+
+    enLugar($usuario, $album);
+    $this->actingAs($usuario)
         ->get(route('albums.portada', $album))
         ->assertOk()
         ->assertHeader('Content-Type', 'image/jpeg');

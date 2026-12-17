@@ -38,8 +38,10 @@ class PistaController extends Controller
      * Trae la pista de la nube al servidor. La usa «Traer al servidor» y, en
      * el paso 3, el play de algo que está sólo en la nube.
      */
-    public function traer(Pista $pista, TraerPista $traer): JsonResponse
+    public function traer(Request $request, Pista $pista, TraerPista $traer): JsonResponse
     {
+        $this->soloSiLoPuedeVer($pista->esEscuchablePara($this->usuario($request)));
+
         $estado = $traer($pista);
 
         return response()->json(['estado' => $estado], match ($estado) {
@@ -51,8 +53,10 @@ class PistaController extends Controller
     }
 
     /** Lo que la pantalla pregunta mientras espera. Nunca se cachea. */
-    public function estado(Pista $pista): JsonResponse
+    public function estado(Request $request, Pista $pista): JsonResponse
     {
+        $this->soloSiLoPuedeVer($pista->esEscuchablePara($this->usuario($request)));
+
         return response()->json([
             'enServer' => $pista->estaEnElServer(),
             'enNube' => $pista->en_nube,

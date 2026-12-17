@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import InputError from '@/components/InputError.vue';
+import ElegirLugares from '@/components/lugares/ElegirLugares.vue';
 import { Button } from '@/components/ui/button';
 import { espera, logout } from '@/routes';
+import { lugares as guardarLugares } from '@/routes/espera';
+import type { Lugar } from '@/types/lugares';
 
 defineOptions({
     layout: {
@@ -10,9 +15,25 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     bloqueado: boolean;
+    lugares: Lugar[];
+    misLugares: number[];
 }>();
+
+const form = useForm({ lugares: [...props.misLugares] });
+
+const cambiaron = computed(
+    () =>
+        form.lugares.length !== props.misLugares.length ||
+        form.lugares.some((id) => !props.misLugares.includes(id)),
+);
+
+const guardar = () =>
+    form.put(guardarLugares.url(), {
+        preserveScroll: true,
+        onSuccess: () => form.defaults({ lugares: [...form.lugares] }),
+    });
 </script>
 
 <template>
@@ -28,12 +49,36 @@ defineProps<{
 
         <template v-else>
             <p data-test="cuenta-pendiente">
-                Ya entraste con Google. Ahora un administrador tiene que
-                habilitar tu cuenta para que puedas escuchar.
+                Ya tenés cuenta. Ahora un administrador tiene que habilitarla
+                para que puedas escuchar.
             </p>
             <p>Cuando lo haga, volvé a esta página.</p>
         </template>
     </div>
+
+    <!--
+        Quien entró con Google no pasó por el registro: elige sus lugares acá. El
+        administrador los ve al aprobarlo y los puede corregir.
+    -->
+    <form
+        v-if="!bloqueado && lugares.length"
+        class="space-y-3 rounded-md border border-border p-4"
+        data-test="espera-lugares"
+        @submit.prevent="guardar"
+    >
+        <p class="text-sm font-medium">¿A qué lugares vas?</p>
+        <ElegirLugares v-model="form.lugares" :lugares="lugares" />
+        <InputError :message="form.errors.lugares" />
+        <Button
+            type="submit"
+            size="sm"
+            class="w-full"
+            :disabled="!cambiaron || form.processing"
+            data-test="espera-guardar-lugares"
+        >
+            Guardar mis lugares
+        </Button>
+    </form>
 
     <div class="flex flex-col gap-2">
         <Button

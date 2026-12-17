@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Lugar;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Quién puede escuchar y quién administra.
+ * Quién puede escuchar, con qué rol y en qué lugares.
  */
 class UsuariosController extends Controller
 {
@@ -24,6 +25,7 @@ class UsuariosController extends Controller
         }
 
         $usuarios = User::query()
+            ->with('lugares:id')
             ->when($filtro, fn ($q) => $q->where('estado', $filtro))
             // Los pendientes arriba: son los que esperan una respuesta.
             ->orderByRaw('case estado when ? then 0 when ? then 1 else 2 end', [
@@ -39,6 +41,9 @@ class UsuariosController extends Controller
                 'avatar' => $u->avatar_url,
                 'rol' => $u->rol,
                 'estado' => $u->estado,
+                'confirmado' => $u->email_verified_at !== null,
+                'conGoogle' => $u->google_id !== null,
+                'lugares' => $u->lugares->modelKeys(),
                 'desde' => $u->created_at?->toIso8601String(),
                 'esYo' => $u->is($request->user()),
             ]);
@@ -47,6 +52,7 @@ class UsuariosController extends Controller
             'usuarios' => $usuarios,
             'filtro' => $filtro,
             'pendientes' => User::query()->where('estado', User::ESTADO_PENDIENTE)->count(),
+            'lugares' => Lugar::paraElegir(),
         ]);
     }
 
@@ -55,6 +61,10 @@ class UsuariosController extends Controller
         $datos = $request->validate([
             'estado' => ['required', Rule::in([User::ESTADO_APROBADO, User::ESTADO_BLOQUEADO])],
         ]);
+
+        if ($datos['estado'] === User::ESTADO_APROBADO && $usuario->email_verified_at === null) {
+            return $this->rechazar('Todavía no confirmó su email.');
+        }
 
         if ($datos['estado'] === User::ESTADO_BLOQUEADO && $this->esElUltimoAdmin($usuario)) {
             return $this->rechazar('No se puede bloquear al único administrador.');
@@ -90,7 +100,7 @@ class UsuariosController extends Controller
         }
 
         // Un admin o un editor tiene que poder entrar: primero se aprueba la cuenta.
-        if ($datos['rol'] !== User::ROL_USUARIO && ! $usuario->estaAprobado()) {
+        if ($datos['rol'] !== User::ROL_COORDINADOR && ! $usuario->estaAprobado()) {
             return $this->rechazar('Primero aprobá la cuenta.');
         }
 
@@ -101,10 +111,24 @@ class UsuariosController extends Controller
             'type' => 'success',
             'message' => match ($datos['rol']) {
                 User::ROL_ADMIN => "{$usuario->name} ahora es administrador.",
-                User::ROL_EDITOR => "{$usuario->name} ahora es editor: arma scripts y edita cualquier playlist.",
-                default => "{$usuario->name} ahora es usuario.",
+                User::ROL_EDITOR => "{$usuario->name} ahora es editor: también edita playlists y scripts de otros.",
+                default => "{$usuario->name} ahora es coordinador.",
             },
         ]);
+
+        return back();
+    }
+
+    public function lugares(Request $request, User $usuario): RedirectResponse
+    {
+        $datos = $request->validate([
+            'lugares' => ['present', 'array'],
+            'lugares.*' => ['integer', Rule::exists(Lugar::class, 'id')],
+        ]);
+
+        $usuario->lugares()->sync($datos['lugares']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se guardaron los lugares de {$usuario->name}."]);
 
         return back();
     }

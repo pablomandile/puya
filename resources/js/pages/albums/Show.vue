@@ -26,6 +26,7 @@ import EditarAlbum from '@/components/catalogo/EditarAlbum.vue';
 import InformacionPista from '@/components/catalogo/InformacionPista.vue';
 import BarraDeSeleccion from '@/components/catalogo/BarraDeSeleccion.vue';
 import CirculoDeSeleccion from '@/components/catalogo/CirculoDeSeleccion.vue';
+import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
 import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,10 +39,12 @@ import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { inicio } from '@/routes';
 import type { AlbumDetalle, FilaCancion, PistaDetalle } from '@/types/catalogo';
+import type { LugaresDeItem } from '@/types/lugares';
 
 const props = defineProps<{
     album: AlbumDetalle;
     pistas: PistaDetalle[];
+    lugares: LugaresDeItem;
 }>();
 
 /*
@@ -420,6 +423,12 @@ const borrarPista = (p: PistaDetalle) => {
                         con-texto
                     />
                     <template v-if="esAdmin">
+                        <HabilitarEnLugares
+                            v-if="lugares.puedeHabilitar"
+                            tipo="album"
+                            :id="album.id"
+                            :lugares="lugares"
+                        />
                         <Badge v-if="album.revisar" variant="outline">
                             Le faltaban tags: revisalo
                         </Badge>

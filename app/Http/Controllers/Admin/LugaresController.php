@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Lugares\Habilitar;
+use App\Models\Album;
+use App\Models\Lugar;
+use App\Models\Playlist;
+use App\Models\Script;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Los Centros y Anexos, y desde cada uno, todo lo que se ve ahí de una sola vez.
+ */
+class LugaresController extends Controller
+{
+    public function index(): Response
+    {
+        return Inertia::render('admin/Lugares', [
+            'lugares' => Lugar::query()
+                ->withCount(['users', 'albums', 'playlists', 'scripts'])
+                ->orderByRaw('tipo = ? desc', [Lugar::TIPO_CENTRO])
+                ->orderBy('nombre')
+                ->get()
+                ->map(fn (Lugar $l) => [
+                    'id' => $l->id,
+                    'nombre' => $l->nombre,
+                    'tipo' => $l->tipo,
+                    'personas' => $l->users_count,
+                    'albums' => $l->albums_count,
+                    'playlists' => $l->playlists_count,
+                    'scripts' => $l->scripts_count,
+                ]),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $lugar = Lugar::create($this->validar($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$lugar->nombre}». Ahora elegí qué se ve ahí."]);
+
+        return redirect()->route('admin.lugares.show', $lugar);
+    }
+
+    public function update(Request $request, Lugar $lugar): RedirectResponse
+    {
+        $lugar->update($this->validar($request, $lugar));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lugar actualizado.']);
+
+        return back();
+    }
+
+    public function destroy(Lugar $lugar): RedirectResponse
+    {
+        $lugar->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró «{$lugar->nombre}». Nada de su contenido se borró."]);
+
+        return redirect()->route('admin.lugares');
+    }
+
+    public function show(Lugar $lugar): Response
+    {
+        return Inertia::render('admin/Lugar', [
+            'lugar' => ['id' => $lugar->id, 'nombre' => $lugar->nombre, 'tipo' => $lugar->tipo],
+            'albums' => Album::query()
+                ->orderByRaw('interprete is null')->orderBy('interprete')->orderBy('titulo')
+                ->get(['id', 'titulo', 'interprete'])
+                ->map(fn (Album $a) => ['id' => $a->id, 'nombre' => $a->titulo, 'detalle' => $a->interprete]),
+            'playlists' => Playlist::query()->with('user:id,name')->orderBy('nombre')->get()
+                ->map(fn (Playlist $p) => ['id' => $p->id, 'nombre' => $p->nombre, 'detalle' => $p->user->name]),
+            'scripts' => Script::query()->with('user:id,name')->orderBy('nombre')->get()
+                ->map(fn (Script $s) => ['id' => $s->id, 'nombre' => $s->nombre, 'detalle' => $s->user->name]),
+            'personas' => User::query()->orderBy('name')->get()
+                ->map(fn (User $u) => ['id' => $u->id, 'nombre' => $u->name, 'detalle' => $u->email]),
+            'elegidos' => [
+                'albums' => $lugar->albums()->pluck('albums.id'),
+                'playlists' => $lugar->playlists()->pluck('playlists.id'),
+                'scripts' => $lugar->scripts()->pluck('scripts.id'),
+                'personas' => $lugar->users()->pluck('users.id'),
+            ],
+        ]);
+    }
+
+    /**
+     * Guarda una pestaña entera: la lista de lo que queda tildado.
+     */
+    public function habilitar(Request $request, Lugar $lugar, string $tipo, Habilitar $habilitar): RedirectResponse
+    {
+        $tablas = ['albums' => 'albums', 'playlists' => 'playlists', 'scripts' => 'scripts', 'personas' => 'users'];
+        abort_unless(isset($tablas[$tipo]), 404);
+        $tabla = $tablas[$tipo];
+
+        $datos = $request->validate([
+            'ids' => ['present', 'array'],
+            'ids.*' => ['integer', Rule::exists($tabla, 'id')],
+        ]);
+
+        $ids = array_values(array_unique(array_map(intval(...), $datos['ids'])));
+        $sumados = 0;
+
+        if ($tipo === 'playlists') {
+            $sumados = $habilitar->playlistsDeLugar($lugar, $ids);
+        } elseif ($tipo === 'scripts') {
+            $sumados = $habilitar->scriptsDeLugar($lugar, $ids);
+        } elseif ($tipo === 'albums') {
+            $lugar->albums()->sync($ids);
+        } else {
+            $lugar->users()->sync($ids);
+        }
+
+        $mensaje = 'Guardado.';
+
+        if ($sumados > 0) {
+            $mensaje .= $sumados === 1
+                ? ' También se habilitó 1 álbum de sus temas.'
+                : " También se habilitaron {$sumados} álbumes de sus temas.";
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
+
+        return back();
+    }
+
+    /**
+     * @return array{nombre: string, tipo: string}
+     */
+    private function validar(Request $request, ?Lugar $lugar = null): array
+    {
+        $request->merge(['nombre' => trim((string) $request->input('nombre'))]);
+
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:100', Rule::unique(Lugar::class)->ignore($lugar)],
+            'tipo' => ['required', Rule::in(Lugar::TIPOS)],
+        ], [
+            'nombre.unique' => 'Ya hay un lugar con ese nombre.',
+        ]);
+
+        return ['nombre' => (string) $datos['nombre'], 'tipo' => (string) $datos['tipo']];
+    }
+}

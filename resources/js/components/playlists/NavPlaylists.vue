@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ListMusic, Plus } from '@lucide/vue';
+import { ListMusic, Lock, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import {
     SidebarGroup,
@@ -19,7 +19,9 @@ import type { ResumenPlaylist } from '@/types/catalogo';
 
 /**
  * Las playlists en la barra lateral: las mías arriba y, debajo, las de los
- * demás con el nombre de quien la armó. Todas se pueden escuchar.
+ * demás que veo (las de mis lugares), con el nombre de quien la armó. Las
+ * que no están en ningún lugar llevan un candado: sólo las ven su dueño y
+ * los admins.
  */
 const page = usePage();
 const { isCurrentUrl } = useCurrentUrl();
@@ -30,11 +32,11 @@ const deOtros = computed(() => page.props.playlists.filter((p) => !p.mia));
 const { abrir: abrirNueva } = useNuevaPlaylist();
 
 /*
- * Un editor arrastra una playlist y la suelta sobre un script (en la sección
- * Scripts, o en la página de un script abierto) para copiarla ahí.
+ * Una playlist se arrastra y se suelta sobre un script que uno puede cambiar
+ * (en la sección Scripts, o en la página de un script abierto) para copiarla ahí.
  */
 const { empezarArrastre, terminarArrastre } = useScripts();
-const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
+const puedeCopiar = computed(() => page.props.scripts.some((s) => s.editable));
 
 /*
  * Y al revés: canciones o un álbum arrastrados desde la biblioteca se sueltan
@@ -101,17 +103,25 @@ const resaltado = (p: ResumenPlaylist) => ({
                 >
                     <Link
                         :href="verPlaylist(p.id)"
-                        :draggable="esEditor"
+                        :draggable="puedeCopiar"
                         :title="
-                            esEditor
+                            puedeCopiar
                                 ? 'Arrastrala sobre un script para copiarla'
                                 : undefined
                         "
-                        @dragstart="esEditor && empezarArrastre($event, p.id)"
+                        @dragstart="
+                            puedeCopiar && empezarArrastre($event, p.id)
+                        "
                         @dragend="terminarArrastre"
                     >
                         <ListMusic />
-                        <span>{{ p.nombre }}</span>
+                        <span class="truncate">{{ p.nombre }}</span>
+                        <Lock
+                            v-if="p.privada"
+                            class="ml-auto size-3! shrink-0 opacity-60"
+                            aria-label="Solo vos y los admins"
+                            data-test="candado-playlist"
+                        />
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>
@@ -146,14 +156,19 @@ const resaltado = (p: ResumenPlaylist) => ({
                         <Link
                             :href="verPlaylist(p.id)"
                             :title="`De ${p.autor}`"
-                            :draggable="esEditor"
+                            :draggable="puedeCopiar"
                             @dragstart="
-                                esEditor && empezarArrastre($event, p.id)
+                                puedeCopiar && empezarArrastre($event, p.id)
                             "
                             @dragend="terminarArrastre"
                         >
                             <ListMusic />
                             <span class="truncate">{{ p.nombre }}</span>
+                            <Lock
+                                v-if="p.privada"
+                                class="size-3! shrink-0 opacity-60"
+                                aria-label="No está en ningún lugar"
+                            />
                             <span
                                 class="ml-auto max-w-[45%] truncate text-xs text-sidebar-foreground/50"
                                 >{{ p.autor }}</span

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SeHabilitaEnLugares;
 use Carbon\CarbonImmutable;
 use Database\Factories\ScriptFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * Un script: playlists copiadas en texto (un bloque por playlist), con un
- * comentario por tema y notas al principio y al final. Lo ven todos; lo
- * editan los editores y los admins.
+ * comentario por tema y notas al principio y al final. Lo arma cualquiera; lo
+ * ven su dueño, los admins y los lugares donde un admin lo habilitó, y lo edita
+ * su dueño, un admin o un editor que lo ve.
  *
  * @property int $id
  * @property int $user_id
@@ -28,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 class Script extends Model
 {
     /** @use HasFactory<ScriptFactory> */
-    use HasFactory;
+    use HasFactory, SeHabilitaEnLugares;
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
@@ -46,6 +48,18 @@ class Script extends Model
     public function lineas(): HasManyThrough
     {
         return $this->hasManyThrough(ScriptLinea::class, ScriptBloque::class, 'script_id', 'bloque_id');
+    }
+
+    /** Su dueño, un admin, o un editor que lo puede ver. */
+    public function laPuedeEditar(?User $user): bool
+    {
+        if ($user === null || ! $user->estaAprobado()) {
+            return false;
+        }
+
+        return $user->id === $this->user_id
+            || $user->esAdmin()
+            || ($user->esEditor() && $this->esVisiblePara($user));
     }
 
     /** El nombre para el archivo que se descarga, sin caracteres que un sistema de archivos rechace. */

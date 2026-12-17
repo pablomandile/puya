@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { FileText, Plus } from '@lucide/vue';
+import { FileText, Lock, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import {
     SidebarGroup,
@@ -15,22 +15,24 @@ import { useScripts } from '@/composables/useScripts';
 import { show as verScript } from '@/routes/scripts';
 
 /**
- * Los scripts en la barra lateral, debajo de las playlists. Los ve todo el
- * mundo; un editor crea uno con el + y le suelta playlists encima (las
- * arrastra desde la sección de Playlists).
+ * Los scripts en la barra lateral, debajo de las playlists: los míos y los de
+ * mis lugares. Cualquiera crea uno con el + y le suelta playlists encima (las
+ * arrastra desde la sección de Playlists) si lo puede cambiar.
  */
 const page = usePage();
 const { isCurrentUrl } = useCurrentUrl();
 const { nuevoAbierto, arrastrando, traePlaylist, soltar } = useScripts();
 
-const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
 const scripts = computed(() => page.props.scripts);
 
 /** El script sobre el que está la playlist que se arrastra. */
 const sobre = ref<number | null>(null);
 
+const editable = (id: number) =>
+    scripts.value.some((s) => s.id === id && s.editable);
+
 const alPasar = (e: DragEvent, id: number) => {
-    if (!esEditor.value || !traePlaylist(e)) {
+    if (!editable(id) || !traePlaylist(e)) {
         return;
     }
 
@@ -41,7 +43,7 @@ const alPasar = (e: DragEvent, id: number) => {
 };
 
 const alSoltar = (e: DragEvent, id: number) => {
-    if (!esEditor.value || !traePlaylist(e)) {
+    if (!editable(id) || !traePlaylist(e)) {
         return;
     }
 
@@ -55,7 +57,6 @@ const alSoltar = (e: DragEvent, id: number) => {
     <SidebarGroup class="px-2 py-0">
         <SidebarGroupLabel>Scripts</SidebarGroupLabel>
         <SidebarGroupAction
-            v-if="esEditor"
             title="Nuevo script"
             data-test="nuevo-script"
             @click="nuevoAbierto = true"
@@ -80,12 +81,19 @@ const alSoltar = (e: DragEvent, id: number) => {
                     :class="{
                         'ring-2 ring-primary': sobre === s.id,
                         'outline-1 outline-sidebar-border outline-dashed':
-                            esEditor && arrastrando !== null && sobre !== s.id,
+                            s.editable &&
+                            arrastrando !== null &&
+                            sobre !== s.id,
                     }"
                 >
                     <Link :href="verScript(s.id)" draggable="false">
                         <FileText />
-                        <span>{{ s.nombre }}</span>
+                        <span class="truncate">{{ s.nombre }}</span>
+                        <Lock
+                            v-if="s.privado"
+                            class="ml-auto size-3! shrink-0 opacity-60"
+                            aria-label="Solo su dueño y los admins"
+                        />
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>

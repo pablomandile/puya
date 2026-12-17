@@ -1,5 +1,10 @@
 <?php
 
+use App\Models\Album;
+use App\Models\Lugar;
+use App\Models\Playlist;
+use App\Models\Script;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +49,20 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Pone a las personas y el contenido en un mismo lugar de prueba: así un
+ * coordinador ve esos álbumes, playlists y scripts. Lo crea la primera vez.
+ */
+function enLugar(User|Album|Playlist|Script ...$cosas): Lugar
 {
-    // ..
+    $lugar = Lugar::query()->firstOrCreate(
+        ['nombre' => 'Lugar de prueba'],
+        ['tipo' => Lugar::TIPO_CENTRO],
+    );
+
+    foreach ($cosas as $cosa) {
+        $cosa->lugares()->syncWithoutDetaching([$lugar->id]);
+    }
+
+    return $lugar;
 }

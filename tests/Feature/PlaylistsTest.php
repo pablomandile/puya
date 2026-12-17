@@ -16,13 +16,17 @@ beforeEach(function () {
         ['titulo' => 'Dos', 'numero' => 2],
         ['titulo' => 'Tres', 'numero' => 3],
     )->create();
+
+    // Los dos van al mismo lugar, donde está habilitado el álbum.
+    enLugar($this->duenio, $this->otro, $this->album);
 });
 
-/** Una playlist del dueño con las tres pistas, en orden. */
+/** Una playlist del dueño con las tres pistas, en orden, habilitada en el lugar de los dos. */
 function playlistConTemas(): Playlist
 {
     $playlist = Playlist::factory()->for(test()->duenio)->create(['nombre' => 'Para el viaje']);
     $playlist->agregar(test()->pistas->modelKeys());
+    enLugar($playlist);
 
     return $playlist;
 }
@@ -59,7 +63,7 @@ test('un pendiente no crea ni ve playlists', function () {
     $this->actingAs($pendiente)->get(route('playlists.show', $playlist))->assertRedirect(route('espera'));
 });
 
-test('todas son públicas: otro la ve y la escucha, pero no la edita', function () {
+test('habilitada en su lugar: otro la ve y la escucha, pero no la edita', function () {
     $playlist = playlistConTemas();
 
     $this->actingAs($this->otro)
@@ -74,11 +78,93 @@ test('todas son públicas: otro la ve y la escucha, pero no la edita', function 
             ->has('items', 3)
             ->where('items.0.titulo', 'Uno')
             ->where('items.0.marcada', true)
-            ->where('items.0.album.id', $this->album->id));
+            ->where('items.0.escuchable', true)
+            ->where('items.0.album.id', $this->album->id)
+            ->where('lugares.seVeEn', ['Lugar de prueba'])
+            ->where('lugares.puedeHabilitar', false));
+});
+
+test('una playlist nueva la ven solo su dueño y los admins, y se lo avisa', function () {
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.store'), ['nombre' => 'Privada'])
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'La ven solo vos y los administradores'));
+
+    $playlist = Playlist::sole();
+
+    $this->actingAs($this->duenio)->get(route('playlists.show', $playlist))
+        ->assertOk()
+        ->assertInertia(fn ($p) => $p->where('lugares.seVeEn', []));
+    $this->actingAs($this->admin)->get(route('playlists.show', $playlist))->assertOk();
+
+    // El otro, aunque esté en el mismo lugar, no la ve hasta que un admin la habilite.
+    $this->actingAs($this->otro)->get(route('playlists.show', $playlist))->assertNotFound();
+    $this->actingAs($this->otro)->get(route('inicio'))->assertInertia(fn ($p) => $p->has('playlists', 0));
+    $this->actingAs($this->duenio)->get(route('inicio'))->assertInertia(fn ($p) => $p->where('playlists.0.privada', true));
+});
+
+test('un admin no recibe el aviso de privada', function () {
+    $this->actingAs($this->admin)
+        ->post(route('playlists.store'), ['nombre' => 'De admin'])
+        ->assertSessionHas('inertia.flash_data.toast.message', 'Se creó la playlist «De admin».');
+});
+
+test('un tema de un álbum que no está en sus lugares aparece pero no suena', function () {
+    $playlist = playlistConTemas();
+    $ajeno = Pista::factory()->for(Album::factory())->create(['titulo' => 'Ajena']);
+    $playlist->agregar([$ajeno->id]);
+
+    $this->actingAs($this->otro)
+        ->get(route('playlists.show', $playlist))
+        ->assertInertia(fn ($p) => $p
+            ->where('items.3.titulo', 'Ajena')
+            ->where('items.3.escuchable', false)
+            ->where('items.0.escuchable', true));
+
+    $this->actingAs($this->otro)->get(route('pistas.audio', $ajeno))->assertNotFound();
+});
+
+test('no se pueden sumar temas ni álbumes que uno no ve', function () {
+    $playlist = Playlist::factory()->for($this->duenio)->create();
+    $otroAlbum = Album::factory()->create();
+    $ajena = Pista::factory()->for($otroAlbum)->create();
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregar', $playlist), ['pistas' => [$ajena->id]])
+        ->assertSessionHasErrors('pistas');
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregar', $playlist), ['album' => $otroAlbum->id])
+        ->assertNotFound();
+
+    expect($playlist->items()->count())->toBe(0);
+});
+
+test('un editor edita la playlist de otro que ve, pero no una que no ve', function () {
+    $editor = User::factory()->editor()->create();
+    enLugar($editor);
+    $habilitada = playlistConTemas();
+    $privada = Playlist::factory()->for($this->duenio)->create();
+
+    $this->actingAs($editor)->patch(route('playlists.update', $habilitada), ['nombre' => 'Editada'])->assertRedirect();
+    $this->actingAs($editor)->patch(route('playlists.update', $privada), ['nombre' => 'X'])->assertNotFound();
+
+    expect($habilitada->fresh()->nombre)->toBe('Editada');
+});
+
+test('si un admin suma temas a una playlist habilitada, sus álbumes se habilitan en esos lugares', function () {
+    $playlist = playlistConTemas();
+    $nuevo = Album::factory()->create();
+    $pista = Pista::factory()->for($nuevo)->create();
+
+    $this->actingAs($this->admin)
+        ->post(route('playlists.agregar', $playlist), ['pistas' => [$pista->id]])
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'Su álbum se habilitó'));
+
+    expect($nuevo->lugares()->pluck('nombre')->all())->toBe(['Lugar de prueba']);
 });
 
 test('la barra lateral recibe las playlists: las mías primero', function () {
-    Playlist::factory()->for($this->otro)->create(['nombre' => 'Aaa de otro']);
+    enLugar(Playlist::factory()->for($this->otro)->create(['nombre' => 'Aaa de otro']));
+    Playlist::factory()->for($this->otro)->create(['nombre' => 'Privada de otro']);
     Playlist::factory()->for($this->duenio)->create(['nombre' => 'Zzz mía']);
 
     $this->actingAs($this->duenio)
@@ -363,6 +449,7 @@ test('agregar pide temas o un álbum que exista', function () {
     $this->actingAs($this->duenio)->post(route('playlists.agregar', $playlist), ['album' => 9999])->assertSessionHasErrors('album');
 
     $vacio = Album::factory()->create();
+    enLugar($vacio);
     $this->actingAs($this->duenio)->post(route('playlists.agregar', $playlist), ['album' => $vacio->id])->assertSessionHasErrors('album');
 
     expect($playlist->items()->count())->toBe(3);

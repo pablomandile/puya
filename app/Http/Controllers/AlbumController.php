@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Catalogo\NormalizarImagen;
+use App\Lugares\LugaresDeItem;
 use App\Models\Album;
 use App\Models\Pista;
 use Illuminate\Http\RedirectResponse;
@@ -16,8 +17,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AlbumController extends Controller
 {
-    public function show(Album $album): Response
+    public function show(Request $request, Album $album): Response
     {
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($album->esVisiblePara($usuario));
+
         $album->load(['pistas', 'fuente']);
 
         // Se le pregunta al disco una vez por pista: es lo que dice la verdad.
@@ -37,6 +41,7 @@ class AlbumController extends Controller
                 'nube' => $album->fuente?->nombre,
                 'sinLeer' => $album->pistas->whereNull('tags_leidos_en')->count(),
             ],
+            'lugares' => fn () => LugaresDeItem::de($album, $usuario),
             'pistas' => $album->pistas->map(fn (Pista $p) => [
                 'id' => $p->id,
                 'titulo' => $p->titulo,
@@ -134,8 +139,10 @@ class AlbumController extends Controller
     /**
      * La carátula. Fuera del docroot como el audio: la biblioteca es privada.
      */
-    public function portada(Album $album): BinaryFileResponse
+    public function portada(Request $request, Album $album): BinaryFileResponse
     {
+        $this->soloSiLoPuedeVer($album->esVisiblePara($this->usuario($request)));
+
         abort_unless($album->portada && Storage::disk('local')->exists($album->portada), 404);
 
         return response()->file(Storage::disk('local')->path($album->portada), [

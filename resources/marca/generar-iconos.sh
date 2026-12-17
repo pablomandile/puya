@@ -41,6 +41,9 @@ HTML
 }
 
 cp resources/marca/logo.svg public/favicon.svg
+# El logo a color, para usar donde haga falta (mails, documentos, otras webs).
+mkdir -p public/img
+cp resources/marca/logo.svg public/img/logo.svg
 
 # Apple no respeta la transparencia: le pone fondo negro. Va con el fondo de la marca.
 render 180 public/apple-touch-icon.png "$FONDO" 16

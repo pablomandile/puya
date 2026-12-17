@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Una playlist. Todas son públicas: cualquier aprobado la ve y la escucha; la
- * edita su dueño o un admin.
+ * edita su dueño, un editor o un admin.
  *
  * @property int $id
  * @property int $user_id
@@ -39,9 +39,10 @@ class Playlist extends Model
         return $this->hasMany(PlaylistItem::class)->orderBy('posicion')->orderBy('id');
     }
 
+    /** Su dueño, un editor o un admin. */
     public function laPuedeEditar(?User $user): bool
     {
-        return $user !== null && ($user->id === $this->user_id || $user->esAdmin());
+        return $user !== null && ($user->id === $this->user_id || $user->esEditor());
     }
 
     /**

@@ -8,12 +8,21 @@ import { useInitials } from '@/composables/useInitials';
 
 type Estado = 'pendiente' | 'aprobado' | 'bloqueado';
 
+type Rol = 'usuario' | 'editor' | 'admin';
+
+/** Usuario escucha y arma sus playlists; Editor, además, arma scripts y edita cualquier playlist; Admin, todo. */
+const roles: { valor: Rol; nombre: string }[] = [
+    { valor: 'usuario', nombre: 'Usuario' },
+    { valor: 'editor', nombre: 'Editor' },
+    { valor: 'admin', nombre: 'Admin' },
+];
+
 type Usuario = {
     id: number;
     name: string;
     email: string;
     avatar: string | null;
-    rol: 'admin' | 'usuario';
+    rol: Rol;
     estado: Estado;
     desde: string | null;
     esYo: boolean;
@@ -53,7 +62,7 @@ const cambiarEstado = (u: Usuario, estado: 'aprobado' | 'bloqueado') =>
         { preserveScroll: true },
     );
 
-const cambiarRol = (u: Usuario, rol: 'admin' | 'usuario') =>
+const cambiarRol = (u: Usuario, rol: Rol) =>
     router.patch(
         UsuariosController.rol.url(u.id),
         { rol },
@@ -158,8 +167,8 @@ const fecha = (iso: string | null) =>
                     >
                         {{ etiquetaDeEstado[u.estado] }}
                     </Badge>
-                    <Badge v-if="u.rol === 'admin'" variant="outline">
-                        Admin
+                    <Badge v-if="u.rol !== 'usuario'" variant="outline">
+                        {{ u.rol === 'admin' ? 'Admin' : 'Editor' }}
                     </Badge>
                 </div>
 
@@ -181,24 +190,30 @@ const fecha = (iso: string | null) =>
                     >
                         {{ u.estado === 'pendiente' ? 'Rechazar' : 'Bloquear' }}
                     </Button>
-                    <template v-if="u.estado === 'aprobado'">
-                        <Button
-                            v-if="u.rol === 'usuario'"
-                            size="sm"
-                            variant="outline"
-                            @click="cambiarRol(u, 'admin')"
+                    <!-- El rol: un selector, ahora que son tres. -->
+                    <select
+                        v-if="u.estado === 'aprobado'"
+                        :value="u.rol"
+                        :aria-label="`Rol de ${u.name}`"
+                        title="Editor: arma scripts y edita cualquier playlist. Admin: además sube CDs, la nube y los usuarios."
+                        class="h-8 rounded-md border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        :data-test="`rol-${u.id}`"
+                        @change="
+                            cambiarRol(
+                                u,
+                                ($event.target as HTMLSelectElement)
+                                    .value as Rol,
+                            )
+                        "
+                    >
+                        <option
+                            v-for="r in roles"
+                            :key="r.valor"
+                            :value="r.valor"
                         >
-                            Hacer admin
-                        </Button>
-                        <Button
-                            v-else
-                            size="sm"
-                            variant="outline"
-                            @click="cambiarRol(u, 'usuario')"
-                        >
-                            Quitar admin
-                        </Button>
-                    </template>
+                            {{ r.nombre }}
+                        </option>
+                    </select>
                 </div>
             </li>
         </ul>

@@ -40,6 +40,15 @@ class User extends Authenticatable
 
     public const ROL_USUARIO = 'usuario';
 
+    /**
+     * Arma los scripts y edita cualquier playlist. Subir CDs, la nube y los
+     * usuarios siguen siendo sólo de los admins.
+     */
+    public const ROL_EDITOR = 'editor';
+
+    /** @var list<string> */
+    public const ROLES = [self::ROL_USUARIO, self::ROL_EDITOR, self::ROL_ADMIN];
+
     /** Entró con Google y espera que un admin lo habilite. */
     public const ESTADO_PENDIENTE = 'pendiente';
 
@@ -62,6 +71,12 @@ class User extends Authenticatable
     public function esAdmin(): bool
     {
         return $this->rol === self::ROL_ADMIN && $this->estaAprobado();
+    }
+
+    /** Editor o admin: arma scripts y edita cualquier playlist. */
+    public function esEditor(): bool
+    {
+        return in_array($this->rol, [self::ROL_EDITOR, self::ROL_ADMIN], true) && $this->estaAprobado();
     }
 
     public function estaAprobado(): bool

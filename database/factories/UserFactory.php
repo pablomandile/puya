@@ -35,6 +35,11 @@ class UserFactory extends Factory
         return $this->state(fn () => ['rol' => User::ROL_ADMIN]);
     }
 
+    public function editor(): static
+    {
+        return $this->state(fn () => ['rol' => User::ROL_EDITOR]);
+    }
+
     public function pendiente(): static
     {
         return $this->state(fn () => ['estado' => User::ESTADO_PENDIENTE]);

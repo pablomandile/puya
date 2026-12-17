@@ -82,15 +82,15 @@ class UsuariosController extends Controller
     public function rol(Request $request, User $usuario): RedirectResponse
     {
         $datos = $request->validate([
-            'rol' => ['required', Rule::in([User::ROL_ADMIN, User::ROL_USUARIO])],
+            'rol' => ['required', Rule::in(User::ROLES)],
         ]);
 
-        if ($datos['rol'] === User::ROL_USUARIO && $this->esElUltimoAdmin($usuario)) {
+        if ($datos['rol'] !== User::ROL_ADMIN && $this->esElUltimoAdmin($usuario)) {
             return $this->rechazar('Tiene que quedar al menos un administrador.');
         }
 
-        // Un admin tiene que poder entrar: darle el rol a un pendiente es aprobarlo.
-        if ($datos['rol'] === User::ROL_ADMIN && ! $usuario->estaAprobado()) {
+        // Un admin o un editor tiene que poder entrar: primero se aprueba la cuenta.
+        if ($datos['rol'] !== User::ROL_USUARIO && ! $usuario->estaAprobado()) {
             return $this->rechazar('Primero aprobá la cuenta.');
         }
 
@@ -99,9 +99,11 @@ class UsuariosController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => $datos['rol'] === User::ROL_ADMIN
-                ? "{$usuario->name} ahora es administrador."
-                : "{$usuario->name} ya no es administrador.",
+            'message' => match ($datos['rol']) {
+                User::ROL_ADMIN => "{$usuario->name} ahora es administrador.",
+                User::ROL_EDITOR => "{$usuario->name} ahora es editor: arma scripts y edita cualquier playlist.",
+                default => "{$usuario->name} ahora es usuario.",
+            },
         ]);
 
         return back();

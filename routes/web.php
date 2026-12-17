@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
 use App\Http\Controllers\PistaController;
 use App\Http\Controllers\PlaylistController;
+use App\Http\Controllers\ScriptController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -64,6 +65,23 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::scopeBindings()->group(function () {
         Route::delete('playlists/{playlist}/items/{item}', [PlaylistController::class, 'quitar'])->name('playlists.quitar');
         Route::put('playlists/{playlist}/items/{item}/marca', [PlaylistController::class, 'marcar'])->name('playlists.marcar');
+    });
+
+    // Scripts: los ve y los descarga cualquiera; los arman los editores y los admins.
+    Route::get('scripts/{script}', [ScriptController::class, 'show'])->name('scripts.show');
+    Route::get('scripts/{script}/pdf', [ScriptController::class, 'pdf'])->name('scripts.pdf');
+    Route::get('scripts/{script}/texto', [ScriptController::class, 'texto'])->name('scripts.texto');
+
+    Route::middleware('editor')->group(function () {
+        Route::post('scripts', [ScriptController::class, 'store'])->name('scripts.store');
+        Route::patch('scripts/{script}', [ScriptController::class, 'update'])->name('scripts.update');
+        Route::delete('scripts/{script}', [ScriptController::class, 'destroy'])->name('scripts.destroy');
+        Route::post('scripts/{script}/playlists', [ScriptController::class, 'agregarPlaylist'])->name('scripts.agregarPlaylist');
+
+        Route::scopeBindings()->group(function () {
+            Route::delete('scripts/{script}/bloques/{bloque}', [ScriptController::class, 'quitarBloque'])->name('scripts.quitarBloque');
+            Route::patch('scripts/{script}/lineas/{linea}', [ScriptController::class, 'comentar'])->name('scripts.comentar');
+        });
     });
 });
 

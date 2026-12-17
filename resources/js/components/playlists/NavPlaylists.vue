@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
+import { useScripts } from '@/composables/useScripts';
 import { show as verPlaylist } from '@/routes/playlists';
 
 /**
@@ -25,6 +26,13 @@ const mias = computed(() => page.props.playlists.filter((p) => p.mia));
 const deOtros = computed(() => page.props.playlists.filter((p) => !p.mia));
 
 const { abrir: abrirNueva } = useNuevaPlaylist();
+
+/*
+ * Un editor arrastra una playlist y la suelta sobre un script (en la sección
+ * Scripts, o en la página de un script abierto) para copiarla ahí.
+ */
+const { empezarArrastre, terminarArrastre } = useScripts();
+const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
 </script>
 
 <template>
@@ -46,7 +54,17 @@ const { abrir: abrirNueva } = useNuevaPlaylist();
                     :is-active="isCurrentUrl(verPlaylist(p.id))"
                     :tooltip="p.nombre"
                 >
-                    <Link :href="verPlaylist(p.id)">
+                    <Link
+                        :href="verPlaylist(p.id)"
+                        :draggable="esEditor"
+                        :title="
+                            esEditor
+                                ? 'Arrastrala sobre un script para copiarla'
+                                : undefined
+                        "
+                        @dragstart="esEditor && empezarArrastre($event, p.id)"
+                        @dragend="terminarArrastre"
+                    >
                         <ListMusic />
                         <span>{{ p.nombre }}</span>
                     </Link>
@@ -75,6 +93,11 @@ const { abrir: abrirNueva } = useNuevaPlaylist();
                         <Link
                             :href="verPlaylist(p.id)"
                             :title="`De ${p.autor}`"
+                            :draggable="esEditor"
+                            @dragstart="
+                                esEditor && empezarArrastre($event, p.id)
+                            "
+                            @dragend="terminarArrastre"
                         >
                             <ListMusic />
                             <span class="truncate">{{ p.nombre }}</span>

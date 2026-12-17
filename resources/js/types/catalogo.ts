@@ -117,3 +117,42 @@ export type PlaylistDetalle = {
     duracionTotal: number;
     portadas: string[];
 };
+
+/** Un script en la barra lateral. */
+export type ResumenScript = {
+    id: number;
+    nombre: string;
+};
+
+export type ScriptDetalle = {
+    id: number;
+    nombre: string;
+    notasInicio: string | null;
+    notasFin: string | null;
+    autor: string;
+    actualizado: string | null;
+    /** Quien mira es editor o admin. */
+    editable: boolean;
+    duracionTotal: number;
+    temas: number;
+};
+
+export type LineaDeScript = {
+    id: number;
+    numero: number;
+    titulo: string;
+    interprete: string | null;
+    album: string | null;
+    duracion: number | null;
+    comentario: string | null;
+    /** Para escucharla, si el tema sigue en el catálogo. */
+    fila: FilaCancion | null;
+};
+
+export type BloqueDeScript = {
+    id: number;
+    titulo: string;
+    playlistId: number | null;
+    duracion: number;
+    lineas: LineaDeScript[];
+};

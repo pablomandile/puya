@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Playlist;
+use App\Models\Script;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -90,6 +91,7 @@ class HandleInertiaRequests extends Middleware
                     'email' => $request->user()->email,
                     'avatar' => $request->user()->avatar_url,
                     'esAdmin' => $request->user()->esAdmin(),
+                    'esEditor' => $request->user()->esEditor(),
                 ] : null,
             ],
             /*
@@ -98,6 +100,10 @@ class HandleInertiaRequests extends Middleware
              * así una recarga parcial que no la pide no la calcula.
              */
             'playlists' => fn () => $this->playlists($request->user()),
+            // Los scripts de la barra lateral: todos los ven.
+            'scripts' => fn () => $request->user()?->estaAprobado()
+                ? Script::query()->orderBy('nombre')->get(['id', 'nombre'])->map(fn (Script $s) => ['id' => $s->id, 'nombre' => $s->nombre])->all()
+                : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

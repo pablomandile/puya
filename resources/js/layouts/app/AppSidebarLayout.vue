@@ -9,6 +9,7 @@ import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
 import AvisoInstalar from '@/components/pwa/AvisoInstalar.vue';
 import AyudaInstalar from '@/components/pwa/AyudaInstalar.vue';
 import ReproductorMovil from '@/components/reproductor/ReproductorMovil.vue';
+import NuevoScript from '@/components/scripts/NuevoScript.vue';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
 import { useReproductor } from '@/composables/useReproductor';
@@ -82,6 +83,7 @@ const esCompu = useMediaQuery('(min-width: 768px)');
         </SidebarInset>
         <ReproductorMovil />
         <NuevaPlaylist />
+        <NuevoScript />
         <AyudaInstalar />
         <Toaster
             :position="esCompu ? 'bottom-right' : 'top-center'"

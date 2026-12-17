@@ -217,6 +217,6 @@ class PlaylistController extends Controller
 
     private function soloQuienLaEdita(Request $request, Playlist $playlist): void
     {
-        abort_unless($playlist->laPuedeEditar($request->user()), 403, 'Esta playlist la edita su dueño o un admin.');
+        abort_unless($playlist->laPuedeEditar($request->user()), 403, 'Esta playlist la edita su dueño, un editor o un admin.');
     }
 }

@@ -4,6 +4,8 @@ export type User = {
     email: string;
     avatar?: string | null;
     esAdmin: boolean;
+    /** Editor o admin: arma scripts y edita cualquier playlist. */
+    esEditor: boolean;
 };
 
 export type Auth = {

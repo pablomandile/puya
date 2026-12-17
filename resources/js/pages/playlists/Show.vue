@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     AudioLines,
     Check,
     Cloud,
+    FileText,
     GripVertical,
     Loader2,
     Minus,
@@ -31,6 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useReproductor } from '@/composables/useReproductor';
+import { useScripts } from '@/composables/useScripts';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { pedirJson } from '@/lib/http';
@@ -46,6 +48,11 @@ const props = defineProps<{
     playlist: PlaylistDetalle;
     items: FilaDePlaylist[];
 }>();
+
+/** «Armar script»: un script nuevo con el nombre y el contenido de esta playlist. */
+const page = usePage();
+const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
+const { armarDesdePlaylist } = useScripts();
 
 /*
  * Una copia local de las filas: al arrastrar o quitar, la pantalla cambia
@@ -367,6 +374,17 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                         >
                             <Pencil class="size-4" />
                             Editar
+                        </Button>
+                        <Button
+                            v-if="esEditor && filas.length"
+                            size="sm"
+                            variant="outline"
+                            title="Un script nuevo con esta playlist, para comentarla y exportarla a PDF"
+                            data-test="armar-script"
+                            @click="armarDesdePlaylist(playlist.id)"
+                        >
+                            <FileText class="size-4" />
+                            Armar script
                         </Button>
                         <Button
                             size="sm"

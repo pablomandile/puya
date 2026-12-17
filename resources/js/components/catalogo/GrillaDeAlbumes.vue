@@ -3,6 +3,8 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Caratula from '@/components/Caratula.vue';
 import { Badge } from '@/components/ui/badge';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
+import { conMouse } from '@/composables/useSeleccion';
 import { show as verAlbum } from '@/routes/albums';
 import type { TarjetaAlbum } from '@/types/catalogo';
 
@@ -17,6 +19,13 @@ withDefaults(
 
 const page = usePage();
 const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
+
+/** En la compu, una tarjeta se arrastra sobre una playlist: el álbum entero. */
+const { empezar, terminar } = useArrastrarAPlaylist();
+const arrastrable = conMouse();
+
+const arrastrar = (e: DragEvent, a: TarjetaAlbum) =>
+    arrastrable && empezar(e, { album: a.id, titulo: a.titulo });
 </script>
 
 <template>
@@ -27,7 +36,10 @@ const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
             <Link
                 :href="verAlbum(a.id)"
                 class="group block space-y-2"
+                :draggable="arrastrable"
                 :data-test="`album-${a.id}`"
+                @dragstart="arrastrar($event, a)"
+                @dragend="terminar"
             >
                 <div class="transition-transform group-hover:scale-[1.02]">
                     <Caratula :src="a.portada" :alt="a.titulo" />

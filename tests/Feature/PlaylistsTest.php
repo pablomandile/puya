@@ -341,3 +341,67 @@ test('una pausa se desmarca, se reordena y se quita como un tema', function () {
     $this->actingAs($this->duenio)->delete(route('playlists.quitar', [$playlist, $pausa]))->assertRedirect();
     expect(ordenDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
 });
+
+/* ---------- Arrastrar a una playlist: un álbum entero, y revisar antes ---------- */
+
+test('agregar un álbum entero suma sus temas en el orden del disco', function () {
+    $playlist = Playlist::factory()->for($this->duenio)->create(['nombre' => 'Para el viaje']);
+    $this->album->update(['titulo' => 'Cantos']);
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregar', $playlist), ['album' => $this->album->id])
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.message', 'Se agregaron 3 temas de «Cantos» a «Para el viaje».');
+
+    expect(titulosDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
+});
+
+test('agregar pide temas o un álbum que exista', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->duenio)->post(route('playlists.agregar', $playlist), [])->assertSessionHasErrors(['pistas', 'album']);
+    $this->actingAs($this->duenio)->post(route('playlists.agregar', $playlist), ['album' => 9999])->assertSessionHasErrors('album');
+
+    $vacio = Album::factory()->create();
+    $this->actingAs($this->duenio)->post(route('playlists.agregar', $playlist), ['album' => $vacio->id])->assertSessionHasErrors('album');
+
+    expect($playlist->items()->count())->toBe(3);
+});
+
+test('revisar cuenta los temas y avisa cuáles ya están, sin agregar nada', function () {
+    $playlist = Playlist::factory()->for($this->duenio)->create();
+    $playlist->agregar([$this->pistas[2]->id]);
+    $playlist->agregarPausa(10);
+
+    $this->actingAs($this->duenio)
+        ->postJson(route('playlists.revisar', $playlist), ['pistas' => [$this->pistas[0]->id, $this->pistas[2]->id]])
+        ->assertOk()
+        ->assertExactJson(['temas' => 2, 'yaEstan' => 1, 'repetidos' => ['Tres'], 'album' => null]);
+
+    $this->actingAs($this->duenio)
+        ->postJson(route('playlists.revisar', $playlist), ['album' => $this->album->id])
+        ->assertOk()
+        ->assertJsonPath('temas', 3)
+        ->assertJsonPath('yaEstan', 1)
+        ->assertJsonPath('album.titulo', $this->album->titulo);
+
+    expect($playlist->items()->count())->toBe(2);
+});
+
+test('revisar nombra a lo sumo cinco repetidos', function () {
+    $pistas = Pista::factory()->count(7)->for($this->album)->create();
+    $playlist = Playlist::factory()->for($this->duenio)->create();
+    $playlist->agregar($pistas->modelKeys());
+
+    $this->actingAs($this->duenio)
+        ->postJson(route('playlists.revisar', $playlist), ['pistas' => $pistas->modelKeys()])
+        ->assertJsonPath('yaEstan', 7)
+        ->assertJsonCount(5, 'repetidos');
+});
+
+test('quien no la edita no puede revisar ni agregar', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->otro)->postJson(route('playlists.revisar', $playlist), ['album' => $this->album->id])->assertForbidden();
+    $this->actingAs($this->otro)->post(route('playlists.agregar', $playlist), ['album' => $this->album->id])->assertForbidden();
+});

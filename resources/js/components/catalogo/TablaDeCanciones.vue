@@ -8,8 +8,11 @@ import {
     Loader2,
     Play,
 } from '@lucide/vue';
+import { ref } from 'vue';
 import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useReproductor } from '@/composables/useReproductor';
+import { conMouse, useSeleccion } from '@/composables/useSeleccion';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion } from '@/lib/formato';
 import { interpretes } from '@/routes';
@@ -25,6 +28,9 @@ import type { FilaCancion, OrdenCanciones } from '@/types/catalogo';
  *
  * Doble clic en una fila (o tocarla, en el celular) reproduce desde ahí: la
  * cola son las filas de la tabla.
+ *
+ * En la compu, clic elige filas (Ctrl/Cmd y Shift para varias) y las filas se
+ * arrastran sobre una playlist para agregarlas.
  */
 const props = defineProps<{
     pistas: FilaCancion[];
@@ -78,6 +84,32 @@ const { estados } = useTraerDeLaNube();
 
 const esLaActual = (p: FilaCancion) => actual.value?.id === p.id;
 
+/* ---------- Elegir y arrastrar ---------- */
+
+const tabla = ref<HTMLElement | null>(null);
+const seleccion = useSeleccion(() => props.pistas, tabla);
+const { empezar, terminar } = useArrastrarAPlaylist();
+const arrastrable = conMouse();
+
+const alArrastrar = (e: DragEvent, p: FilaCancion) => {
+    const filas = seleccion.alArrastrar(p);
+
+    empezar(e, {
+        pistas: filas.map((f) => f.id),
+        titulos: filas.map((f) => f.titulo),
+    });
+};
+
+/** El menú «Agregar a playlist» de una fila elegida lleva toda la selección. */
+const paraAgregar = (p: FilaCancion) => {
+    const filas = seleccion.lasDe(p);
+
+    return {
+        pistas: filas.map((f) => f.id),
+        que: filas.length === 1 ? p.titulo : `${filas.length} temas`,
+    };
+};
+
 const reproducirDesde = (i: number) => {
     if (esLaActual(props.pistas[i])) {
         alternar();
@@ -90,7 +122,7 @@ const reproducirDesde = (i: number) => {
 </script>
 
 <template>
-    <table class="w-full table-fixed text-sm" data-test="canciones">
+    <table ref="tabla" class="w-full table-fixed text-sm" data-test="canciones">
         <thead>
             <tr>
                 <th
@@ -138,11 +170,23 @@ const reproducirDesde = (i: number) => {
                 v-for="(p, i) in pistas"
                 :key="p.id"
                 class="group border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
-                :class="{ 'bg-muted! font-medium': esLaActual(p) }"
+                :class="{
+                    'bg-primary/20! hover:bg-primary/25!':
+                        seleccion.estaElegida(p.id),
+                    'bg-muted!': esLaActual(p) && !seleccion.estaElegida(p.id),
+                    'font-medium': esLaActual(p),
+                }"
                 :aria-current="esLaActual(p) ? 'true' : undefined"
+                :aria-selected="seleccion.estaElegida(p.id)"
+                :draggable="arrastrable"
                 :data-test="`cancion-${p.id}`"
-                @click="tocarFila($event, () => reproducirDesde(i))"
+                @click="
+                    seleccion.clic($event, p);
+                    tocarFila($event, () => reproducirDesde(i));
+                "
                 @dblclick="tocarFila($event, () => reproducirDesde(i))"
+                @dragstart="alArrastrar($event, p)"
+                @dragend="terminar"
             >
                 <td class="py-1 pl-1.5 text-center">
                     <button
@@ -200,6 +244,7 @@ const reproducirDesde = (i: number) => {
                         :href="verInterprete(p.interprete)"
                         class="hover:underline"
                         :title="p.interprete"
+                        draggable="false"
                     >
                         {{ p.interprete }}
                     </Link>
@@ -209,6 +254,7 @@ const reproducirDesde = (i: number) => {
                         :href="verAlbum(p.album.id)"
                         class="hover:underline"
                         :title="p.album.titulo"
+                        draggable="false"
                     >
                         {{ p.album.titulo }}
                     </Link>
@@ -231,7 +277,7 @@ const reproducirDesde = (i: number) => {
                 <td
                     class="py-0.5 text-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
                 >
-                    <AgregarAPlaylist :pistas="[p.id]" :que="p.titulo" />
+                    <AgregarAPlaylist v-bind="paraAgregar(p)" />
                 </td>
             </tr>
         </tbody>

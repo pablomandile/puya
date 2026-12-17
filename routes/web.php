@@ -59,6 +59,7 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::patch('playlists/{playlist}', [PlaylistController::class, 'update'])->name('playlists.update');
     Route::delete('playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
     Route::post('playlists/{playlist}/pistas', [PlaylistController::class, 'agregar'])->name('playlists.agregar');
+    Route::post('playlists/{playlist}/revisar', [PlaylistController::class, 'revisar'])->name('playlists.revisar');
     Route::put('playlists/{playlist}/orden', [PlaylistController::class, 'ordenar'])->name('playlists.ordenar');
     Route::put('playlists/{playlist}/marcas', [PlaylistController::class, 'marcarTodos'])->name('playlists.marcarTodos');
     Route::post('playlists/{playlist}/pausas', [PlaylistController::class, 'agregarPausa'])->name('playlists.agregarPausa');

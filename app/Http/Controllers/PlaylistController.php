@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Catalogo\FilaDePista;
+use App\Models\Album;
+use App\Models\Pista;
 use App\Models\Playlist;
 use App\Models\PlaylistItem;
 use App\Models\User;
@@ -28,6 +30,9 @@ use Inertia\Response;
 class PlaylistController extends Controller
 {
     private const MAXIMO_POR_VEZ = 500;
+
+    /** Cuántos títulos repetidos se nombran en el aviso del modal. */
+    private const REPETIDOS_EN_EL_AVISO = 5;
 
     /** Una hora, en segundos. */
     private const MAXIMO_DE_UNA_PAUSA = 3600;
@@ -133,21 +138,78 @@ class PlaylistController extends Controller
         return redirect()->route('inicio');
     }
 
-    /** Agrega temas al final (un tema, o un álbum entero). */
+    /**
+     * Agrega temas al final: unos temas (`pistas`, en ese orden) o un álbum
+     * entero (`album`, en el orden del disco). Lo usan el menú «Agregar a
+     * playlist» y arrastrar canciones o álbumes sobre una playlist.
+     */
     public function agregar(Request $request, Playlist $playlist): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);
 
+        [$pistas, $album] = $this->queSeAgrega($request);
+
+        $n = $playlist->agregar($pistas);
+
+        $temas = $n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas";
+        $de = $album ? " de «{$album->titulo}»" : '';
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$temas}{$de} a «{$playlist->nombre}»."]);
+
+        return back();
+    }
+
+    /**
+     * Antes de agregar (el modal de confirmación): cuántos temas son y cuáles
+     * ya están en la playlist. No escribe nada.
+     */
+    public function revisar(Request $request, Playlist $playlist): JsonResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        [$pistas, $album] = $this->queSeAgrega($request);
+
+        $yaEstan = array_values(array_unique(array_intersect(
+            $pistas,
+            $playlist->items()->whereNotNull('pista_id')->pluck('pista_id')->map(fn ($id) => (int) $id)->all(),
+        )));
+
+        $titulos = Pista::query()->whereKey($yaEstan)->pluck('titulo', 'id');
+
+        return response()->json([
+            'temas' => count($pistas),
+            'yaEstan' => count($yaEstan),
+            // En el orden en que se agregarían, con tope: es un aviso, no una lista.
+            'repetidos' => collect($yaEstan)->take(self::REPETIDOS_EN_EL_AVISO)->map(fn (int $id) => $titulos[$id])->values(),
+            'album' => $album ? ['titulo' => $album->titulo, 'portada' => $album->urlPortada()] : null,
+        ]);
+    }
+
+    /**
+     * Las pistas que se agregan, en orden, y el álbum si vino uno entero.
+     *
+     * @return array{0: list<int>, 1: Album|null}
+     */
+    private function queSeAgrega(Request $request): array
+    {
         $datos = $request->validate([
-            'pistas' => ['required', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
+            'album' => ['required_without:pistas', 'nullable', 'integer', 'exists:albums,id'],
+            'pistas' => ['required_without:album', 'nullable', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
             'pistas.*' => ['integer', 'exists:pistas,id'],
         ]);
 
-        $n = $playlist->agregar(array_values($datos['pistas']));
+        if (isset($datos['album'])) {
+            $album = Album::query()->findOrFail((int) $datos['album']);
+            $pistas = array_values($album->pistas()->pluck('id')->map(fn ($id) => (int) $id)->all());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => ($n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas")." a «{$playlist->nombre}»."]);
+            if ($pistas === []) {
+                throw ValidationException::withMessages(['album' => 'Ese álbum no tiene temas.']);
+            }
 
-        return back();
+            return [$pistas, $album];
+        }
+
+        return [array_values(array_map('intval', $datos['pistas'])), null];
     }
 
     /** Una pausa (un silencio de `segundos`) después de un ítem, o al final. */

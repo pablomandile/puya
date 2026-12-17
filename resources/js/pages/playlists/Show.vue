@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useReproductor } from '@/composables/useReproductor';
 import { useScripts } from '@/composables/useScripts';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
@@ -366,12 +367,62 @@ const borrar = () => {
 };
 
 const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
+
+/* ---------- Soltar canciones o un álbum sobre la página ---------- */
+
+const soltarTemas = useArrastrarAPlaylist();
+const encima = ref(false);
+
+const alPasarTemas = (e: DragEvent) => {
+    if (!props.playlist.editable || !soltarTemas.traeTemas(e)) {
+        return;
+    }
+
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = 'copy';
+    encima.value = true;
+};
+
+const alSalirTemas = (e: DragEvent) => {
+    // Pasar de un hijo a otro también dispara dragleave: sólo cuenta salir.
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) {
+        encima.value = false;
+    }
+};
+
+const alSoltarTemas = (e: DragEvent) => {
+    encima.value = false;
+
+    if (!props.playlist.editable || !soltarTemas.traeTemas(e)) {
+        return;
+    }
+
+    e.preventDefault();
+    soltarTemas.soltar(e, props.playlist);
+};
 </script>
 
 <template>
     <Head :title="playlist.nombre" />
 
-    <div class="space-y-6 py-4 md:py-6">
+    <div
+        class="relative min-h-full space-y-6 py-4 md:py-6"
+        data-test="pagina-playlist"
+        @dragover="alPasarTemas"
+        @dragleave="alSalirTemas"
+        @drop="alSoltarTemas"
+    >
+        <div
+            v-if="encima"
+            class="pointer-events-none absolute inset-0 z-20 flex justify-center rounded-lg border-2 border-dashed border-primary bg-background/80"
+        >
+            <p
+                class="sticky top-[40vh] mt-32 h-fit rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground shadow"
+            >
+                Soltá para agregar a «{{ playlist.nombre }}»
+            </p>
+        </div>
+
         <header
             class="flex flex-col gap-6 px-4 sm:flex-row sm:items-end md:px-6"
         >

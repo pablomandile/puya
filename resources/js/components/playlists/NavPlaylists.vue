@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { ListMusic, Plus } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import {
     SidebarGroup,
     SidebarGroupAction,
@@ -10,10 +10,12 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
 import { useScripts } from '@/composables/useScripts';
 import { show as verPlaylist } from '@/routes/playlists';
+import type { ResumenPlaylist } from '@/types/catalogo';
 
 /**
  * Las playlists en la barra lateral: las mías arriba y, debajo, las de los
@@ -33,6 +35,41 @@ const { abrir: abrirNueva } = useNuevaPlaylist();
  */
 const { empezarArrastre, terminarArrastre } = useScripts();
 const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
+
+/*
+ * Y al revés: canciones o un álbum arrastrados desde la biblioteca se sueltan
+ * sobre una playlist para agregarlos (con confirmación). Sólo las que quien
+ * mira puede editar.
+ */
+const temas = useArrastrarAPlaylist();
+const sobre = ref<number | null>(null);
+
+const alPasar = (e: DragEvent, p: ResumenPlaylist) => {
+    if (!p.editable || !temas.traeTemas(e)) {
+        return;
+    }
+
+    // Sin esto el navegador no deja soltar.
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = 'copy';
+    sobre.value = p.id;
+};
+
+const alSoltar = (e: DragEvent, p: ResumenPlaylist) => {
+    if (!p.editable || !temas.traeTemas(e)) {
+        return;
+    }
+
+    e.preventDefault();
+    sobre.value = null;
+    temas.soltar(e, p);
+};
+
+const resaltado = (p: ResumenPlaylist) => ({
+    'ring-2 ring-primary': sobre.value === p.id,
+    'outline-1 outline-sidebar-border outline-dashed':
+        p.editable && temas.arrastrando.value !== null && sobre.value !== p.id,
+});
 </script>
 
 <template>
@@ -48,11 +85,19 @@ const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
         </SidebarGroupAction>
 
         <SidebarMenu>
-            <SidebarMenuItem v-for="p in mias" :key="p.id">
+            <SidebarMenuItem
+                v-for="p in mias"
+                :key="p.id"
+                :data-test="`playlist-${p.id}`"
+                @dragover="alPasar($event, p)"
+                @dragleave="sobre === p.id && (sobre = null)"
+                @drop="alSoltar($event, p)"
+            >
                 <SidebarMenuButton
                     as-child
                     :is-active="isCurrentUrl(verPlaylist(p.id))"
                     :tooltip="p.nombre"
+                    :class="resaltado(p)"
                 >
                     <Link
                         :href="verPlaylist(p.id)"
@@ -84,11 +129,19 @@ const esEditor = computed(() => page.props.auth.user?.esEditor ?? false);
                 >De otros</SidebarGroupLabel
             >
             <SidebarMenu>
-                <SidebarMenuItem v-for="p in deOtros" :key="p.id">
+                <SidebarMenuItem
+                    v-for="p in deOtros"
+                    :key="p.id"
+                    :data-test="`playlist-${p.id}`"
+                    @dragover="alPasar($event, p)"
+                    @dragleave="sobre === p.id && (sobre = null)"
+                    @drop="alSoltar($event, p)"
+                >
                     <SidebarMenuButton
                         as-child
                         :is-active="isCurrentUrl(verPlaylist(p.id))"
                         :tooltip="`${p.nombre} · de ${p.autor}`"
+                        :class="resaltado(p)"
                     >
                         <Link
                             :href="verPlaylist(p.id)"

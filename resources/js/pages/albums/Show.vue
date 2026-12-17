@@ -27,9 +27,11 @@ import InformacionPista from '@/components/catalogo/InformacionPista.vue';
 import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useImportarDeLaNube } from '@/composables/useImportarDeLaNube';
 import { useOffline } from '@/composables/useOffline';
 import { useReproductor } from '@/composables/useReproductor';
+import { conMouse, useSeleccion } from '@/composables/useSeleccion';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { inicio } from '@/routes';
@@ -126,6 +128,37 @@ const cola = computed<FilaCancion[]>(() =>
         },
     })),
 );
+
+/*
+ * En la compu: clic elige temas (Ctrl/Cmd y Shift para varios) y se arrastran
+ * sobre una playlist. La carátula arrastra el álbum entero.
+ */
+const lista = ref<HTMLElement | null>(null);
+const seleccion = useSeleccion(() => props.pistas, lista);
+const { empezar, terminar } = useArrastrarAPlaylist();
+const arrastrable = conMouse();
+
+const arrastrarPistas = (e: DragEvent, p: PistaDetalle) => {
+    const filas = seleccion.alArrastrar(p);
+
+    empezar(e, {
+        pistas: filas.map((f) => f.id),
+        titulos: filas.map((f) => f.titulo),
+    });
+};
+
+const arrastrarAlbum = (e: DragEvent) =>
+    empezar(e, { album: props.album.id, titulo: props.album.titulo });
+
+/** El menú «Agregar a playlist» de una fila elegida lleva toda la selección. */
+const paraAgregar = (p: PistaDetalle) => {
+    const filas = seleccion.lasDe(p);
+
+    return {
+        pistas: filas.map((f) => f.id),
+        que: filas.length === 1 ? p.titulo : `${filas.length} temas`,
+    };
+};
 
 const suenaEsteAlbum = computed(
     () => actual.value?.album.id === props.album.id,
@@ -315,7 +348,19 @@ const borrarPista = (p: PistaDetalle) => {
 
     <div class="space-y-8 p-4 md:p-6">
         <header class="flex flex-col gap-6 sm:flex-row sm:items-end">
-            <div class="w-48 shrink-0 self-center sm:self-auto md:w-56">
+            <div
+                class="w-48 shrink-0 self-center sm:self-auto md:w-56"
+                :class="{ 'cursor-grab active:cursor-grabbing': arrastrable }"
+                :draggable="arrastrable && pistas.length > 0"
+                :title="
+                    arrastrable && pistas.length
+                        ? 'Arrastrala sobre una playlist para agregar el álbum'
+                        : undefined
+                "
+                data-test="caratula-album"
+                @dragstart="arrastrarAlbum"
+                @dragend="terminar"
+            >
                 <Caratula :src="album.portada" :alt="album.titulo" />
             </div>
 
@@ -495,16 +540,30 @@ const borrarPista = (p: PistaDetalle) => {
             </div>
         </header>
 
-        <ol class="divide-y rounded-md border" data-test="pistas">
+        <ol ref="lista" class="divide-y rounded-md border" data-test="pistas">
             <li
                 v-for="(p, i) in pistas"
                 :key="p.id"
                 class="group flex items-center gap-3 px-3 py-2 text-sm select-none hover:bg-muted/50"
-                :class="{ 'bg-muted/60 font-medium': esLaActual(p) }"
+                :class="{
+                    'bg-primary/20 hover:bg-primary/25': seleccion.estaElegida(
+                        p.id,
+                    ),
+                    'bg-muted/60':
+                        esLaActual(p) && !seleccion.estaElegida(p.id),
+                    'font-medium': esLaActual(p),
+                }"
                 :aria-current="esLaActual(p) ? 'true' : undefined"
+                :aria-selected="seleccion.estaElegida(p.id)"
+                :draggable="arrastrable"
                 :data-test="`pista-${p.id}`"
-                @click="tocarFila($event, () => reproducirDesde(i))"
+                @click="
+                    seleccion.clic($event, p);
+                    tocarFila($event, () => reproducirDesde(i));
+                "
                 @dblclick="tocarFila($event, () => reproducirDesde(i))"
+                @dragstart="arrastrarPistas($event, p)"
+                @dragend="terminar"
             >
                 <!-- El número; al pasar el mouse, play. Doble clic en la fila también. -->
                 <button
@@ -585,7 +644,7 @@ const borrarPista = (p: PistaDetalle) => {
                 </span>
 
                 <div class="flex shrink-0 items-center">
-                    <AgregarAPlaylist :pistas="[p.id]" :que="p.titulo" />
+                    <AgregarAPlaylist v-bind="paraAgregar(p)" />
                     <Button
                         size="icon"
                         variant="ghost"

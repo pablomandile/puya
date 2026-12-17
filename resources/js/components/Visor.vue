@@ -30,10 +30,7 @@ const { actual, trayendo } = useReproductor();
                     alt=""
                     class="size-full object-cover"
                 />
-                <AppLogoIcon
-                    v-else
-                    class="m-auto size-full p-3 text-muted-foreground/50"
-                />
+                <AppLogoIcon v-else class="m-auto size-full p-3 opacity-60" />
             </Link>
 
             <div class="flex min-w-0 flex-1 flex-col justify-center pr-3">
@@ -64,7 +61,7 @@ const { actual, trayendo } = useReproductor();
         </template>
 
         <div v-else class="flex flex-1 items-center justify-center gap-2">
-            <AppLogoIcon class="size-7 shrink-0 text-muted-foreground/70" />
+            <AppLogoIcon class="size-7 shrink-0" />
             <span
                 class="hidden truncate text-sm font-medium tracking-wide text-muted-foreground sm:inline"
             >

@@ -54,9 +54,10 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico?v=1" sizes="any">
-        <link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
+        {{-- Al cambiar el logo: php resources/marca/generar-iconos.php y subir estos ?v= (y los del manifest y AppLogoIcon). --}}
+        <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+        <link rel="icon" href="/favicon-96.png?v=2" type="image/png" sizes="96x96">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
         <link rel="manifest" href="/manifest.webmanifest">
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">

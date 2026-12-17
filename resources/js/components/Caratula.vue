@@ -26,7 +26,7 @@ defineProps<{
             v-else
             class="absolute inset-0 flex items-center justify-center text-muted-foreground/40"
         >
-            <AppLogoIcon class="size-1/2" />
+            <AppLogoIcon class="size-1/2 opacity-40" />
         </div>
     </div>
 </template>

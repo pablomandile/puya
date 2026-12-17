@@ -106,10 +106,7 @@ watch(actual, (a) => !a && (expandido.value = false));
                         alt=""
                         class="size-full object-cover"
                     />
-                    <AppLogoIcon
-                        v-else
-                        class="size-full p-2 text-muted-foreground/50"
-                    />
+                    <AppLogoIcon v-else class="size-full p-2 opacity-60" />
                 </span>
                 <span class="min-w-0">
                     <span class="block truncate text-sm font-medium">{{
@@ -191,10 +188,7 @@ watch(actual, (a) => !a && (expandido.value = false));
                         alt=""
                         class="size-full object-cover"
                     />
-                    <AppLogoIcon
-                        v-else
-                        class="size-full p-16 text-muted-foreground/40"
-                    />
+                    <AppLogoIcon v-else class="size-full p-16 opacity-50" />
                 </div>
             </div>
 

@@ -310,10 +310,7 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                     alt=""
                     class="size-full object-cover"
                 />
-                <AppLogoIcon
-                    v-else
-                    class="m-auto size-1/2 text-muted-foreground/40"
-                />
+                <AppLogoIcon v-else class="m-auto size-1/2 opacity-40" />
             </div>
 
             <div class="min-w-0 space-y-2">

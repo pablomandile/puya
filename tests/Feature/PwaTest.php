@@ -32,3 +32,22 @@ test('el evento de instalar se captura en el <head>, antes de los bundles', func
         ->and($captura)->toBeLessThan($bundle)
         ->and($html)->toContain('<link rel="manifest" href="/manifest.webmanifest">');
 });
+
+test('cada ícono y logo que se referencia existe', function () {
+    $html = $this->get(route('login'))->assertOk()->getContent();
+    preg_match_all('~<link rel="(?:icon|apple-touch-icon)" href="([^"?]+)~', $html, $iconos);
+
+    $componente = file_get_contents(resource_path('js/components/AppLogoIcon.vue'));
+    preg_match('~src="([^"?]+)~', $componente, $logo);
+
+    $rutas = [...$iconos[1], $logo[1] ?? '/falta-el-src-del-logo'];
+    expect($iconos[1])->not->toBeEmpty();
+
+    foreach ($rutas as $ruta) {
+        expect(file_exists(public_path($ruta)))->toBeTrue("Falta {$ruta}");
+    }
+});
+
+test('la página sin conexión trae el logo embebido (sin red no lo podría pedir)', function () {
+    expect($this->get(route('sin-conexion'))->getContent())->toContain('src="data:image/png;base64,');
+});

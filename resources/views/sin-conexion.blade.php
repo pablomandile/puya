@@ -26,7 +26,7 @@
                 padding: 2rem;
                 box-sizing: border-box;
             }
-            svg { width: 96px; height: 96px; border-radius: 22px; }
+            img { width: 112px; height: 112px; }
             h1 { font-size: 1.375rem; margin: 1.5rem 0 .5rem; font-weight: 600; }
             p { color: #c9bcd9; margin: 0 auto 1.75rem; line-height: 1.6; max-width: 32ch; }
             button {
@@ -44,7 +44,8 @@
     </head>
     <body>
         <main>
-            {!! file_get_contents(resource_path('marca/logo.svg')) !!}
+            {{-- Embebido: sin conexión no se puede pedir la imagen. --}}
+            <img src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('img/logo-256.png'))) }}" alt="Puya">
             <h1>Sin conexión</h1>
             <p>No pudimos llegar a Puya. Cuando vuelva la señal, probá de nuevo.</p>
             <button type="button" onclick="location.reload()">Reintentar</button>

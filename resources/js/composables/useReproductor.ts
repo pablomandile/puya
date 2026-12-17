@@ -398,7 +398,7 @@ function metadatosEnElSistema(p: FilaCancion): void {
 
     const portada = p.album.portada
         ? new URL(p.album.portada, window.location.origin).href
-        : new URL('/apple-touch-icon.png?v=1', window.location.origin).href;
+        : new URL('/icons/icon-512.png?v=2', window.location.origin).href;
 
     navigator.mediaSession.metadata = new MediaMetadata({
         title: p.titulo,

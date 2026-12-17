@@ -11,7 +11,8 @@ import { show as verAlbum } from '@/routes/albums';
  * El visor del centro de la barra: qué suena, cuánto va y cuánto dura, y la
  * barra para adelantar. Sin nada en la cola muestra la marca.
  *
- * Durante una pausa de la playlist: cuánto falta y qué sigue.
+ * Durante una pausa de la playlist: cuánto falta y su nota o, si no tiene,
+ * qué sigue.
  */
 const { cancion, pausa, despues, trayendo, transcurrido } = useReproductor();
 </script>
@@ -36,7 +37,21 @@ const { cancion, pausa, despues, trayendo, transcurrido } = useReproductor();
                     Pausa · faltan
                     {{ formatear(Math.ceil(pausa.duracion - transcurrido)) }}
                 </p>
+                <!-- La nota de la pausa, si tiene; si no, qué sigue. -->
                 <p
+                    v-if="pausa.nota"
+                    class="truncate text-center text-xs leading-tight text-muted-foreground italic"
+                    :title="
+                        despues
+                            ? `${pausa.nota} · Después: ${despues.titulo}`
+                            : pausa.nota
+                    "
+                    data-test="visor-nota"
+                >
+                    {{ pausa.nota }}
+                </p>
+                <p
+                    v-else
                     class="truncate text-center text-xs leading-tight text-muted-foreground"
                     data-test="visor-despues"
                 >

@@ -108,6 +108,8 @@ export type FilaDePausa = {
     item: number;
     marcada: boolean;
     duracion: number;
+    /** Para qué es: «Tiempo para acomodar el micrófono». */
+    nota: string | null;
 };
 
 /** Lo que hay en una playlist: temas y pausas. */

@@ -547,7 +547,7 @@ function metadatosEnElSistema(p: FilaCancion): void {
     });
 }
 
-/** En la pantalla bloqueada, la pausa: «Pausa», y qué sigue. */
+/** En la pantalla bloqueada, la pausa: su nota (o «Pausa»), y qué sigue. */
 function metadatosDeLaPausa(): void {
     if (!('mediaSession' in navigator)) {
         return;
@@ -556,7 +556,7 @@ function metadatosDeLaPausa(): void {
     const sigue = proximoTema();
 
     navigator.mediaSession.metadata = new MediaMetadata({
-        title: 'Pausa',
+        title: pausa.value?.nota ?? 'Pausa',
         artist: sigue ? `Sigue: ${sigue.titulo}` : '',
         album: '',
         artwork: [

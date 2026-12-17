@@ -137,9 +137,12 @@ watch(actual, (a) => !a && (expandido.value = false));
                         class="block truncate text-sm font-medium tabular-nums"
                         >Pausa · faltan {{ faltan }}</span
                     >
+                    <!-- La nota de la pausa, si tiene; si no, qué sigue. -->
                     <span
                         class="block truncate text-xs text-muted-foreground"
-                        >{{ textoDespues }}</span
+                        :class="{ italic: pausa.nota }"
+                        data-test="movil-despues"
+                        >{{ pausa.nota ?? textoDespues }}</span
                     >
                 </span>
                 <span v-else-if="cancion" class="min-w-0">
@@ -238,6 +241,13 @@ watch(actual, (a) => !a && (expandido.value = false));
                         data-test="titulo-expandido"
                     >
                         Pausa · faltan {{ faltan }}
+                    </p>
+                    <p
+                        v-if="pausa.nota"
+                        class="mt-1 wrap-anywhere italic"
+                        data-test="nota-expandido"
+                    >
+                        {{ pausa.nota }}
                     </p>
                     <p class="wrap-anywhere text-muted-foreground">
                         {{ textoDespues }}

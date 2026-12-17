@@ -71,14 +71,14 @@ class Playlist extends Model
     }
 
     /**
-     * Agrega una pausa de `$segundos` después de `$despuesDe`, o al final. Se
-     * vuelven a numerar todas las posiciones, así el orden queda limpio aunque
-     * hubiera huecos de ítems quitados.
+     * Agrega una pausa de `$segundos` (con una nota opcional) después de
+     * `$despuesDe`, o al final. Se vuelven a numerar todas las posiciones, así
+     * el orden queda limpio aunque hubiera huecos de ítems quitados.
      */
-    public function agregarPausa(int $segundos, ?PlaylistItem $despuesDe = null): PlaylistItem
+    public function agregarPausa(int $segundos, ?PlaylistItem $despuesDe = null, ?string $nota = null): PlaylistItem
     {
-        return DB::transaction(function () use ($segundos, $despuesDe) {
-            $pausa = $this->items()->create(['pausa_seg' => $segundos, 'posicion' => 0]);
+        return DB::transaction(function () use ($segundos, $despuesDe, $nota) {
+            $pausa = $this->items()->create(['pausa_seg' => $segundos, 'pausa_nota' => $nota, 'posicion' => 0]);
 
             $orden = $this->items()->whereKeyNot($pausa->id)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
             $donde = $despuesDe === null ? false : array_search($despuesDe->id, $orden, true);

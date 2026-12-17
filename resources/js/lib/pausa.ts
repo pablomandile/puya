@@ -6,6 +6,8 @@ export const esPausa = (f: EnLaCola | null | undefined): f is FilaDePausa =>
 /** Los atajos del editor de pausas, en segundos. */
 export const ATAJOS_DE_PAUSA = [5, 10, 15, 30, 60, 120] as const;
 export const MAXIMO_DE_UNA_PAUSA = 3600;
+/** La nota de una pausa: un renglón corto (igual que en el servidor). */
+export const MAXIMO_DE_UNA_NOTA = 120;
 
 /** 5 → «5 s»; 60 → «1 min»; 90 → «1:30». Para los atajos y la píldora. */
 export function textoDePausa(segundos: number): string {

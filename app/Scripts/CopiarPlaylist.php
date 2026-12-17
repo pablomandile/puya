@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Es una copia fija: se guarda el texto de cada tema tal como está ahora. Si
  * después la playlist cambia o se borra, o se borra un tema del catálogo, el
- * script queda como estaba. Entran todos los temas y las pausas: los
- * checkboxes son de cada oyente y el script es de todos.
+ * script queda como estaba. Entran todos los temas y las pausas (la nota de
+ * una pausa queda como su comentario): los checkboxes son de cada oyente y el
+ * script es de todos.
  */
 class CopiarPlaylist
 {
@@ -44,6 +45,8 @@ class CopiarPlaylist
                     'interprete' => null,
                     'album' => null,
                     'duracion_seg' => (int) $item->pausa_seg,
+                    // La nota de la pausa es su comentario en el script.
+                    'comentario' => $item->pausa_nota,
                 ] : [
                     'pista_id' => $item->pista->id,
                     'es_pausa' => false,
@@ -52,6 +55,7 @@ class CopiarPlaylist
                     'interprete' => $item->pista->interprete ?? $item->pista->album->interprete,
                     'album' => $item->pista->album->titulo,
                     'duracion_seg' => $item->pista->duracion_seg,
+                    'comentario' => null,
                 ]),
             ])->all());
 

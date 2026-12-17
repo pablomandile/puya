@@ -228,26 +228,36 @@ const visitaQuieta = {
     only: ['items', 'playlist', 'playlists'],
 };
 
-/** Una pausa nueva después de `despuesDe` (un ítem), o al final. */
-const agregarPausa = (segundos: number, despuesDe?: number) => {
+/** Una pausa nueva (con su nota) después de `despuesDe` (un ítem), o al final. */
+const agregarPausa = (
+    segundos: number,
+    nota: string | null,
+    despuesDe?: number,
+) => {
     router.post(
         PlaylistController.agregarPausa.url(props.playlist.id),
-        { segundos, despues_de: despuesDe ?? null },
+        { segundos, nota, despues_de: despuesDe ?? null },
         {
             ...visitaQuieta,
             onError: (e) =>
-                toast.error(e.segundos ?? 'No se pudo agregar la pausa.'),
+                toast.error(
+                    e.segundos ?? e.nota ?? 'No se pudo agregar la pausa.',
+                ),
         },
     );
 };
 
-const cambiarPausa = (f: FilaDePausa, segundos: number) => {
-    if (segundos === f.duracion) {
+const cambiarPausa = (
+    f: FilaDePausa,
+    segundos: number,
+    nota: string | null,
+) => {
+    if (segundos === f.duracion && nota === f.nota) {
         return;
     }
 
     filas.value = filas.value.map((x) =>
-        x.item === f.item ? { ...f, duracion: segundos } : x,
+        x.item === f.item ? { ...f, duracion: segundos, nota } : x,
     );
 
     router.patch(
@@ -255,11 +265,13 @@ const cambiarPausa = (f: FilaDePausa, segundos: number) => {
             playlist: props.playlist.id,
             item: f.item,
         }),
-        { segundos },
+        { segundos, nota },
         {
             ...visitaQuieta,
             onError: (e) => {
-                toast.error(e.segundos ?? 'No se pudo cambiar la pausa.');
+                toast.error(
+                    e.segundos ?? e.nota ?? 'No se pudo cambiar la pausa.',
+                );
                 router.reload({ only: ['items'] });
             },
         },
@@ -509,7 +521,7 @@ const alSoltarTemas = (e: DragEvent) => {
                         </Button>
                         <EditorDePausa
                             titulo="Una pausa al final"
-                            @elegir="(s) => agregarPausa(s)"
+                            @elegir="(s, n) => agregarPausa(s, n)"
                         >
                             <Button
                                 size="sm"
@@ -647,19 +659,35 @@ const alSoltarTemas = (e: DragEvent) => {
                                 </span>
                             </td>
                             <td :colspan="anchoDeLaPausa" class="py-0.5">
-                                <div class="flex items-center gap-3 px-3">
+                                <!--
+                                    Con nota, en el celular las líneas se
+                                    achican para dejarle lugar.
+                                -->
+                                <div
+                                    class="flex items-center gap-3 px-3"
+                                    :class="{
+                                        'max-sm:gap-2 max-sm:px-1': f.nota,
+                                    }"
+                                >
                                     <span
                                         class="flex-1 border-t border-dashed border-muted-foreground/30"
+                                        :class="{
+                                            'min-w-6 max-sm:w-2 max-sm:min-w-0 max-sm:flex-none':
+                                                f.nota,
+                                        }"
                                     />
                                     <EditorDePausa
                                         v-if="playlist.editable"
                                         titulo="Duración de la pausa"
                                         :segundos="f.duracion"
-                                        @elegir="(s) => cambiarPausa(f, s)"
+                                        :nota="f.nota"
+                                        @elegir="
+                                            (s, n) => cambiarPausa(f, s, n)
+                                        "
                                     >
                                         <button
                                             type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors hover:bg-muted data-[state=open]:bg-muted"
+                                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors hover:bg-muted data-[state=open]:bg-muted"
                                             :class="
                                                 esLaActual(f)
                                                     ? 'border-primary/40 bg-primary/10 font-medium text-foreground'
@@ -681,7 +709,7 @@ const alSoltarTemas = (e: DragEvent) => {
                                     </EditorDePausa>
                                     <span
                                         v-else
-                                        class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
                                         :class="
                                             esLaActual(f)
                                                 ? 'border-primary/40 bg-primary/10 font-medium text-foreground'
@@ -698,8 +726,24 @@ const alSoltarTemas = (e: DragEvent) => {
                                         />
                                         Pausa · {{ textoDeLaPildora(f) }}
                                     </span>
+                                    <!-- Para qué es: al lado de la píldora. -->
+                                    <span
+                                        v-if="f.nota"
+                                        class="min-w-0 truncate text-xs italic"
+                                        :class="
+                                            esLaActual(f)
+                                                ? 'text-foreground'
+                                                : 'text-muted-foreground'
+                                        "
+                                        :title="f.nota"
+                                        data-test="nota-pausa"
+                                        >{{ f.nota }}</span
+                                    >
                                     <span
                                         class="flex-1 border-t border-dashed border-muted-foreground/30"
+                                        :class="{
+                                            'min-w-6 max-sm:hidden': f.nota,
+                                        }"
                                     />
                                 </div>
                             </td>
@@ -864,7 +908,9 @@ const alSoltarTemas = (e: DragEvent) => {
                                 >
                                     <EditorDePausa
                                         :titulo="`Pausa después de «${f.titulo}»`"
-                                        @elegir="(s) => agregarPausa(s, f.item)"
+                                        @elegir="
+                                            (s, n) => agregarPausa(s, n, f.item)
+                                        "
                                     >
                                         <button
                                             type="button"

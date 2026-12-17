@@ -37,6 +37,9 @@ class PlaylistController extends Controller
     /** Una hora, en segundos. */
     private const MAXIMO_DE_UNA_PAUSA = 3600;
 
+    /** La nota de una pausa: un renglón corto. */
+    private const MAXIMO_DE_UNA_NOTA = 120;
+
     public function show(Request $request, Playlist $playlist): Response
     {
         /** @var User $usuario */
@@ -55,6 +58,7 @@ class PlaylistController extends Controller
             'item' => $i->id,
             'marcada' => ! isset($desmarcados[$i->id]),
             'duracion' => (int) $i->pausa_seg,
+            'nota' => $i->pausa_nota,
         ] : [
             'tipo' => 'tema',
             'item' => $i->id,
@@ -212,13 +216,14 @@ class PlaylistController extends Controller
         return [array_values(array_map('intval', $datos['pistas'])), null];
     }
 
-    /** Una pausa (un silencio de `segundos`) después de un ítem, o al final. */
+    /** Una pausa (un silencio de `segundos`, con su nota) después de un ítem, o al final. */
     public function agregarPausa(Request $request, Playlist $playlist): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);
 
         $datos = $request->validate([
             'segundos' => ['required', 'integer', 'min:1', 'max:'.self::MAXIMO_DE_UNA_PAUSA],
+            'nota' => ['nullable', 'string', 'max:'.self::MAXIMO_DE_UNA_NOTA],
             'despues_de' => ['nullable', 'integer'],
         ]);
 
@@ -226,12 +231,12 @@ class PlaylistController extends Controller
             ? $playlist->items()->whereKey((int) $datos['despues_de'])->firstOrFail()
             : null;
 
-        $playlist->agregarPausa((int) $datos['segundos'], $despuesDe);
+        $playlist->agregarPausa((int) $datos['segundos'], $despuesDe, self::nota($datos));
 
         return back();
     }
 
-    /** Cambiarle la duración a una pausa. */
+    /** Cambiarle la duración y la nota a una pausa (el editor manda las dos). */
     public function cambiarPausa(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);
@@ -239,12 +244,25 @@ class PlaylistController extends Controller
 
         $datos = $request->validate([
             'segundos' => ['required', 'integer', 'min:1', 'max:'.self::MAXIMO_DE_UNA_PAUSA],
+            'nota' => ['nullable', 'string', 'max:'.self::MAXIMO_DE_UNA_NOTA],
         ]);
 
-        $item->update(['pausa_seg' => (int) $datos['segundos']]);
+        $item->update(['pausa_seg' => (int) $datos['segundos'], 'pausa_nota' => self::nota($datos)]);
         $playlist->touch();
 
         return back();
+    }
+
+    /**
+     * La nota de una pausa, sin espacios de más; vacía, nula.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    private static function nota(array $datos): ?string
+    {
+        $nota = trim((string) ($datos['nota'] ?? ''));
+
+        return $nota === '' ? null : $nota;
     }
 
     public function quitar(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse

@@ -282,3 +282,19 @@ test('las pausas se copian al script: sin número, pero suman al subtotal', func
 
     $this->actingAs($this->usuario)->get(route('scripts.pdf', $script))->assertOk();
 });
+
+test('la nota de una pausa queda como su comentario en el script', function () {
+    $this->viaje->agregarPausa(30, $this->viaje->items()->first(), 'Tiempo para acomodar el micrófono');
+
+    $this->actingAs($this->editor)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id]);
+    $script = Script::sole();
+
+    expect($script->lineas()->where('es_pausa', true)->sole()->comentario)->toBe('Tiempo para acomodar el micrófono')
+        ->and($script->lineas()->where('es_pausa', false)->pluck('comentario')->filter()->all())->toBe([]);
+
+    $texto = $this->actingAs($this->usuario)->get(route('scripts.texto', $script))->getContent();
+    expect($texto)->toContain("— Pausa 0:30 —\n      > Tiempo para acomodar el micrófono");
+
+    $html = view('pdf.script', ['script' => $script->load('user', 'bloques.lineas'), 'logo' => ''])->render();
+    expect($html)->toContain('Tiempo para acomodar el micrófono');
+});

@@ -405,3 +405,55 @@ test('quien no la edita no puede revisar ni agregar', function () {
     $this->actingAs($this->otro)->postJson(route('playlists.revisar', $playlist), ['album' => $this->album->id])->assertForbidden();
     $this->actingAs($this->otro)->post(route('playlists.agregar', $playlist), ['album' => $this->album->id])->assertForbidden();
 });
+
+test('una pausa puede llevar una nota, que la página manda', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 20, 'nota' => '  Tiempo para acomodar el micrófono  '])
+        ->assertRedirect();
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 5, 'nota' => '   '])
+        ->assertRedirect();
+
+    $notas = $playlist->items()->whereNull('pista_id')->orderBy('posicion')->pluck('pausa_nota')->all();
+    expect($notas)->toBe(['Tiempo para acomodar el micrófono', null]);
+
+    $this->actingAs($this->otro)
+        ->get(route('playlists.show', $playlist))
+        ->assertInertia(fn ($p) => $p
+            ->where('items.3.nota', 'Tiempo para acomodar el micrófono')
+            ->where('items.4.nota', null)
+            ->where('items.0.tipo', 'tema'));
+});
+
+test('la nota de una pausa es corta: hasta 120 caracteres', function () {
+    $playlist = playlistConTemas();
+    $pausa = $playlist->agregarPausa(10);
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 10, 'nota' => str_repeat('a', 121)])
+        ->assertSessionHasErrors('nota');
+    $this->actingAs($this->duenio)
+        ->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 10, 'nota' => str_repeat('a', 121)])
+        ->assertSessionHasErrors('nota');
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 10, 'nota' => str_repeat('a', 120)])
+        ->assertSessionHasNoErrors();
+});
+
+test('a una pausa se le cambia la nota, y se le borra', function () {
+    $playlist = playlistConTemas();
+    $pausa = $playlist->agregarPausa(10, null, 'Afinar');
+
+    $this->actingAs($this->duenio)
+        ->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 10, 'nota' => 'Cambio de guitarra'])
+        ->assertRedirect();
+    expect($pausa->fresh()->pausa_nota)->toBe('Cambio de guitarra');
+
+    $this->actingAs($this->duenio)
+        ->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 15, 'nota' => ''])
+        ->assertRedirect();
+    expect($pausa->fresh())->pausa_nota->toBeNull()->pausa_seg->toBe(15);
+});

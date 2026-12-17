@@ -11,17 +11,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Un ítem de una playlist (con id propio: el mismo tema puede estar dos veces).
  *
  * Es un tema (pista_id) o una pausa (pausa_seg): un silencio de la duración
- * que se eligió, sin archivo de audio.
+ * que se eligió, sin archivo de audio, con una nota opcional (pausa_nota).
  *
  * @property int $id
  * @property int $playlist_id
  * @property int|null $pista_id
  * @property int|null $pausa_seg
+ * @property string|null $pausa_nota
  * @property int $posicion
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['playlist_id', 'pista_id', 'pausa_seg', 'posicion'])]
+#[Fillable(['playlist_id', 'pista_id', 'pausa_seg', 'pausa_nota', 'posicion'])]
 class PlaylistItem extends Model
 {
     protected function casts(): array

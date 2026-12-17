@@ -27,10 +27,14 @@ export type CargaDeTemas =
 
 const arrastrando = ref<CargaDeTemas | null>(null);
 
+type Destino = Pick<ResumenPlaylist, 'id' | 'nombre'>;
+
 /** El modal de confirmación: a qué playlist y qué. */
 const pendiente = ref<{
-    playlist: Pick<ResumenPlaylist, 'id' | 'nombre'>;
+    playlist: Destino;
     carga: CargaDeTemas;
+    /** Si se agregaron (la barra de selección del celular sale del modo). */
+    alTerminar?: () => void;
 } | null>(null);
 
 export const etiquetaDe = (c: CargaDeTemas): string =>
@@ -78,10 +82,7 @@ const traeTemas = (e: DragEvent): boolean =>
     e.dataTransfer?.types.includes(TIPO) ?? false;
 
 /** Soltaron temas sobre una playlist: se pregunta antes de agregar. */
-function soltar(
-    e: DragEvent,
-    playlist: Pick<ResumenPlaylist, 'id' | 'nombre'>,
-): void {
+function soltar(e: DragEvent, playlist: Destino): void {
     let carga = arrastrando.value;
 
     try {
@@ -97,6 +98,23 @@ function soltar(
     }
 }
 
+/** Lo mismo que soltar, sin arrastre: desde la barra de selección del celular. */
+function pedirConfirmacion(
+    playlist: Destino,
+    carga: CargaDeTemas,
+    alTerminar?: () => void,
+): void {
+    pendiente.value = { playlist, carga, alTerminar };
+}
+
 export function useArrastrarAPlaylist() {
-    return { arrastrando, pendiente, empezar, terminar, traeTemas, soltar };
+    return {
+        arrastrando,
+        pendiente,
+        empezar,
+        terminar,
+        traeTemas,
+        soltar,
+        pedirConfirmacion,
+    };
 }

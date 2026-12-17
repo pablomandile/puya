@@ -9,6 +9,8 @@ import {
     Play,
 } from '@lucide/vue';
 import { ref } from 'vue';
+import BarraDeSeleccion from '@/components/catalogo/BarraDeSeleccion.vue';
+import CirculoDeSeleccion from '@/components/catalogo/CirculoDeSeleccion.vue';
 import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useReproductor } from '@/composables/useReproductor';
@@ -30,7 +32,8 @@ import type { FilaCancion, OrdenCanciones } from '@/types/catalogo';
  * cola son las filas de la tabla.
  *
  * En la compu, clic elige filas (Ctrl/Cmd y Shift para varias) y las filas se
- * arrastran sobre una playlist para agregarlas.
+ * arrastran sobre una playlist para agregarlas. En el celular, mantener
+ * apretada una fila entra en el modo selección (ver useSeleccion).
  */
 const props = defineProps<{
     pistas: FilaCancion[];
@@ -88,6 +91,7 @@ const esLaActual = (p: FilaCancion) => actual.value?.id === p.id;
 
 const tabla = ref<HTMLElement | null>(null);
 const seleccion = useSeleccion(() => props.pistas, tabla);
+const enModo = seleccion.enModo;
 const { empezar, terminar } = useArrastrarAPlaylist();
 const arrastrable = conMouse();
 
@@ -169,7 +173,7 @@ const reproducirDesde = (i: number) => {
             <tr
                 v-for="(p, i) in pistas"
                 :key="p.id"
-                class="group border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
+                class="group border-b border-border/50 select-none [-webkit-touch-callout:none] odd:bg-muted/30 hover:bg-muted/60"
                 :class="{
                     'bg-primary/20! hover:bg-primary/25!':
                         seleccion.estaElegida(p.id),
@@ -181,15 +185,22 @@ const reproducirDesde = (i: number) => {
                 :draggable="arrastrable"
                 :data-test="`cancion-${p.id}`"
                 @click="
-                    seleccion.clic($event, p);
-                    tocarFila($event, () => reproducirDesde(i));
+                    seleccion.clic($event, p) ||
+                    tocarFila($event, () => reproducirDesde(i))
                 "
+                @pointerdown="seleccion.alApretar($event, p)"
+                @contextmenu="seleccion.alMenu"
                 @dblclick="tocarFila($event, () => reproducirDesde(i))"
                 @dragstart="alArrastrar($event, p)"
                 @dragend="terminar"
             >
                 <td class="py-1 pl-1.5 text-center">
+                    <CirculoDeSeleccion
+                        v-if="enModo"
+                        :elegida="seleccion.estaElegida(p.id)"
+                    />
                     <button
+                        v-else
                         type="button"
                         class="inline-flex size-6 items-center justify-center rounded hover:bg-foreground/10"
                         :class="
@@ -282,4 +293,12 @@ const reproducirDesde = (i: number) => {
             </tr>
         </tbody>
     </table>
+
+    <BarraDeSeleccion
+        v-if="enModo"
+        :filas="seleccion.enOrden()"
+        :total="pistas.length"
+        @salir="seleccion.salir"
+        @todas="seleccion.elegirTodas"
+    />
 </template>

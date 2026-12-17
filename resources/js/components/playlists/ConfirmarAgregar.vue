@@ -126,7 +126,10 @@ const agregar = () => {
         preserveScroll: true,
         preserveState: true,
         only: ['playlists', 'playlist', 'items'],
-        onSuccess: () => (pendiente.value = null),
+        onSuccess: () => {
+            pendiente.value = null;
+            p.alTerminar?.();
+        },
         onFinish: () => (enviando.value = false),
     });
 };

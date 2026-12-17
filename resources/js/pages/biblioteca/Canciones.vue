@@ -45,6 +45,12 @@ const ordenar = (columna: OrdenCanciones) => {
             <p v-if="total" class="text-sm text-muted-foreground">
                 {{ total }} {{ total === 1 ? 'canción' : 'canciones' }}
             </p>
+            <p
+                v-if="total > 1"
+                class="hidden w-full text-xs text-muted-foreground [@media(hover:none)]:block"
+            >
+                Mantené apretada una canción para elegir varias.
+            </p>
         </div>
 
         <div

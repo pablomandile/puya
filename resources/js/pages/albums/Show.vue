@@ -24,6 +24,8 @@ import PistaController from '@/actions/App/Http/Controllers/PistaController';
 import Caratula from '@/components/Caratula.vue';
 import EditarAlbum from '@/components/catalogo/EditarAlbum.vue';
 import InformacionPista from '@/components/catalogo/InformacionPista.vue';
+import BarraDeSeleccion from '@/components/catalogo/BarraDeSeleccion.vue';
+import CirculoDeSeleccion from '@/components/catalogo/CirculoDeSeleccion.vue';
 import AgregarAPlaylist from '@/components/playlists/AgregarAPlaylist.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -131,10 +133,12 @@ const cola = computed<FilaCancion[]>(() =>
 
 /*
  * En la compu: clic elige temas (Ctrl/Cmd y Shift para varios) y se arrastran
- * sobre una playlist. La carátula arrastra el álbum entero.
+ * sobre una playlist. La carátula arrastra el álbum entero. En el celular,
+ * mantener apretado un tema entra en el modo selección.
  */
 const lista = ref<HTMLElement | null>(null);
 const seleccion = useSeleccion(() => props.pistas, lista);
+const enModo = seleccion.enModo;
 const { empezar, terminar } = useArrastrarAPlaylist();
 const arrastrable = conMouse();
 
@@ -544,7 +548,7 @@ const borrarPista = (p: PistaDetalle) => {
             <li
                 v-for="(p, i) in pistas"
                 :key="p.id"
-                class="group flex items-center gap-3 px-3 py-2 text-sm select-none hover:bg-muted/50"
+                class="group flex items-center gap-3 px-3 py-2 text-sm select-none [-webkit-touch-callout:none] hover:bg-muted/50"
                 :class="{
                     'bg-primary/20 hover:bg-primary/25': seleccion.estaElegida(
                         p.id,
@@ -558,15 +562,26 @@ const borrarPista = (p: PistaDetalle) => {
                 :draggable="arrastrable"
                 :data-test="`pista-${p.id}`"
                 @click="
-                    seleccion.clic($event, p);
-                    tocarFila($event, () => reproducirDesde(i));
+                    seleccion.clic($event, p) ||
+                    tocarFila($event, () => reproducirDesde(i))
                 "
+                @pointerdown="seleccion.alApretar($event, p)"
+                @contextmenu="seleccion.alMenu"
                 @dblclick="tocarFila($event, () => reproducirDesde(i))"
                 @dragstart="arrastrarPistas($event, p)"
                 @dragend="terminar"
             >
+                <span
+                    v-if="enModo"
+                    class="flex h-6 w-8 shrink-0 items-center justify-end"
+                >
+                    <CirculoDeSeleccion
+                        :elegida="seleccion.estaElegida(p.id)"
+                    />
+                </span>
                 <!-- El número; al pasar el mouse, play. Doble clic en la fila también. -->
                 <button
+                    v-else
                     type="button"
                     class="flex h-6 w-8 shrink-0 items-center justify-end rounded tabular-nums"
                     :aria-label="
@@ -691,6 +706,21 @@ const borrarPista = (p: PistaDetalle) => {
                 </div>
             </li>
         </ol>
+
+        <p
+            v-if="pistas.length > 1 && !enModo"
+            class="hidden text-xs text-muted-foreground [@media(hover:none)]:block"
+        >
+            Mantené apretada una canción para elegir varias.
+        </p>
+
+        <BarraDeSeleccion
+            v-if="enModo"
+            :filas="seleccion.enOrden()"
+            :total="pistas.length"
+            @salir="seleccion.salir"
+            @todas="seleccion.elegirTodas"
+        />
     </div>
 
     <InformacionPista

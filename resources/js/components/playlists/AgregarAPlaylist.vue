@@ -12,11 +12,15 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
 import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
 
 /**
  * «Agregar a playlist»: un tema o un álbum entero, a una de las playlists que
  * quien mira puede editar (las suyas; un admin, todas), o a una nueva.
+ *
+ * Con `titulos` (la barra de selección del celular), antes de agregar pregunta
+ * con el mismo modal que al arrastrar; `alTerminar` avisa cuando se agregaron.
  */
 const props = withDefaults(
     defineProps<{
@@ -24,8 +28,10 @@ const props = withDefaults(
         /** Para el lector de pantalla y el tooltip: qué se agrega. */
         que: string;
         conTexto?: boolean;
+        titulos?: string[];
+        alTerminar?: () => void;
     }>(),
-    { conTexto: false },
+    { conTexto: false, titulos: undefined, alTerminar: undefined },
 );
 
 const page = usePage();
@@ -34,10 +40,26 @@ const editables = computed(() =>
 );
 
 const { abrir: abrirNueva } = useNuevaPlaylist();
+const { pedirConfirmacion } = useArrastrarAPlaylist();
 
-const agregar = (id: number) => {
+const nueva = () => {
+    abrirNueva(props.pistas);
+    props.alTerminar?.();
+};
+
+const agregar = (p: { id: number; nombre: string }) => {
+    if (props.titulos) {
+        pedirConfirmacion(
+            { id: p.id, nombre: p.nombre },
+            { pistas: props.pistas, titulos: props.titulos },
+            props.alTerminar,
+        );
+
+        return;
+    }
+
     router.post(
-        PlaylistController.agregar.url(id),
+        PlaylistController.agregar.url(p.id),
         { pistas: props.pistas },
         /*
          * Sólo se refresca la lista de playlists (y llega el aviso): recargar
@@ -79,7 +101,7 @@ const agregar = (id: number) => {
             <DropdownMenuItem
                 v-for="p in editables"
                 :key="p.id"
-                @select="agregar(p.id)"
+                @select="agregar(p)"
             >
                 <ListMusic class="size-4" />
                 <span class="truncate">{{ p.nombre }}</span>
@@ -90,7 +112,7 @@ const agregar = (id: number) => {
                 >
             </DropdownMenuItem>
             <DropdownMenuSeparator v-if="editables.length" />
-            <DropdownMenuItem @select="abrirNueva(pistas)">
+            <DropdownMenuItem @select="nueva">
                 <Plus class="size-4" />
                 Nueva playlist…
             </DropdownMenuItem>

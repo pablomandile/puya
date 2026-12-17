@@ -3,6 +3,7 @@
 
     $lineas = $script->bloques->flatMap->lineas;
     $total = (int) $lineas->sum('duracion_seg');
+    $temas = (int) $script->bloques->sum(fn ($b) => $b->temas());
 @endphp
 <!DOCTYPE html>
 {{--
@@ -38,6 +39,8 @@
         .comentario { font-style: italic; color: #7a3a5c; font-size: 9pt; margin-top: 2px; white-space: pre-wrap; }
         tr.subtotal td { border-bottom: 0; text-align: right; font-size: 8.5pt; color: #6b6b70; padding-top: 5px; }
         tr { page-break-inside: avoid; }
+        tr.pausa td { color: #8a6b8f; font-style: italic; text-align: center; background: #faf8fc; }
+        tr.pausa td.dur { text-align: right; }
 
         .total { margin-top: 16px; text-align: right; font-weight: bold; color: #1F1530; }
         .vacio { color: #8a8a8f; font-style: italic; }
@@ -51,7 +54,7 @@
                 <h1>{{ $script->nombre }}</h1>
                 <div class="datos">
                     Armado por {{ $script->user->name }} · {{ $script->updated_at?->format('d/m/Y') }}
-                    · {{ $lineas->count() }} {{ $lineas->count() === 1 ? 'tema' : 'temas' }}
+                    · {{ $temas }} {{ $temas === 1 ? 'tema' : 'temas' }}
                     · {{ ScriptEnTexto::duracion($total) }}
                 </div>
             </td>
@@ -65,16 +68,30 @@
     @forelse ($script->bloques as $bloque)
         <h2>
             {{ $bloque->titulo }}
-            <span class="sub">· {{ $bloque->lineas->count() }} {{ $bloque->lineas->count() === 1 ? 'tema' : 'temas' }}</span>
+            <span class="sub">· {{ $bloque->temas() }} {{ $bloque->temas() === 1 ? 'tema' : 'temas' }}</span>
         </h2>
         <table class="temas">
             <thead>
                 <tr><th class="num">#</th><th>Tema</th><th class="dur">Duración</th></tr>
             </thead>
             <tbody>
+                @php($numeros = $bloque->numeros())
                 @foreach ($bloque->lineas as $linea)
+                    @if ($linea->es_pausa)
+                        <tr class="pausa">
+                            <td></td>
+                            <td>
+                                — Pausa {{ ScriptEnTexto::duracion($linea->duracion_seg) }} —
+                                @if (filled($linea->comentario))
+                                    <div class="comentario">{{ trim($linea->comentario) }}</div>
+                                @endif
+                            </td>
+                            <td class="dur">{{ ScriptEnTexto::duracion($linea->duracion_seg) }}</td>
+                        </tr>
+                        @continue
+                    @endif
                     <tr>
-                        <td class="num">{{ $linea->posicion }}</td>
+                        <td class="num">{{ $numeros[$linea->id] }}</td>
                         <td>
                             <strong>{{ $linea->titulo }}</strong>
                             @if ($linea->interprete || $linea->album)

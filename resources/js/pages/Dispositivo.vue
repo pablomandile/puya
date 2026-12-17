@@ -16,7 +16,13 @@ import { show as verAlbum } from '@/routes/albums';
  * lo lee todo de la caché del navegador, por eso abre sin conexión.
  */
 const { listar, borrar, espacio } = useOffline();
-const { actual, sonando, reproducir, alternar, tocarFila } = useReproductor();
+const {
+    cancion: actual,
+    sonando,
+    reproducir,
+    alternar,
+    tocarFila,
+} = useReproductor();
 const enLinea = useOnline();
 
 const fichas = ref<FichaGuardada[]>([]);

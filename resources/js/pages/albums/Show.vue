@@ -85,8 +85,14 @@ const borrarAlbum = () => {
 
 /* ---------- Escuchar ---------- */
 
-const { actual, sonando, reproducir, alternar, tocarFila, traidas } =
-    useReproductor();
+const {
+    cancion: actual,
+    sonando,
+    reproducir,
+    alternar,
+    tocarFila,
+    traidas,
+} = useReproductor();
 
 /** Lo que trajo el reproductor ya está en el servidor, aunque la página no se haya recargado. */
 const enElServer = (p: PistaDetalle) => p.enServer || traidas.has(p.id);

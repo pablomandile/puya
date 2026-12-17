@@ -61,10 +61,12 @@ Route::middleware(['auth', 'aprobado'])->group(function () {
     Route::post('playlists/{playlist}/pistas', [PlaylistController::class, 'agregar'])->name('playlists.agregar');
     Route::put('playlists/{playlist}/orden', [PlaylistController::class, 'ordenar'])->name('playlists.ordenar');
     Route::put('playlists/{playlist}/marcas', [PlaylistController::class, 'marcarTodos'])->name('playlists.marcarTodos');
+    Route::post('playlists/{playlist}/pausas', [PlaylistController::class, 'agregarPausa'])->name('playlists.agregarPausa');
 
     Route::scopeBindings()->group(function () {
         Route::delete('playlists/{playlist}/items/{item}', [PlaylistController::class, 'quitar'])->name('playlists.quitar');
         Route::put('playlists/{playlist}/items/{item}/marca', [PlaylistController::class, 'marcar'])->name('playlists.marcar');
+        Route::patch('playlists/{playlist}/pausas/{item}', [PlaylistController::class, 'cambiarPausa'])->name('playlists.cambiarPausa');
     });
 
     // Scripts: los ve y los descarga cualquiera; los arman los editores y los admins.

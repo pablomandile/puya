@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Es una copia fija: se guarda el texto de cada tema tal como está ahora. Si
  * después la playlist cambia o se borra, o se borra un tema del catálogo, el
- * script queda como estaba. Entran todos los temas: los checkboxes son de
- * cada oyente y el script es de todos.
+ * script queda como estaba. Entran todos los temas y las pausas: los
+ * checkboxes son de cada oyente y el script es de todos.
  */
 class CopiarPlaylist
 {
@@ -34,14 +34,25 @@ class CopiarPlaylist
             $bloque->lineas()->insert($playlist->items->values()->map(fn (PlaylistItem $item, int $i) => [
                 'bloque_id' => $bloque->id,
                 'posicion' => $i + 1,
-                'pista_id' => $item->pista->id,
-                'titulo' => $item->pista->titulo,
-                // Si el tema no tiene intérprete propio, el del álbum (como en las listas).
-                'interprete' => $item->pista->interprete ?? $item->pista->album->interprete,
-                'album' => $item->pista->album->titulo,
-                'duracion_seg' => $item->pista->duracion_seg,
                 'created_at' => $ahora,
                 'updated_at' => $ahora,
+                ...($item->pista === null ? [
+                    // Una pausa: un silencio, sin tema.
+                    'pista_id' => null,
+                    'es_pausa' => true,
+                    'titulo' => 'Pausa',
+                    'interprete' => null,
+                    'album' => null,
+                    'duracion_seg' => (int) $item->pausa_seg,
+                ] : [
+                    'pista_id' => $item->pista->id,
+                    'es_pausa' => false,
+                    'titulo' => $item->pista->titulo,
+                    // Si el tema no tiene intérprete propio, el del álbum (como en las listas).
+                    'interprete' => $item->pista->interprete ?? $item->pista->album->interprete,
+                    'album' => $item->pista->album->titulo,
+                    'duracion_seg' => $item->pista->duracion_seg,
+                ]),
             ])->all());
 
             $script->touch();

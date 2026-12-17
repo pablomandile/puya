@@ -16,7 +16,10 @@ use Inertia\Response;
 
 /**
  * Las playlists. Todas públicas: cualquier aprobado las ve y las escucha, y
- * cualquiera puede armar las suyas. Las edita su dueño o un admin.
+ * cualquiera puede armar las suyas. Las edita su dueño, un editor o un admin.
+ *
+ * Además de temas, una playlist puede tener pausas: un silencio de la duración
+ * que se elija, sin archivo de audio.
  *
  * El checkbox de cada fila es de cada oyente (items_desmarcados): marcar y
  * desmarcar lo puede hacer cualquiera, sobre cualquier playlist, y sólo le
@@ -25,6 +28,9 @@ use Inertia\Response;
 class PlaylistController extends Controller
 {
     private const MAXIMO_POR_VEZ = 500;
+
+    /** Una hora, en segundos. */
+    private const MAXIMO_DE_UNA_PAUSA = 3600;
 
     public function show(Request $request, Playlist $playlist): Response
     {
@@ -38,7 +44,14 @@ class PlaylistController extends Controller
             ->pluck('playlist_items.id')
             ->flip();
 
-        $items = $playlist->items->map(fn (PlaylistItem $i) => [
+        // Un tema o una pausa (un silencio sin archivo, de la duración que se eligió).
+        $items = $playlist->items->map(fn (PlaylistItem $i) => $i->pista === null ? [
+            'tipo' => 'pausa',
+            'item' => $i->id,
+            'marcada' => ! isset($desmarcados[$i->id]),
+            'duracion' => (int) $i->pausa_seg,
+        ] : [
+            'tipo' => 'tema',
             'item' => $i->id,
             'marcada' => ! isset($desmarcados[$i->id]),
             ...FilaDePista::de($i->pista),
@@ -52,7 +65,9 @@ class PlaylistController extends Controller
                 'autor' => $playlist->user->name,
                 'mia' => $playlist->user_id === $usuario->id,
                 'editable' => $playlist->laPuedeEditar($usuario),
-                'duracionTotal' => (int) $playlist->items->sum(fn (PlaylistItem $i) => $i->pista->duracion_seg),
+                // Las pausas suman: es lo que dura escucharla de punta a punta.
+                'duracionTotal' => (int) $playlist->items->sum(fn (PlaylistItem $i) => $i->duracion()),
+                'pausas' => $playlist->items->filter(fn (PlaylistItem $i) => $i->esPausa())->count(),
                 // Un mosaico con las carátulas de los primeros álbumes distintos.
                 'portadas' => $items->pluck('album.portada')->filter()->unique()->take(4)->values(),
             ],
@@ -131,6 +146,41 @@ class PlaylistController extends Controller
         $n = $playlist->agregar(array_values($datos['pistas']));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => ($n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas")." a «{$playlist->nombre}»."]);
+
+        return back();
+    }
+
+    /** Una pausa (un silencio de `segundos`) después de un ítem, o al final. */
+    public function agregarPausa(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $datos = $request->validate([
+            'segundos' => ['required', 'integer', 'min:1', 'max:'.self::MAXIMO_DE_UNA_PAUSA],
+            'despues_de' => ['nullable', 'integer'],
+        ]);
+
+        $despuesDe = isset($datos['despues_de'])
+            ? $playlist->items()->whereKey((int) $datos['despues_de'])->firstOrFail()
+            : null;
+
+        $playlist->agregarPausa((int) $datos['segundos'], $despuesDe);
+
+        return back();
+    }
+
+    /** Cambiarle la duración a una pausa. */
+    public function cambiarPausa(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+        abort_unless($item->esPausa(), 404);
+
+        $datos = $request->validate([
+            'segundos' => ['required', 'integer', 'min:1', 'max:'.self::MAXIMO_DE_UNA_PAUSA],
+        ]);
+
+        $item->update(['pausa_seg' => (int) $datos['segundos']]);
+        $playlist->touch();
 
         return back();
     }

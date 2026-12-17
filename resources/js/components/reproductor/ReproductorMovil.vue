@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import {
     ChevronDown,
+    Hourglass,
     Loader2,
     Pause,
     Play,
@@ -14,6 +15,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import BarraDeTiempo from '@/components/reproductor/BarraDeTiempo.vue';
 import { useReproductor } from '@/composables/useReproductor';
+import { duracion as formatear } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
 
 /**
@@ -22,9 +24,14 @@ import { show as verAlbum } from '@/routes/albums';
  * grande, la barra para adelantar y todos los controles.
  *
  * Sólo debajo de md: en la compu manda la barra de arriba.
+ *
+ * Durante una pausa de la playlist muestra cuánto falta y qué sigue.
  */
 const {
     actual,
+    cancion,
+    pausa,
+    despues,
     sonando,
     trayendo,
     transcurrido,
@@ -37,6 +44,17 @@ const {
 } = useReproductor();
 
 const expandido = ref(false);
+
+const faltan = computed(() =>
+    pausa.value
+        ? formatear(Math.ceil(pausa.value.duracion - transcurrido.value))
+        : '',
+);
+const textoDespues = computed(() =>
+    despues.value
+        ? `Después: ${despues.value.titulo}${despues.value.interprete ? ` — ${despues.value.interprete}` : ''}`
+        : 'Es el final de la lista',
+);
 
 const avance = computed(() =>
     duracion.value
@@ -99,25 +117,41 @@ watch(actual, (a) => !a && (expandido.value = false));
                 data-test="expandir-reproductor"
                 @click="expandido = true"
             >
-                <span class="size-11 shrink-0 overflow-hidden rounded bg-muted">
+                <span
+                    class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded bg-muted"
+                >
+                    <Hourglass
+                        v-if="pausa"
+                        class="size-5 text-muted-foreground"
+                    />
                     <img
-                        v-if="actual.album.portada"
-                        :src="actual.album.portada"
+                        v-else-if="cancion?.album.portada"
+                        :src="cancion.album.portada"
                         alt=""
                         class="size-full object-cover"
                     />
                     <AppLogoIcon v-else class="size-full p-2 opacity-60" />
                 </span>
-                <span class="min-w-0">
+                <span v-if="pausa" class="min-w-0">
+                    <span
+                        class="block truncate text-sm font-medium tabular-nums"
+                        >Pausa · faltan {{ faltan }}</span
+                    >
+                    <span
+                        class="block truncate text-xs text-muted-foreground"
+                        >{{ textoDespues }}</span
+                    >
+                </span>
+                <span v-else-if="cancion" class="min-w-0">
                     <span class="block truncate text-sm font-medium">{{
-                        actual.titulo
+                        cancion.titulo
                     }}</span>
                     <span class="block truncate text-xs text-muted-foreground">
                         <template v-if="trayendo"
                             >Trayendo de la nube…</template
                         >
                         <template v-else>{{
-                            actual.interprete ?? actual.album.titulo
+                            cancion.interprete ?? cancion.album.titulo
                         }}</template>
                     </span>
                 </span>
@@ -180,11 +214,16 @@ watch(actual, (a) => !a && (expandido.value = false));
 
             <div class="mx-auto my-6 w-full max-w-sm flex-1 content-center">
                 <div
-                    class="aspect-square w-full overflow-hidden rounded-xl bg-muted shadow-lg"
+                    class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-muted shadow-lg"
                 >
+                    <Hourglass
+                        v-if="pausa"
+                        class="size-1/3 text-muted-foreground/60"
+                        stroke-width="1.25"
+                    />
                     <img
-                        v-if="actual.album.portada"
-                        :src="actual.album.portada"
+                        v-else-if="cancion?.album.portada"
+                        :src="cancion.album.portada"
                         alt=""
                         class="size-full object-cover"
                     />
@@ -193,21 +232,32 @@ watch(actual, (a) => !a && (expandido.value = false));
             </div>
 
             <div class="mx-auto w-full max-w-sm space-y-6">
-                <div class="min-w-0">
+                <div v-if="pausa" class="min-w-0">
+                    <p
+                        class="text-xl font-bold tabular-nums"
+                        data-test="titulo-expandido"
+                    >
+                        Pausa · faltan {{ faltan }}
+                    </p>
+                    <p class="wrap-anywhere text-muted-foreground">
+                        {{ textoDespues }}
+                    </p>
+                </div>
+                <div v-else-if="cancion" class="min-w-0">
                     <p
                         class="text-xl font-bold wrap-anywhere"
                         data-test="titulo-expandido"
                     >
-                        {{ actual.titulo }}
+                        {{ cancion.titulo }}
                     </p>
                     <p class="wrap-anywhere text-muted-foreground">
-                        {{ actual.interprete ?? 'Intérprete desconocido' }}
+                        {{ cancion.interprete ?? 'Intérprete desconocido' }}
                     </p>
                     <Link
-                        :href="verAlbum(actual.album.id)"
+                        :href="verAlbum(cancion.album.id)"
                         class="text-sm wrap-anywhere text-muted-foreground underline-offset-2 hover:underline"
                     >
-                        {{ actual.album.titulo }}
+                        {{ cancion.album.titulo }}
                     </Link>
                     <p
                         v-if="trayendo"

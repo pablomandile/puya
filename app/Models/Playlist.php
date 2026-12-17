@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Una playlist. Todas son públicas: cualquier aprobado la ve y la escucha; la
@@ -67,5 +68,29 @@ class Playlist extends Model
         $this->touch();
 
         return count($pistas);
+    }
+
+    /**
+     * Agrega una pausa de `$segundos` después de `$despuesDe`, o al final. Se
+     * vuelven a numerar todas las posiciones, así el orden queda limpio aunque
+     * hubiera huecos de ítems quitados.
+     */
+    public function agregarPausa(int $segundos, ?PlaylistItem $despuesDe = null): PlaylistItem
+    {
+        return DB::transaction(function () use ($segundos, $despuesDe) {
+            $pausa = $this->items()->create(['pausa_seg' => $segundos, 'posicion' => 0]);
+
+            $orden = $this->items()->whereKeyNot($pausa->id)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            $donde = $despuesDe === null ? false : array_search($despuesDe->id, $orden, true);
+            array_splice($orden, $donde === false ? count($orden) : $donde + 1, 0, [$pausa->id]);
+
+            foreach ($orden as $i => $id) {
+                PlaylistItem::query()->whereKey($id)->update(['posicion' => $i + 1]);
+            }
+
+            $this->touch();
+
+            return $pausa->refresh();
+        });
     }
 }

@@ -5,6 +5,7 @@ import {
     Check,
     FileDown,
     FileText,
+    Hourglass,
     ListMusic,
     Loader2,
     Pencil,
@@ -36,6 +37,7 @@ import { useReproductor } from '@/composables/useReproductor';
 import { useScripts } from '@/composables/useScripts';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { pedirJson } from '@/lib/http';
+import { textoDePausa } from '@/lib/pausa';
 import type {
     BloqueDeScript,
     FilaCancion,
@@ -206,7 +208,13 @@ const quitarBloque = (b: BloqueDeScript) => {
 
 /* ---------- Escuchar ---------- */
 
-const { actual, sonando, reproducir, alternar, tocarFila } = useReproductor();
+const {
+    cancion: actual,
+    sonando,
+    reproducir,
+    alternar,
+    tocarFila,
+} = useReproductor();
 
 /** Lo que se puede escuchar: las líneas cuyo tema sigue en el catálogo. */
 const cola = computed<{ linea: number; fila: FilaCancion }[]>(() =>
@@ -468,8 +476,7 @@ const actualizado = computed(() =>
                     {{ b.titulo }}
                 </h2>
                 <span class="shrink-0 text-sm text-muted-foreground"
-                    >{{ b.lineas.length }}
-                    {{ b.lineas.length === 1 ? 'tema' : 'temas' }} ·
+                    >{{ b.temas }} {{ b.temas === 1 ? 'tema' : 'temas' }} ·
                     {{ duracion(b.duracion) }}</span
                 >
                 <Button
@@ -492,7 +499,28 @@ const actualizado = computed(() =>
                     class="group py-2"
                     :data-test="`linea-${l.id}`"
                 >
+                    <!-- Una pausa: el mismo separador que en la playlist. -->
                     <div
+                        v-if="l.esPausa"
+                        class="flex items-center gap-3 text-sm select-none"
+                    >
+                        <span class="w-6 shrink-0" />
+                        <span
+                            class="flex-1 border-t border-dashed border-muted-foreground/30"
+                        />
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-0.5 text-xs text-muted-foreground tabular-nums"
+                            data-test="pildora"
+                        >
+                            <Hourglass class="size-3" />
+                            Pausa · {{ textoDePausa(l.duracion ?? 0) }}
+                        </span>
+                        <span
+                            class="flex-1 border-t border-dashed border-muted-foreground/30"
+                        />
+                    </div>
+                    <div
+                        v-else
                         class="flex items-baseline gap-3 rounded text-sm select-none"
                         :class="{
                             'cursor-default': l.fila,
@@ -544,7 +572,11 @@ const actualizado = computed(() =>
                             data-crece
                             rows="1"
                             maxlength="5000"
-                            :aria-label="`Comentario de ${l.titulo}`"
+                            :aria-label="
+                                l.esPausa
+                                    ? 'Comentario de la pausa'
+                                    : `Comentario de ${l.titulo}`
+                            "
                             placeholder="Comentario…"
                             class="w-full resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-[#a0457a] italic outline-none placeholder:text-muted-foreground/50 placeholder:not-italic hover:border-input focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-[#f49ac1]"
                             :data-test="`comentario-${l.id}`"

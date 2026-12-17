@@ -66,8 +66,14 @@ const sentido = (clave: OrdenCanciones) =>
 
 const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
 
-const { actual, sonando, reproducir, alternar, tocarFila, enLaNube } =
-    useReproductor();
+const {
+    cancion: actual,
+    sonando,
+    reproducir,
+    alternar,
+    tocarFila,
+    enLaNube,
+} = useReproductor();
 const { estados } = useTraerDeLaNube();
 
 const esLaActual = (p: FilaCancion) => actual.value?.id === p.id;

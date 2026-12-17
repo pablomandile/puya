@@ -35,14 +35,19 @@ class ScriptController extends Controller
 
         $script->load(['user:id,name', 'bloques.lineas.pista.album']);
 
+        $numeros = $script->bloques->mapWithKeys(fn (ScriptBloque $b) => [$b->id => $b->numeros()]);
+
         $bloques = $script->bloques->map(fn (ScriptBloque $b) => [
             'id' => $b->id,
             'titulo' => $b->titulo,
             'playlistId' => $b->playlist_id,
             'duracion' => (int) $b->lineas->sum('duracion_seg'),
+            'temas' => $b->temas(),
             'lineas' => $b->lineas->map(fn (ScriptLinea $l) => [
                 'id' => $l->id,
-                'numero' => $l->posicion,
+                // Las pausas no llevan número.
+                'numero' => $numeros[$b->id][$l->id] ?? null,
+                'esPausa' => $l->es_pausa,
                 'titulo' => $l->titulo,
                 'interprete' => $l->interprete,
                 'album' => $l->album,
@@ -63,7 +68,7 @@ class ScriptController extends Controller
                 'actualizado' => $script->updated_at?->toIso8601String(),
                 'editable' => $usuario->esEditor(),
                 'duracionTotal' => (int) $bloques->sum('duracion'),
-                'temas' => (int) $bloques->sum(fn (array $b) => $b['lineas']->count()),
+                'temas' => (int) $bloques->sum('temas'),
             ],
             'bloques' => $bloques,
         ]);

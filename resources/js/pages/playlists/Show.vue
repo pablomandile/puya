@@ -6,20 +6,24 @@ import {
     Cloud,
     FileText,
     GripVertical,
+    Hourglass,
     Loader2,
     Minus,
     Pause,
     Pencil,
     Play,
+    Plus,
     Trash2,
     X,
 } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import Sortable from 'sortablejs';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import InputError from '@/components/InputError.vue';
+import EditorDePausa from '@/components/playlists/EditorDePausa.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -36,10 +40,12 @@ import { useScripts } from '@/composables/useScripts';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { pedirJson } from '@/lib/http';
+import { textoDePausa } from '@/lib/pausa';
 import { interpretes } from '@/routes';
 import { show as verAlbum } from '@/routes/albums';
 import type {
-    FilaCancion,
+    EnLaCola,
+    FilaDePausa,
     FilaDePlaylist,
     PlaylistDetalle,
 } from '@/types/catalogo';
@@ -80,6 +86,16 @@ watch(() => props.items, sincronizar);
 
 const marcadas = computed(
     () => filas.value.filter((f) => !desmarcados.has(f.item)).length,
+);
+
+/** Los temas (sin las pausas): las pausas no llevan número ni cuentan. */
+const temas = computed(() => filas.value.filter((f) => f.tipo === 'tema'));
+const pausas = computed(() => filas.value.length - temas.value.length);
+const temasMarcados = computed(
+    () => temas.value.filter((f) => !desmarcados.has(f.item)).length,
+);
+const numeros = computed(
+    () => new Map(temas.value.map((f, i) => [f.item, i + 1])),
 );
 const estadoDeTodos = computed<boolean | 'indeterminate'>(() =>
     marcadas.value === filas.value.length
@@ -150,12 +166,36 @@ const marcarTodos = async (marcada: boolean) => {
 
 /* ---------- Escuchar ---------- */
 
-const { actual, sonando, reproducir, alternar, tocarFila, enLaNube } =
-    useReproductor();
+const {
+    actual,
+    pausa,
+    transcurrido,
+    sonando,
+    reproducir,
+    alternar,
+    tocarFila,
+    enLaNube,
+} = useReproductor();
 const { estados } = useTraerDeLaNube();
 
-const saltear = (p: FilaCancion) =>
+const saltear = (p: EnLaCola) =>
     p.item !== undefined && desmarcados.has(p.item);
+
+/** La píldora de una pausa: su tiempo o, mientras corre, cuánto le falta. */
+const textoDeLaPildora = (f: FilaDePausa) =>
+    esLaActual(f) && pausa.value
+        ? `faltan ${duracion(Math.ceil(f.duracion - transcurrido.value))}`
+        : textoDePausa(f.duracion);
+
+/*
+ * La fila de una pausa es una sola celda ancha, que cubre las columnas que se
+ * ven a cada ancho (Intérprete desde md, Álbum desde lg).
+ */
+const desdeMd = useMediaQuery('(min-width: 768px)');
+const desdeLg = useMediaQuery('(min-width: 1024px)');
+const anchoDeLaPausa = computed(
+    () => 3 + (desdeMd.value ? 1 : 0) + (desdeLg.value ? 1 : 0),
+);
 
 const esLaActual = (f: FilaDePlaylist) => actual.value?.item === f.item;
 const suenaEstaPlaylist = computed(
@@ -185,6 +225,44 @@ const visitaQuieta = {
     preserveScroll: true,
     preserveState: true,
     only: ['items', 'playlist', 'playlists'],
+};
+
+/** Una pausa nueva después de `despuesDe` (un ítem), o al final. */
+const agregarPausa = (segundos: number, despuesDe?: number) => {
+    router.post(
+        PlaylistController.agregarPausa.url(props.playlist.id),
+        { segundos, despues_de: despuesDe ?? null },
+        {
+            ...visitaQuieta,
+            onError: (e) =>
+                toast.error(e.segundos ?? 'No se pudo agregar la pausa.'),
+        },
+    );
+};
+
+const cambiarPausa = (f: FilaDePausa, segundos: number) => {
+    if (segundos === f.duracion) {
+        return;
+    }
+
+    filas.value = filas.value.map((x) =>
+        x.item === f.item ? { ...f, duracion: segundos } : x,
+    );
+
+    router.patch(
+        PlaylistController.cambiarPausa.url({
+            playlist: props.playlist.id,
+            item: f.item,
+        }),
+        { segundos },
+        {
+            ...visitaQuieta,
+            onError: (e) => {
+                toast.error(e.segundos ?? 'No se pudo cambiar la pausa.');
+                router.reload({ only: ['items'] });
+            },
+        },
+    );
 };
 
 const quitar = (f: FilaDePlaylist) => {
@@ -331,13 +409,16 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                 </h1>
                 <p class="text-sm text-muted-foreground">
                     De {{ playlist.mia ? 'vos' : playlist.autor }} ·
-                    {{ filas.length }}
-                    {{ filas.length === 1 ? 'tema' : 'temas' }}
+                    {{ temas.length }}
+                    {{ temas.length === 1 ? 'tema' : 'temas' }}
+                    <template v-if="pausas">
+                        · {{ pausas }} {{ pausas === 1 ? 'pausa' : 'pausas' }}
+                    </template>
                     <template v-if="filas.length">
                         · {{ duracionLarga(playlist.duracionTotal) }}
                     </template>
-                    <template v-if="marcadas < filas.length">
-                        · escuchás {{ marcadas }}
+                    <template v-if="temasMarcados < temas.length">
+                        · escuchás {{ temasMarcados }}
                     </template>
                 </p>
                 <p
@@ -351,7 +432,7 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                     <Button
                         v-if="filas.length"
                         size="sm"
-                        :disabled="!marcadas"
+                        :disabled="!temasMarcados"
                         data-test="reproducir-playlist"
                         @click="reproducirTodo"
                     >
@@ -375,6 +456,20 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                             <Pencil class="size-4" />
                             Editar
                         </Button>
+                        <EditorDePausa
+                            titulo="Una pausa al final"
+                            @elegir="(s) => agregarPausa(s)"
+                        >
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                title="Un silencio entre dos temas: se agrega al final y lo arrastrás a su lugar"
+                                data-test="agregar-pausa"
+                            >
+                                <Hourglass class="size-4" />
+                                Agregar pausa
+                            </Button>
+                        </EditorDePausa>
                         <Button
                             v-if="esEditor && filas.length"
                             size="sm"
@@ -464,137 +559,284 @@ const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
                     </tr>
                 </thead>
                 <tbody ref="cuerpo">
-                    <tr
-                        v-for="(f, i) in filas"
-                        :key="f.item"
-                        class="group border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
-                        :class="{
-                            'bg-muted! font-medium': esLaActual(f),
-                            'text-muted-foreground/60': desmarcados.has(f.item),
-                        }"
-                        :aria-current="esLaActual(f) ? 'true' : undefined"
-                        :data-test="`item-${f.item}`"
-                        @click="tocarFila($event, () => reproducirDesde(i))"
-                        @dblclick="tocarFila($event, () => reproducirDesde(i))"
-                    >
-                        <td class="py-1.5 pl-3">
-                            <Checkbox
-                                :model-value="!desmarcados.has(f.item)"
-                                :aria-label="`Escuchar ${f.titulo}`"
-                                @update:model-value="
-                                    (v) => marcar(f, v === true)
-                                "
-                            />
-                        </td>
-                        <td v-if="playlist.editable" class="py-1.5">
-                            <span
-                                data-manija
-                                class="flex cursor-grab touch-none items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
-                                :aria-label="`Mover ${f.titulo}`"
-                                title="Arrastrar para mover"
-                            >
-                                <GripVertical class="size-4" />
-                            </span>
-                        </td>
-                        <td class="py-1 text-center">
-                            <button
-                                type="button"
-                                class="inline-flex size-6 items-center justify-center rounded hover:bg-foreground/10"
-                                :aria-label="
-                                    esLaActual(f) && sonando
-                                        ? `Pausar ${f.titulo}`
-                                        : `Reproducir ${f.titulo}`
-                                "
-                                @click="reproducirDesde(i)"
-                            >
-                                <AudioLines
-                                    v-if="esLaActual(f) && sonando"
-                                    class="size-4 group-hover:hidden"
-                                />
-                                <span
-                                    v-else
-                                    class="text-xs text-muted-foreground tabular-nums group-hover:hidden"
-                                    >{{ i + 1 }}</span
-                                >
-                                <Pause
-                                    v-if="esLaActual(f) && sonando"
-                                    class="hidden size-3.5 fill-current group-hover:block"
-                                />
-                                <Play
-                                    v-else
-                                    class="hidden size-3.5 fill-current group-hover:block"
-                                />
-                            </button>
-                        </td>
-                        <td class="px-3 py-1.5">
-                            <div class="flex min-w-0 items-center gap-2">
-                                <span
-                                    class="truncate"
-                                    :class="{
-                                        'line-through decoration-1':
-                                            desmarcados.has(f.item),
-                                    }"
-                                    :title="f.titulo"
-                                    >{{ f.titulo }}</span
-                                >
-                                <Loader2
-                                    v-if="estados[f.id] === 'trayendo'"
-                                    class="size-3.5 shrink-0 animate-spin text-muted-foreground"
-                                    aria-label="Trayendo de la nube"
-                                />
-                                <Cloud
-                                    v-else-if="enLaNube(f)"
-                                    class="size-3.5 shrink-0 text-muted-foreground/60"
-                                    aria-label="Está en la nube: se trae al escucharla"
-                                />
-                            </div>
-                            <p class="truncate text-xs opacity-70 md:hidden">
-                                {{ f.interprete ?? '' }}
-                            </p>
-                        </td>
-                        <td class="hidden truncate px-3 py-1.5 md:table-cell">
-                            <Link
-                                v-if="f.interprete"
-                                :href="verInterprete(f.interprete)"
-                                class="hover:underline"
-                                :title="f.interprete"
-                            >
-                                {{ f.interprete }}
-                            </Link>
-                        </td>
-                        <td class="hidden truncate px-3 py-1.5 lg:table-cell">
-                            <Link
-                                :href="verAlbum(f.album.id)"
-                                class="hover:underline"
-                                :title="f.album.titulo"
-                            >
-                                {{ f.album.titulo }}
-                            </Link>
-                        </td>
-                        <td
-                            class="px-3 py-1.5 text-right text-muted-foreground tabular-nums"
+                    <template v-for="(f, i) in filas" :key="f.item">
+                        <!-- Una pausa: un separador con su tiempo en una píldora. -->
+                        <tr
+                            v-if="f.tipo === 'pausa'"
+                            class="group select-none"
+                            :class="{
+                                'text-muted-foreground/60': desmarcados.has(
+                                    f.item,
+                                ),
+                            }"
+                            :aria-current="esLaActual(f) ? 'true' : undefined"
+                            :data-test="`pausa-${f.item}`"
+                            @click="tocarFila($event, () => reproducirDesde(i))"
+                            @dblclick="
+                                tocarFila($event, () => reproducirDesde(i))
+                            "
                         >
-                            {{ duracion(f.duracion) }}
-                        </td>
-                        <td v-if="playlist.editable" class="py-1 text-center">
-                            <Button
-                                size="icon"
-                                variant="ghost"
-                                class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                                :aria-label="`Quitar ${f.titulo} de la playlist`"
-                                @click="quitar(f)"
+                            <td class="py-0.5 pl-3">
+                                <Checkbox
+                                    :model-value="!desmarcados.has(f.item)"
+                                    aria-label="Escuchar esta pausa"
+                                    @update:model-value="
+                                        (v) => marcar(f, v === true)
+                                    "
+                                />
+                            </td>
+                            <td v-if="playlist.editable" class="py-0.5">
+                                <span
+                                    data-manija
+                                    class="flex cursor-grab touch-none items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
+                                    aria-label="Mover la pausa"
+                                    title="Arrastrar para mover"
+                                >
+                                    <GripVertical class="size-4" />
+                                </span>
+                            </td>
+                            <td :colspan="anchoDeLaPausa" class="py-0.5">
+                                <div class="flex items-center gap-3 px-3">
+                                    <span
+                                        class="flex-1 border-t border-dashed border-muted-foreground/30"
+                                    />
+                                    <EditorDePausa
+                                        v-if="playlist.editable"
+                                        titulo="Duración de la pausa"
+                                        :segundos="f.duracion"
+                                        @elegir="(s) => cambiarPausa(f, s)"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors hover:bg-muted data-[state=open]:bg-muted"
+                                            :class="
+                                                esLaActual(f)
+                                                    ? 'border-primary/40 bg-primary/10 font-medium text-foreground'
+                                                    : 'border-border bg-background text-muted-foreground'
+                                            "
+                                            :aria-label="`Pausa de ${textoDePausa(f.duracion)}: cambiar la duración`"
+                                            data-test="pildora"
+                                        >
+                                            <Hourglass
+                                                class="size-3"
+                                                :class="{
+                                                    'animate-pulse':
+                                                        esLaActual(f) &&
+                                                        sonando,
+                                                }"
+                                            />
+                                            Pausa · {{ textoDeLaPildora(f) }}
+                                        </button>
+                                    </EditorDePausa>
+                                    <span
+                                        v-else
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
+                                        :class="
+                                            esLaActual(f)
+                                                ? 'border-primary/40 bg-primary/10 font-medium text-foreground'
+                                                : 'border-border bg-background text-muted-foreground'
+                                        "
+                                        data-test="pildora"
+                                    >
+                                        <Hourglass
+                                            class="size-3"
+                                            :class="{
+                                                'animate-pulse':
+                                                    esLaActual(f) && sonando,
+                                            }"
+                                        />
+                                        Pausa · {{ textoDeLaPildora(f) }}
+                                    </span>
+                                    <span
+                                        class="flex-1 border-t border-dashed border-muted-foreground/30"
+                                    />
+                                </div>
+                            </td>
+                            <td
+                                v-if="playlist.editable"
+                                class="py-0.5 text-center"
                             >
-                                <X class="size-4" />
-                            </Button>
-                        </td>
-                    </tr>
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                    aria-label="Quitar la pausa"
+                                    @click="quitar(f)"
+                                >
+                                    <X class="size-4" />
+                                </Button>
+                            </td>
+                        </tr>
+
+                        <tr
+                            v-else
+                            class="group relative border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
+                            :class="{
+                                'bg-muted! font-medium': esLaActual(f),
+                                'text-muted-foreground/60': desmarcados.has(
+                                    f.item,
+                                ),
+                            }"
+                            :aria-current="esLaActual(f) ? 'true' : undefined"
+                            :data-test="`item-${f.item}`"
+                            @click="tocarFila($event, () => reproducirDesde(i))"
+                            @dblclick="
+                                tocarFila($event, () => reproducirDesde(i))
+                            "
+                        >
+                            <td class="py-1.5 pl-3">
+                                <Checkbox
+                                    :model-value="!desmarcados.has(f.item)"
+                                    :aria-label="`Escuchar ${f.titulo}`"
+                                    @update:model-value="
+                                        (v) => marcar(f, v === true)
+                                    "
+                                />
+                            </td>
+                            <td v-if="playlist.editable" class="py-1.5">
+                                <span
+                                    data-manija
+                                    class="flex cursor-grab touch-none items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
+                                    :aria-label="`Mover ${f.titulo}`"
+                                    title="Arrastrar para mover"
+                                >
+                                    <GripVertical class="size-4" />
+                                </span>
+                            </td>
+                            <td class="py-1 text-center">
+                                <button
+                                    type="button"
+                                    class="inline-flex size-6 items-center justify-center rounded hover:bg-foreground/10"
+                                    :aria-label="
+                                        esLaActual(f) && sonando
+                                            ? `Pausar ${f.titulo}`
+                                            : `Reproducir ${f.titulo}`
+                                    "
+                                    @click="reproducirDesde(i)"
+                                >
+                                    <AudioLines
+                                        v-if="esLaActual(f) && sonando"
+                                        class="size-4 group-hover:hidden"
+                                    />
+                                    <span
+                                        v-else
+                                        class="text-xs text-muted-foreground tabular-nums group-hover:hidden"
+                                        >{{ numeros.get(f.item) }}</span
+                                    >
+                                    <Pause
+                                        v-if="esLaActual(f) && sonando"
+                                        class="hidden size-3.5 fill-current group-hover:block"
+                                    />
+                                    <Play
+                                        v-else
+                                        class="hidden size-3.5 fill-current group-hover:block"
+                                    />
+                                </button>
+                            </td>
+                            <td class="px-3 py-1.5">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <span
+                                        class="truncate"
+                                        :class="{
+                                            'line-through decoration-1':
+                                                desmarcados.has(f.item),
+                                        }"
+                                        :title="f.titulo"
+                                        >{{ f.titulo }}</span
+                                    >
+                                    <Loader2
+                                        v-if="estados[f.id] === 'trayendo'"
+                                        class="size-3.5 shrink-0 animate-spin text-muted-foreground"
+                                        aria-label="Trayendo de la nube"
+                                    />
+                                    <Cloud
+                                        v-else-if="enLaNube(f)"
+                                        class="size-3.5 shrink-0 text-muted-foreground/60"
+                                        aria-label="Está en la nube: se trae al escucharla"
+                                    />
+                                </div>
+                                <p
+                                    class="truncate text-xs opacity-70 md:hidden"
+                                >
+                                    {{ f.interprete ?? '' }}
+                                </p>
+                            </td>
+                            <td
+                                class="hidden truncate px-3 py-1.5 md:table-cell"
+                            >
+                                <Link
+                                    v-if="f.interprete"
+                                    :href="verInterprete(f.interprete)"
+                                    class="hover:underline"
+                                    :title="f.interprete"
+                                >
+                                    {{ f.interprete }}
+                                </Link>
+                            </td>
+                            <td
+                                class="hidden truncate px-3 py-1.5 lg:table-cell"
+                            >
+                                <Link
+                                    :href="verAlbum(f.album.id)"
+                                    class="hover:underline"
+                                    :title="f.album.titulo"
+                                >
+                                    {{ f.album.titulo }}
+                                </Link>
+                            </td>
+                            <td
+                                class="px-3 py-1.5 text-right text-muted-foreground tabular-nums"
+                            >
+                                {{ duracion(f.duracion) }}
+                            </td>
+                            <td
+                                v-if="playlist.editable"
+                                class="py-1 text-center"
+                            >
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                    :aria-label="`Quitar ${f.titulo} de la playlist`"
+                                    @click="quitar(f)"
+                                >
+                                    <X class="size-4" />
+                                </Button>
+
+                                <!--
+                                «+ Pausa», en el borde de abajo de la fila: una
+                                pausa entre este tema y el que sigue. Sólo con
+                                mouse; en el celular está el botón de arriba.
+                            -->
+                                <div
+                                    class="pointer-events-none absolute inset-x-0 -bottom-px z-10 flex h-0 items-center justify-start pl-24 [@media(hover:none)]:hidden"
+                                >
+                                    <EditorDePausa
+                                        :titulo="`Pausa después de «${f.titulo}»`"
+                                        @elegir="(s) => agregarPausa(s, f.item)"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="pointer-events-auto inline-flex items-center gap-1 rounded-full border bg-background px-2 py-px text-[11px] text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
+                                            :aria-label="`Agregar una pausa después de ${f.titulo}`"
+                                            :data-test="`pausa-despues-${f.item}`"
+                                        >
+                                            <Plus class="size-3" />
+                                            Pausa
+                                        </button>
+                                    </EditorDePausa>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
                 </tbody>
             </table>
             <p class="px-3 pt-3 text-xs text-muted-foreground">
                 Desmarcá un tema para no escucharlo: es sólo para vos, a los
                 demás no les cambia nada.
                 <template v-if="playlist.editable">
-                    Arrastrá la manija para cambiar el orden.
+                    Arrastrá la manija para cambiar el orden. Para dejar un
+                    silencio entre dos temas, agregá una pausa.
                 </template>
             </p>
         </div>

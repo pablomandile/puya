@@ -93,10 +93,28 @@ export type OrdenCanciones =
     | 'duracion';
 
 /** Un tema de una playlist, con el checkbox de quien la está mirando. */
-export type FilaDePlaylist = FilaCancion & {
+export type TemaDePlaylist = FilaCancion & {
+    tipo: 'tema';
     item: number;
     marcada: boolean;
 };
+
+/**
+ * Una pausa de una playlist: un silencio de `duracion` segundos, sin archivo.
+ * También entra en la cola del reproductor, que la «toca» como un silencio.
+ */
+export type FilaDePausa = {
+    tipo: 'pausa';
+    item: number;
+    marcada: boolean;
+    duracion: number;
+};
+
+/** Lo que hay en una playlist: temas y pausas. */
+export type FilaDePlaylist = TemaDePlaylist | FilaDePausa;
+
+/** Lo que entra en la cola del reproductor. */
+export type EnLaCola = FilaCancion | FilaDePausa;
 
 /** Una playlist en la barra lateral y en el menú «Agregar a playlist». */
 export type ResumenPlaylist = {
@@ -114,7 +132,9 @@ export type PlaylistDetalle = {
     autor: string;
     mia: boolean;
     editable: boolean;
+    /** Con las pausas. */
     duracionTotal: number;
+    pausas: number;
     portadas: string[];
 };
 
@@ -139,7 +159,9 @@ export type ScriptDetalle = {
 
 export type LineaDeScript = {
     id: number;
-    numero: number;
+    /** Null en las pausas: no llevan número. */
+    numero: number | null;
+    esPausa: boolean;
     titulo: string;
     interprete: string | null;
     album: string | null;
@@ -154,5 +176,7 @@ export type BloqueDeScript = {
     titulo: string;
     playlistId: number | null;
     duracion: number;
+    /** Sin las pausas. */
+    temas: number;
     lineas: LineaDeScript[];
 };

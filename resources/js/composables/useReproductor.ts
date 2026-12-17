@@ -3,7 +3,8 @@ import { toast } from 'vue-sonner';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
 import { useOffline } from '@/composables/useOffline';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
-import type { FilaCancion } from '@/types/catalogo';
+import { esPausa, silencio } from '@/lib/pausa';
+import type { EnLaCola, FilaCancion } from '@/types/catalogo';
 
 /**
  * El reproductor: uno solo para toda la app.
@@ -16,6 +17,12 @@ import type { FilaCancion } from '@/types/catalogo';
  * se trae primero (con el mismo polling tolerante que usa la página del álbum)
  * y recién después se le da play. Mientras suena una, la siguiente que esté en
  * la nube se va trayendo de fondo, para que el salto entre temas no espere.
+ *
+ * La cola de una playlist puede tener pausas: un silencio de N segundos, sin
+ * archivo. Se «tocan» con el mismo <audio>, sonando un segundo de silencio en
+ * bucle, y la cuenta se lleva con el reloj. Un setTimeout no serviría: con la
+ * pantalla bloqueada el celular congela los timers y no deja arrancar audio
+ * sin un toque; con el <audio> sonando, nada se corta.
  */
 
 export type ModoRepetir = 'no' | 'lista' | 'tema';
@@ -25,7 +32,7 @@ const REINICIAR_DESPUES_DE_SEG = 3;
 /** Con tantos errores seguidos se deja de saltar al siguiente. */
 const MAXIMO_DE_ERRORES_SEGUIDOS = 3;
 
-const cola = ref<FilaCancion[]>([]);
+const cola = ref<EnLaCola[]>([]);
 const indice = ref(-1);
 const sonando = ref(false);
 const esperando = ref(false);
@@ -40,6 +47,12 @@ const repetir = ref<ModoRepetir>(leer<ModoRepetir>('puya.repetir', 'no'));
 const traidas = reactive(new Set<number>());
 
 const actual = computed(() => cola.value[indice.value] ?? null);
+/** Lo que suena, si es un tema (no una pausa). */
+const cancion = computed(() =>
+    esPausa(actual.value) ? null : (actual.value as FilaCancion | null),
+);
+/** Lo que suena, si es una pausa. */
+const pausa = computed(() => (esPausa(actual.value) ? actual.value : null));
 
 let audio: HTMLAudioElement | null = null;
 /** Cada carga tiene su número: si mientras se traía una se eligió otra, la vieja no pisa. */
@@ -48,7 +61,12 @@ let erroresSeguidos = 0;
 let reintentada = new Set<number>();
 let reanudarEn: number | null = null;
 /** Las playlists (paso 6) dicen qué temas desmarcó el oyente. */
-let saltear: (p: FilaCancion) => boolean = () => false;
+let saltear: (p: EnLaCola) => boolean = () => false;
+/**
+ * La cuenta de la pausa que suena: los segundos que ya corrieron y desde
+ * cuándo (performance.now) corre ahora; null si está en pausa.
+ */
+let cuenta: { acumulado: number; desde: number | null } | null = null;
 
 const { traer } = useTraerDeLaNube();
 const { estaGuardada } = useOffline();
@@ -94,8 +112,21 @@ function elAudio(): HTMLAudioElement {
     audio.preload = 'auto';
     audio.volume = volumen.value;
 
-    audio.addEventListener('play', () => (sonando.value = true));
-    audio.addEventListener('pause', () => (sonando.value = false));
+    audio.addEventListener('play', () => {
+        sonando.value = true;
+
+        if (cuenta && cuenta.desde === null) {
+            cuenta.desde = performance.now();
+        }
+    });
+    audio.addEventListener('pause', () => {
+        sonando.value = false;
+
+        if (cuenta && cuenta.desde !== null) {
+            cuenta.acumulado += (performance.now() - cuenta.desde) / 1000;
+            cuenta.desde = null;
+        }
+    });
     audio.addEventListener('waiting', () => (esperando.value = true));
     audio.addEventListener('playing', () => {
         esperando.value = false;
@@ -104,10 +135,17 @@ function elAudio(): HTMLAudioElement {
     });
     audio.addEventListener('canplay', () => (esperando.value = false));
     audio.addEventListener('timeupdate', () => {
+        if (cuenta) {
+            avanzarLaPausa();
+
+            return;
+        }
+
         transcurrido.value = audio!.currentTime;
     });
     audio.addEventListener('durationchange', () => {
-        if (isFinite(audio!.duration)) {
+        // El silencio dura un segundo: la duración de la pausa es otra.
+        if (!cuenta && isFinite(audio!.duration)) {
             duracion.value = audio!.duration;
             posicionEnElSistema();
         }
@@ -138,7 +176,7 @@ async function darPlay(): Promise<void> {
     }
 }
 
-/** Carga el tema `i` de la cola y lo reproduce. */
+/** Carga el tema (o la pausa) `i` de la cola y lo reproduce. */
 async function cargar(i: number): Promise<void> {
     const pista = cola.value[i];
 
@@ -154,6 +192,20 @@ async function cargar(i: number): Promise<void> {
     transcurrido.value = 0;
     duracion.value = pista.duracion;
     reanudarEn = null;
+    trayendo.value = false;
+
+    if (esPausa(pista)) {
+        cuenta = { acumulado: 0, desde: null };
+        metadatosDeLaPausa();
+        a.loop = true;
+        a.src = silencio();
+        await darPlay();
+
+        return;
+    }
+
+    cuenta = null;
+    a.loop = false;
     metadatosEnElSistema(pista);
 
     /*
@@ -194,7 +246,7 @@ async function cargar(i: number): Promise<void> {
  * 202. Se trae y se reintenta una vez, desde donde iba.
  */
 async function alFallar(): Promise<void> {
-    const pista = actual.value;
+    const pista = cancion.value;
 
     if (!pista || !audio?.getAttribute('src')) {
         return;
@@ -248,6 +300,42 @@ function alTerminar(): void {
     siguiente(true);
 }
 
+/** Cuánto lleva la pausa que suena, en segundos. */
+function lleva(): number {
+    if (!cuenta) {
+        return 0;
+    }
+
+    return (
+        cuenta.acumulado +
+        (cuenta.desde === null ? 0 : (performance.now() - cuenta.desde) / 1000)
+    );
+}
+
+/** Con cada `timeupdate` del silencio: mueve la cuenta y, al llegar, sigue. */
+function avanzarLaPausa(): void {
+    const total = pausa.value?.duracion ?? 0;
+    const t = lleva();
+
+    transcurrido.value = Math.min(t, total);
+
+    if (t >= total) {
+        siguiente(true);
+    }
+}
+
+/** Mueve la cuenta de la pausa a `segundos` (la barra, «anterior»). */
+function moverLaPausa(segundos: number): void {
+    if (!cuenta) {
+        return;
+    }
+
+    cuenta.acumulado = Math.max(0, segundos);
+    cuenta.desde = sonando.value ? performance.now() : null;
+    transcurrido.value = cuenta.acumulado;
+    posicionEnElSistema();
+}
+
 /* ---------- La cola ---------- */
 
 /** El índice del próximo tema que no se saltea, o null si no hay. */
@@ -282,9 +370,9 @@ function proximo(
  * elegido. Si el elegido está desmarcado, se reproduce igual: lo pidió.
  */
 function reproducir(
-    pistas: FilaCancion[],
+    pistas: EnLaCola[],
     desde = 0,
-    opciones: { saltear?: (p: FilaCancion) => boolean } = {},
+    opciones: { saltear?: (p: EnLaCola) => boolean } = {},
 ): void {
     cola.value = [...pistas];
     saltear = opciones.saltear ?? (() => false);
@@ -312,6 +400,12 @@ function siguiente(automatico = false): void {
     if (i === null) {
         // Fin de la cola: queda el último tema, en pausa y al principio.
         if (automatico) {
+            if (cuenta) {
+                cuenta.desde = null;
+                cuenta.acumulado = 0;
+                transcurrido.value = 0;
+            }
+
             elAudio().pause();
             elAudio().currentTime = 0;
         }
@@ -328,7 +422,7 @@ function anterior(): void {
     }
 
     if (transcurrido.value > REINICIAR_DESPUES_DE_SEG) {
-        elAudio().currentTime = 0;
+        volverAlPrincipio();
 
         return;
     }
@@ -336,12 +430,20 @@ function anterior(): void {
     const i = proximo(indice.value, -1, repetir.value === 'lista');
 
     if (i === null) {
-        elAudio().currentTime = 0;
+        volverAlPrincipio();
 
         return;
     }
 
     void cargar(i);
+}
+
+function volverAlPrincipio(): void {
+    if (cuenta) {
+        moverLaPausa(0);
+    } else {
+        elAudio().currentTime = 0;
+    }
 }
 
 function alternar(): void {
@@ -361,6 +463,12 @@ function adelantar(segundos: number): void {
         return;
     }
 
+    if (cuenta) {
+        moverLaPausa(Math.min(segundos, pausa.value?.duracion ?? segundos));
+
+        return;
+    }
+
     const tope = duracion.value ?? audio.duration;
     audio.currentTime = Math.max(
         0,
@@ -375,10 +483,41 @@ function cambiarRepetir(): void {
     ];
 }
 
-/** Mientras suena una, la siguiente que esté en la nube se trae de fondo. */
+/**
+ * El próximo tema que va a sonar después de `desde`, salteando las pausas y lo
+ * desmarcado. Null si no hay.
+ */
+function proximoTema(desde = indice.value): FilaCancion | null {
+    let i: number | null = desde;
+
+    for (let vueltas = 0; vueltas < cola.value.length; vueltas++) {
+        i = proximo(i, 1, repetir.value !== 'no');
+
+        if (i === null || i === indice.value) {
+            return null;
+        }
+
+        const p = cola.value[i];
+
+        if (!esPausa(p)) {
+            return p;
+        }
+    }
+
+    return null;
+}
+
+/** Lo que sigue (para «Después: …» durante una pausa). */
+const despues = computed(() =>
+    indice.value < 0 ? null : proximoTema(indice.value),
+);
+
+/**
+ * Mientras suena una (o mientras corre una pausa), el próximo tema que esté en
+ * la nube se trae de fondo: la pausa se aprovecha para traerlo.
+ */
 function traerLaSiguiente(): void {
-    const i = proximo(indice.value, 1, repetir.value !== 'no');
-    const pista = i === null ? null : cola.value[i];
+    const pista = proximoTema();
 
     if (pista && enLaNube(pista)) {
         void estaGuardada(pista.id).then(
@@ -408,8 +547,47 @@ function metadatosEnElSistema(p: FilaCancion): void {
     });
 }
 
+/** En la pantalla bloqueada, la pausa: «Pausa», y qué sigue. */
+function metadatosDeLaPausa(): void {
+    if (!('mediaSession' in navigator)) {
+        return;
+    }
+
+    const sigue = proximoTema();
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'Pausa',
+        artist: sigue ? `Sigue: ${sigue.titulo}` : '',
+        album: '',
+        artwork: [
+            {
+                src: new URL('/icons/icon-512.png?v=2', window.location.origin)
+                    .href,
+            },
+        ],
+    });
+}
+
 function posicionEnElSistema(): void {
-    if (!('mediaSession' in navigator) || !audio || !isFinite(audio.duration)) {
+    if (!('mediaSession' in navigator) || !audio) {
+        return;
+    }
+
+    if (cuenta && pausa.value) {
+        try {
+            navigator.mediaSession.setPositionState({
+                duration: pausa.value.duracion,
+                position: Math.min(lleva(), pausa.value.duracion),
+                playbackRate: 1,
+            });
+        } catch {
+            // No es grave.
+        }
+
+        return;
+    }
+
+    if (!isFinite(audio.duration)) {
         return;
     }
 
@@ -485,6 +663,9 @@ export function useReproductor() {
         cola,
         indice,
         actual,
+        cancion,
+        pausa,
+        despues,
         sonando,
         esperando,
         trayendo,

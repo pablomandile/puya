@@ -230,3 +230,114 @@ test('el checkbox del encabezado desmarca y marca todos', function () {
     $this->actingAs($this->otro)->putJson(route('playlists.marcarTodos', $playlist), ['marcada' => true])->assertOk();
     expect($this->otro->desmarcados()->count())->toBe(0);
 });
+
+/* ---------- Pausas ---------- */
+
+/** Lo que hay en la playlist, en orden: el título del tema o «pausa N». */
+function ordenDe(Playlist $playlist): array
+{
+    return $playlist->items()->with('pista')->get()
+        ->map(fn (PlaylistItem $i) => $i->esPausa() ? "pausa {$i->pausa_seg}" : $i->pista->titulo)
+        ->all();
+}
+
+test('una pausa se agrega al final o después del ítem que se elija', function () {
+    $playlist = playlistConTemas();
+    $primero = $playlist->items()->first();
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 30])
+        ->assertRedirect();
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 5, 'despues_de' => $primero->id])
+        ->assertRedirect();
+
+    expect(ordenDe($playlist))->toBe(['Uno', 'pausa 5', 'Dos', 'Tres', 'pausa 30'])
+        ->and($playlist->items()->pluck('posicion')->all())->toBe([1, 2, 3, 4, 5]);
+});
+
+test('la pausa dura entre 1 segundo y una hora', function () {
+    $playlist = playlistConTemas();
+
+    foreach ([0, 3601, 'mucho', null] as $mal) {
+        $this->actingAs($this->duenio)
+            ->post(route('playlists.agregarPausa', $playlist), ['segundos' => $mal])
+            ->assertSessionHasErrors('segundos');
+    }
+
+    $this->actingAs($this->duenio)->post(route('playlists.agregarPausa', $playlist), ['segundos' => 3600]);
+
+    expect(ordenDe($playlist))->toContain('pausa 3600');
+});
+
+test('después de un ítem de otra playlist no se puede', function () {
+    $playlist = playlistConTemas();
+    $otra = Playlist::factory()->for($this->duenio)->create();
+    $otra->agregar([$this->pistas[0]->id]);
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.agregarPausa', $playlist), ['segundos' => 10, 'despues_de' => $otra->items()->first()->id])
+        ->assertNotFound();
+});
+
+test('quien no la edita no le agrega ni le cambia pausas', function () {
+    $playlist = playlistConTemas();
+    $pausa = $playlist->agregarPausa(10);
+
+    $this->actingAs($this->otro)->post(route('playlists.agregarPausa', $playlist), ['segundos' => 10])->assertForbidden();
+    $this->actingAs($this->otro)->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 20])->assertForbidden();
+
+    expect($pausa->fresh()->pausa_seg)->toBe(10);
+});
+
+test('se le cambia la duración a una pausa, no a un tema ni a una de otra playlist', function () {
+    $playlist = playlistConTemas();
+    $pausa = $playlist->agregarPausa(10);
+    $tema = $playlist->items()->whereNotNull('pista_id')->first();
+    $otra = Playlist::factory()->for($this->duenio)->create();
+    $ajena = $otra->agregarPausa(15);
+
+    $this->actingAs($this->duenio)->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 45])->assertRedirect();
+    $this->actingAs($this->duenio)->patch(route('playlists.cambiarPausa', [$playlist, $tema]), ['segundos' => 45])->assertNotFound();
+    $this->actingAs($this->duenio)->patch(route('playlists.cambiarPausa', [$playlist, $ajena]), ['segundos' => 45])->assertNotFound();
+
+    expect($pausa->fresh()->pausa_seg)->toBe(45)
+        ->and($ajena->fresh()->pausa_seg)->toBe(15);
+});
+
+test('la página manda las pausas, y la duración total las suma', function () {
+    $this->pistas->each->update(['duracion_seg' => 100]);
+    $playlist = playlistConTemas();
+    $playlist->agregarPausa(30, $playlist->items()->first());
+
+    $this->actingAs($this->otro)
+        ->get(route('playlists.show', $playlist))
+        ->assertInertia(fn ($p) => $p
+            ->has('items', 4)
+            ->where('items.0.tipo', 'tema')
+            ->where('items.1.tipo', 'pausa')
+            ->where('items.1.duracion', 30)
+            ->where('items.1.marcada', true)
+            ->missing('items.1.titulo')
+            ->where('playlist.duracionTotal', 330)
+            ->where('playlist.pausas', 1));
+});
+
+test('una pausa se desmarca, se reordena y se quita como un tema', function () {
+    $playlist = playlistConTemas();
+    $pausa = $playlist->agregarPausa(10);
+
+    $this->actingAs($this->otro)
+        ->putJson(route('playlists.marcar', [$playlist, $pausa]), ['marcada' => false])
+        ->assertOk();
+    expect($this->otro->desmarcados()->pluck('playlist_items.id')->all())->toBe([$pausa->id]);
+
+    $ids = $playlist->items()->pluck('id')->all();
+    $this->actingAs($this->duenio)
+        ->put(route('playlists.ordenar', $playlist), ['items' => [$pausa->id, ...array_diff($ids, [$pausa->id])]])
+        ->assertRedirect();
+    expect(ordenDe($playlist))->toBe(['pausa 10', 'Uno', 'Dos', 'Tres']);
+
+    $this->actingAs($this->duenio)->delete(route('playlists.quitar', [$playlist, $pausa]))->assertRedirect();
+    expect(ordenDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
+});

@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Loader2 } from '@lucide/vue';
+import { Hourglass, Loader2 } from '@lucide/vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import BarraDeTiempo from '@/components/reproductor/BarraDeTiempo.vue';
 import { useReproductor } from '@/composables/useReproductor';
+import { duracion as formatear } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
 
 /**
  * El visor del centro de la barra: qué suena, cuánto va y cuánto dura, y la
  * barra para adelantar. Sin nada en la cola muestra la marca.
+ *
+ * Durante una pausa de la playlist: cuánto falta y qué sigue.
  */
-const { actual, trayendo } = useReproductor();
+const { cancion, pausa, despues, trayendo, transcurrido } = useReproductor();
 </script>
 
 <template>
@@ -18,15 +21,47 @@ const { actual, trayendo } = useReproductor();
         class="h-14 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-md border bg-muted/40 shadow-inner md:mx-auto md:max-w-xl"
         data-test="visor"
     >
-        <template v-if="actual">
+        <template v-if="pausa">
+            <div
+                class="flex size-14 shrink-0 items-center justify-center border-r bg-muted text-muted-foreground"
+            >
+                <Hourglass class="size-6" />
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col justify-center pr-3">
+                <p
+                    class="truncate text-center text-sm leading-tight font-medium tabular-nums"
+                    data-test="visor-titulo"
+                >
+                    Pausa · faltan
+                    {{ formatear(Math.ceil(pausa.duracion - transcurrido)) }}
+                </p>
+                <p
+                    class="truncate text-center text-xs leading-tight text-muted-foreground"
+                    data-test="visor-despues"
+                >
+                    <template v-if="despues">
+                        Después: {{ despues.titulo
+                        }}<template v-if="despues.interprete">
+                            — {{ despues.interprete }}</template
+                        >
+                    </template>
+                    <template v-else>Es el final de la lista</template>
+                </p>
+
+                <BarraDeTiempo />
+            </div>
+        </template>
+
+        <template v-else-if="cancion">
             <Link
-                :href="verAlbum(actual.album.id)"
+                :href="verAlbum(cancion.album.id)"
                 class="size-14 shrink-0 border-r bg-muted"
-                :aria-label="`Ir al álbum ${actual.album.titulo}`"
+                :aria-label="`Ir al álbum ${cancion.album.titulo}`"
             >
                 <img
-                    v-if="actual.album.portada"
-                    :src="actual.album.portada"
+                    v-if="cancion.album.portada"
+                    :src="cancion.album.portada"
                     alt=""
                     class="size-full object-cover"
                 />
@@ -36,10 +71,10 @@ const { actual, trayendo } = useReproductor();
             <div class="flex min-w-0 flex-1 flex-col justify-center pr-3">
                 <p
                     class="truncate text-center text-sm leading-tight font-medium"
-                    :title="actual.titulo"
+                    :title="cancion.titulo"
                     data-test="visor-titulo"
                 >
-                    {{ actual.titulo }}
+                    {{ cancion.titulo }}
                 </p>
                 <p
                     class="truncate text-center text-xs leading-tight text-muted-foreground"
@@ -51,8 +86,8 @@ const { actual, trayendo } = useReproductor();
                         />Trayendo de la nube…
                     </template>
                     <template v-else>
-                        {{ actual.interprete ?? 'Intérprete desconocido' }} —
-                        {{ actual.album.titulo }}
+                        {{ cancion.interprete ?? 'Intérprete desconocido' }} —
+                        {{ cancion.album.titulo }}
                     </template>
                 </p>
 

@@ -18,11 +18,12 @@ class ScriptEnTexto
 
         $lineas = $script->bloques->flatMap(fn (ScriptBloque $b) => $b->lineas);
         $total = (int) $lineas->sum('duracion_seg');
+        $temas = (int) $script->bloques->sum(fn (ScriptBloque $b) => $b->temas());
 
         $texto = [
             mb_strtoupper($script->nombre),
             'Armado por '.$script->user->name.' · '.$script->updated_at?->format('d/m/Y')
-                .' · '.$lineas->count().' '.($lineas->count() === 1 ? 'tema' : 'temas')
+                .' · '.$temas.' '.($temas === 1 ? 'tema' : 'temas')
                 .' · '.self::duracion($total),
             '',
         ];
@@ -32,12 +33,15 @@ class ScriptEnTexto
         }
 
         foreach ($script->bloques as $bloque) {
-            $n = $bloque->lineas->count();
+            $n = $bloque->temas();
+            $numeros = $bloque->numeros();
             $texto[] = '== '.$bloque->titulo.' ('.$n.' '.($n === 1 ? 'tema' : 'temas').' · '
                 .self::duracion((int) $bloque->lineas->sum('duracion_seg')).') ==';
 
             foreach ($bloque->lineas as $linea) {
-                $texto[] = self::linea($linea);
+                $texto[] = $linea->es_pausa
+                    ? '     — Pausa '.self::duracion($linea->duracion_seg).' —'
+                    : self::linea($linea, $numeros[$linea->id]);
 
                 if (filled($linea->comentario)) {
                     foreach (preg_split('/\R/u', trim((string) $linea->comentario)) ?: [] as $renglon) {
@@ -56,11 +60,11 @@ class ScriptEnTexto
         return implode("\n", $texto);
     }
 
-    private static function linea(ScriptLinea $linea): string
+    private static function linea(ScriptLinea $linea, int $numero): string
     {
         $quien = collect([$linea->interprete, $linea->album])->filter()->implode(' · ');
 
-        return sprintf('%3d. %s%s  [%s]', $linea->posicion, $linea->titulo, $quien !== '' ? ' — '.$quien : '', self::duracion($linea->duracion_seg));
+        return sprintf('%3d. %s%s  [%s]', $numero, $linea->titulo, $quien !== '' ? ' — '.$quien : '', self::duracion($linea->duracion_seg));
     }
 
     /** 205 → «3:25»; 3725 → «1:02:05». */

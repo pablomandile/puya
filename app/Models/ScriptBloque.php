@@ -40,4 +40,30 @@ class ScriptBloque extends Model
     {
         return $this->hasMany(ScriptLinea::class, 'bloque_id')->orderBy('posicion')->orderBy('id');
     }
+
+    /**
+     * El número de cada tema dentro del bloque: 1, 2, 3… Las pausas no llevan
+     * número ni cuentan.
+     *
+     * @return array<int, int> id de la línea => número
+     */
+    public function numeros(): array
+    {
+        $n = 0;
+        $numeros = [];
+
+        foreach ($this->lineas as $linea) {
+            if (! $linea->es_pausa) {
+                $numeros[$linea->id] = ++$n;
+            }
+        }
+
+        return $numeros;
+    }
+
+    /** Cuántos temas tiene (sin las pausas). */
+    public function temas(): int
+    {
+        return $this->lineas->where('es_pausa', false)->count();
+    }
 }

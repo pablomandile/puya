@@ -246,3 +246,39 @@ test('un admin hace editor a alguien, y el último admin no puede dejar de serlo
         ->assertRedirect();
     expect($this->admin->fresh()->esAdmin())->toBeTrue();
 });
+
+/* ---------- Pausas ---------- */
+
+test('las pausas se copian al script: sin número, pero suman al subtotal', function () {
+    $this->viaje->agregarPausa(30, $this->viaje->items()->first());
+
+    $this->actingAs($this->editor)->post(route('scripts.store'), ['playlist_id' => $this->viaje->id]);
+    $script = Script::sole();
+
+    $pausa = $script->lineas()->where('es_pausa', true)->sole();
+    expect($pausa->pista_id)->toBeNull()
+        ->and($pausa->duracion_seg)->toBe(30);
+
+    $this->actingAs($this->usuario)
+        ->get(route('scripts.show', $script))
+        ->assertInertia(fn ($p) => $p
+            ->where('bloques.0.lineas.0.numero', 1)
+            ->where('bloques.0.lineas.1.esPausa', true)
+            ->where('bloques.0.lineas.1.numero', null)
+            ->where('bloques.0.lineas.2.numero', 2)
+            ->where('bloques.0.temas', 2)
+            ->where('bloques.0.duracion', 200 + 30 + 165)
+            ->where('script.temas', 2));
+
+    $texto = $this->actingAs($this->usuario)->get(route('scripts.texto', $script))->getContent();
+    expect($texto)
+        ->toContain('== Para el viaje (2 temas · 6:35) ==')
+        ->toContain('  1. Zamba del amanecer')
+        ->toContain('— Pausa 0:30 —')
+        ->toContain('  2. Chacarera');
+
+    $html = view('pdf.script', ['script' => $script->load('user', 'bloques.lineas'), 'logo' => ''])->render();
+    expect($html)->toContain('— Pausa 0:30 —')->toContain('2 temas');
+
+    $this->actingAs($this->usuario)->get(route('scripts.pdf', $script))->assertOk();
+});

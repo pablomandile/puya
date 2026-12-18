@@ -17,6 +17,7 @@ import SubirController from '@/actions/App/Http/Controllers/Admin/SubirControlle
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
+import NavManual from '@/components/NavManual.vue';
 import NavUser from '@/components/NavUser.vue';
 import NavPlaylists from '@/components/playlists/NavPlaylists.vue';
 import NavInstalar from '@/components/pwa/NavInstalar.vue';
@@ -124,6 +125,7 @@ const administracion = computed<NavItem[]>(() =>
         </SidebarContent>
 
         <SidebarFooter>
+            <NavManual />
             <NavInstalar />
             <NavUser />
         </SidebarFooter>

@@ -1,0 +1,827 @@
+@php
+    /*
+     * El índice: se dibuja dos veces con la misma lista, en la columna fija de la
+     * pantalla y como página propia en el PDF. Cada id es el ancla de su título.
+     */
+    $indice = [
+        ['primeros-pasos', 'Primeros pasos', [
+            ['que-es', 'Qué es Puya'],
+            ['crear-cuenta', 'Crear tu cuenta'],
+            ['confirmar-email', 'Confirmar el email'],
+            ['espera', 'La espera y tus lugares'],
+            ['entrar', 'Entrar'],
+            ['olvide', 'Si te olvidaste la contraseña'],
+        ]],
+        ['pantalla', 'La pantalla', [
+            ['barra-lateral', 'La barra lateral'],
+            ['barra-reproduccion', 'La barra de reproducción'],
+            ['celular', 'En el celular'],
+        ]],
+        ['escuchar', 'Escuchar', [
+            ['biblioteca', 'Álbumes, intérpretes y canciones'],
+            ['buscar', 'Buscar'],
+            ['reproducir', 'Reproducir'],
+            ['nube-escuchar', 'Lo que está en la nube'],
+            ['informacion', 'La información de un tema'],
+        ]],
+        ['playlists', 'Playlists', [
+            ['playlist-crear', 'Crear una playlist'],
+            ['playlist-agregar', 'Agregar temas'],
+            ['playlist-varios', 'Elegir varios temas'],
+            ['playlist-ordenar', 'Ordenar y quitar'],
+            ['pausas', 'Pausas y notas'],
+            ['tilde', 'Tu tilde'],
+            ['gris', 'Temas en gris'],
+            ['quien-ve', 'Quién ve una playlist'],
+        ]],
+        ['scripts', 'Scripts', [
+            ['script-armar', 'Armar un script'],
+            ['script-escribir', 'Comentarios y notas'],
+            ['script-exportar', 'PDF y texto'],
+        ]],
+        ['bloqueo', 'Bloqueo de pantalla', [
+            ['bloqueo-poner', 'Cómo se bloquea'],
+            ['bloqueo-que', 'Qué pasa mientras está bloqueada'],
+            ['bloqueo-sacar', 'Cómo se desbloquea'],
+            ['bloqueo-limites', 'Lo que el bloqueo no puede frenar'],
+        ]],
+        ['instalar', 'Instalar Puya como app', []],
+        ['atajos', 'Atajos de teclado', []],
+        ['editores', 'Para editores', []],
+        ['admins', 'Para administradores', [
+            ['admin-cuentas', 'Aprobar cuentas y roles'],
+            ['admin-lugares', 'Lugares'],
+            ['admin-habilitar', 'Habilitar desde cada álbum, playlist o script'],
+            ['admin-subir', 'Subir un CD'],
+            ['admin-album', 'Editar un álbum y sus temas'],
+            ['admin-nube', 'La nube'],
+            ['admin-descargas', 'Descargas'],
+            ['admin-offline', 'Escuchar sin conexión'],
+        ]],
+        ['problemas', 'Si algo no anda', []],
+    ];
+@endphp
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Manual de uso · Puya</title>
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+    <style>
+        :root {
+            --texto: #22192e;
+            --suave: #6a6176;
+            --borde: #e4dfe9;
+            --fondo: #ffffff;
+            --fondo-alt: #f7f4f9;
+            --marca: #1f1530;
+            --acento: #9b3d68;
+            --acento-claro: #f6e9ef;
+            --aviso: #7a4f00;
+            --aviso-fondo: #fff6e0;
+            --aviso-borde: #f0d48a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--fondo);
+            color: var(--texto);
+            font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        a { color: var(--acento); }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 270px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+        /* --- Índice lateral --- */
+        .indice {
+            position: sticky;
+            top: 0;
+            align-self: start;
+            max-height: 100vh;
+            overflow-y: auto;
+            padding: 24px 20px;
+            border-right: 1px solid var(--borde);
+            background: var(--fondo-alt);
+            font-size: 14px;
+        }
+
+        .indice .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; color: var(--marca); font-weight: 700; font-size: 18px; text-decoration: none; }
+        .indice .logo img { width: 34px; height: 34px; }
+        .indice summary { cursor: pointer; font-weight: 600; list-style: none; }
+        .indice summary::-webkit-details-marker { display: none; }
+        .indice ol { margin: 0; padding: 0; list-style: none; }
+        .indice > details > ol { margin-top: 12px; }
+        .indice li { margin: 2px 0; }
+        .indice li ol { margin: 2px 0 8px 12px; }
+        .indice a { display: block; padding: 3px 8px; border-radius: 6px; color: var(--texto); text-decoration: none; }
+        .indice li ol a { color: var(--suave); }
+        .indice a:hover { background: var(--acento-claro); color: var(--acento); }
+
+        /* --- Contenido --- */
+        main { width: 100%; max-width: 880px; padding: 24px 40px 80px; }
+
+        .barra { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-bottom: 24px; font-size: 14px; }
+
+        .boton {
+            display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+            border: 1px solid var(--marca); border-radius: 8px; background: var(--marca);
+            color: #fff; font-weight: 600; text-decoration: none;
+        }
+        .boton--secundario { background: transparent; color: var(--marca); }
+
+        .portada { display: flex; align-items: center; gap: 24px; padding: 8px 0 28px; border-bottom: 1px solid var(--borde); margin-bottom: 24px; }
+        .portada img { width: 96px; height: 96px; flex-shrink: 0; }
+        .portada p { margin: 0; color: var(--suave); }
+        .portada .marca { font-size: 14px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--acento); }
+        .portada h1 { margin: 4px 0 8px; font-size: 36px; line-height: 1.15; color: var(--marca); }
+
+        h2 { margin: 56px 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--acento-claro); font-size: 28px; line-height: 1.25; color: var(--marca); }
+        h3 { margin: 32px 0 8px; font-size: 20px; }
+        h2, h3 { scroll-margin-top: 16px; }
+
+        p, ul, ol { margin: 0 0 12px; }
+        li { margin: 4px 0; }
+
+        .boton-ui {
+            display: inline-block; padding: 0 6px; border: 1px solid var(--borde); border-radius: 4px;
+            background: var(--fondo-alt); font-size: .92em; font-weight: 600; white-space: nowrap;
+        }
+
+        kbd {
+            display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1px solid var(--borde); border-bottom-width: 2px;
+            border-radius: 4px; background: #fff; font: 600 .85em/1.5 ui-monospace, monospace; text-align: center;
+        }
+
+        .etiqueta {
+            display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: middle;
+            background: var(--acento-claro); color: var(--acento); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+        }
+
+        .nota, .aviso { margin: 16px 0; padding: 12px 16px; border: 1px solid; border-radius: 8px; break-inside: avoid; }
+        .nota { border-color: #e7c7d6; background: var(--acento-claro); }
+        .aviso { border-color: var(--aviso-borde); background: var(--aviso-fondo); color: var(--aviso); }
+        .nota > :last-child, .aviso > :last-child { margin-bottom: 0; }
+
+        figure { margin: 20px 0 24px; break-inside: avoid; }
+        figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        figure.movil img { max-width: 300px; border-radius: 18px; }
+        figcaption { margin-top: 6px; color: var(--suave); font-size: 14px; }
+
+        /* Dos capturas del celular, una al lado de la otra. */
+        .par { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+        .par figure { flex: 1 1 260px; max-width: 300px; margin: 12px 0; }
+
+        table { width: 100%; margin: 12px 0 20px; border-collapse: collapse; font-size: 15px; }
+        th, td { padding: 8px 10px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+        th { background: var(--fondo-alt); font-weight: 600; }
+        tr { break-inside: avoid; }
+
+        .indice-impreso { display: none; }
+
+        /* --- Celular: el índice pasa arriba y se despliega al tocarlo --- */
+        @media (max-width: 900px) {
+            .layout { display: block; }
+            .indice { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--borde); padding: 12px 16px; }
+            .indice .logo { margin-bottom: 8px; }
+            .indice summary::after { content: " ▾"; color: var(--suave); }
+            .indice details[open] summary::after { content: " ▴"; }
+            main { padding: 20px 16px 64px; }
+            .portada { gap: 16px; }
+            .portada img { width: 64px; height: 64px; }
+            .portada h1 { font-size: 28px; }
+            h2 { font-size: 24px; }
+            figure.movil img, .par figure { max-width: 100%; }
+            table, thead, tbody, tr, th, td { display: block; }
+            thead { display: none; }
+            tr { padding: 8px 0; border-bottom: 1px solid var(--borde); }
+            td { padding: 2px 0; border: 0; }
+            td:first-child { font-weight: 600; }
+        }
+
+        @media (min-width: 901px) {
+            .indice summary { pointer-events: none; }
+        }
+
+        /* --- PDF / impresión --- */
+        @page { size: A4; margin: 16mm 15mm 18mm; }
+
+        @media print {
+            body { font-size: 11.5pt; line-height: 1.5; }
+            .layout { display: block; }
+            .indice, .barra { display: none; }
+            main { max-width: none; padding: 0; }
+            a { color: inherit; text-decoration: none; }
+
+            .portada { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 240mm; border: 0; break-after: page; }
+            .portada img { width: 120px; height: 120px; }
+            .portada h1 { font-size: 34pt; }
+
+            .indice-impreso { display: block; break-after: page; }
+            .indice-impreso h2 { break-before: auto; margin-top: 0; }
+            .indice-impreso ol { padding-left: 30px; }
+            .indice-impreso > ol > li { margin: 6px 0; font-weight: 600; }
+            .indice-impreso li ol { font-weight: 400; }
+
+            .capitulo { break-before: page; }
+            /* Con margin-top: 0 Chromium duplica el título en los marcadores del PDF. */
+            h2 { margin-top: 2mm; font-size: 22pt; }
+            h3 { font-size: 15pt; }
+            h2, h3 { break-after: avoid; }
+            figure img { box-shadow: none; max-height: 200mm; width: auto; }
+            figure.movil img, .par figure img { max-height: 120mm; }
+            figure { margin: 10px 0 14px; }
+        }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="indice">
+        <a class="logo" href="{{ url('/') }}"><img src="/img/logo-256.png" alt="">Puya</a>
+        <details id="indice-desplegable" open>
+            <summary>Índice</summary>
+            <ol>
+                @foreach ($indice as [$id, $titulo, $hijos])
+                    <li>
+                        <a href="#{{ $id }}">{{ $titulo }}</a>
+                        @if ($hijos)
+                            <ol>
+                                @foreach ($hijos as [$hid, $htitulo])
+                                    <li><a href="#{{ $hid }}">{{ $htitulo }}</a></li>
+                                @endforeach
+                            </ol>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </details>
+    </aside>
+
+    <main>
+        <div class="barra">
+            <a href="{{ url('/') }}" class="boton boton--secundario">Ir a Puya</a>
+            @if ($pdf)
+                <a href="{{ $pdf }}" class="boton" download="{{ \App\Http\Controllers\ManualController::NOMBRE_PDF }}" data-test="descargar-pdf">Descargar PDF</a>
+            @endif
+        </div>
+
+        <header class="portada">
+            <img src="/img/logo-256.png" alt="">
+            <div>
+                <p class="marca">Puya · Editorial Tarpa</p>
+                <h1>Manual de uso</h1>
+                <p>Cómo escuchar, armar playlists y scripts, y administrar la biblioteca de música.</p>
+                <p>Actualizado en diciembre de 2026.</p>
+            </div>
+        </header>
+
+        <nav class="indice-impreso" aria-hidden="true">
+            <h2>Índice</h2>
+            <ol>
+                @foreach ($indice as [$id, $titulo, $hijos])
+                    <li>
+                        <a href="#{{ $id }}">{{ $titulo }}</a>
+                        @if ($hijos)
+                            <ol>
+                                @foreach ($hijos as [$hid, $htitulo])
+                                    <li><a href="#{{ $hid }}">{{ $htitulo }}</a></li>
+                                @endforeach
+                            </ol>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        </nav>
+
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="primeros-pasos">Primeros pasos</h2>
+
+            <div class="nota">
+                <p>
+                    Las capturas de este manual usan <strong>datos de ejemplo inventados</strong>: los discos, las personas y los
+                    lugares no existen. En tu Puya vas a ver los de la editorial.
+                </p>
+            </div>
+
+            <h3 id="que-es">Qué es Puya</h3>
+            <p>
+                Puya es la biblioteca de música de la editorial Tarpa: los CDs de la editorial, playlists para las ceremonias y
+                guiones para imprimir, en el navegador de la compu y en el celular. El nombre viene de la <em>puya</em>, las
+                oraciones cantadas del budismo tradicional.
+            </p>
+            <p>
+                Es una app interna: cada persona escucha lo que la editorial habilitó para su <strong>lugar</strong> (un centro o
+                un anexo). Hay tres roles:
+            </p>
+            <table>
+                <thead><tr><th>Rol</th><th>Qué puede hacer</th></tr></thead>
+                <tbody>
+                    <tr><td>Coordinador</td><td>Escucha lo habilitado para sus lugares y arma sus propias playlists y scripts.</td></tr>
+                    <tr><td>Editor</td><td>Lo mismo, y además edita las playlists y los scripts de otras personas que puede ver.</td></tr>
+                    <tr><td>Admin</td><td>Todo: sube CDs, aprueba cuentas, crea lugares y decide qué se ve en cada uno.</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="crear-cuenta">Crear tu cuenta</h3>
+            <p>Se puede entrar con una cuenta de Google o con un email y una contraseña.</p>
+            <ol>
+                <li>Abrí Puya y tocá <span class="boton-ui">Creá una</span>, abajo del formulario para entrar.</li>
+                <li>Completá tu nombre y apellido, tu email y una contraseña (dos veces).</li>
+                <li>En <strong>«¿A qué lugares vas?»</strong>, tildá los centros y anexos donde participás. Podés elegir varios.</li>
+                <li>Tocá <span class="boton-ui">Crear cuenta</span>.</li>
+            </ol>
+            <p>Si preferís usar tu cuenta de Google, tocá <span class="boton-ui">Continuar con Google</span> en la pantalla de entrada: no hace falta crear una contraseña.</p>
+            <x-manual-figura archivo="registro" pie="El formulario para crear una cuenta, con la lista de lugares." />
+
+            <h3 id="confirmar-email">Confirmar el email</h3>
+            <p>
+                Si te registraste con email, te llega un correo con un enlace para confirmar que la dirección es tuya. Abrilo y
+                listo. Si no llegó, buscalo en «Correo no deseado» o tocá <span class="boton-ui">Mandármelo de nuevo</span>.
+            </p>
+            <x-manual-figura archivo="confirmar-email" pie="Hasta confirmar el email, Puya muestra esta pantalla." />
+
+            <h3 id="espera">La espera y tus lugares</h3>
+            <p>
+                Toda cuenta nueva queda <strong>en revisión</strong> hasta que un administrador la aprueba. Mientras tanto podés
+                corregir tus lugares y guardarlos con <span class="boton-ui">Guardar mis lugares</span>. Cuando te avisen que ya
+                estás habilitado, tocá <span class="boton-ui">Ya me habilitaron</span>.
+            </p>
+            <x-manual-figura archivo="espera" pie="La cuenta en revisión: se pueden corregir los lugares mientras tanto." />
+
+            <h3 id="entrar">Entrar</h3>
+            <p>
+                Escribí tu email y tu contraseña y tocá <span class="boton-ui">Entrar</span>, o usá el botón de Google. Con
+                <strong>Recordarme en este dispositivo</strong> tildado, la sesión queda abierta aunque cierres el navegador.
+            </p>
+            <x-manual-figura archivo="login" pie="La pantalla para entrar." />
+
+            <h3 id="olvide">Si te olvidaste la contraseña</h3>
+            <p>
+                En la pantalla para entrar, tocá <span class="boton-ui">¿Te la olvidaste?</span>, escribí tu email y te llega un
+                enlace para elegir una nueva. Sirve también si siempre entraste con Google y ahora querés una contraseña.
+            </p>
+            <x-manual-figura archivo="olvide-clave" pie="Pedir el enlace para una contraseña nueva." />
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="pantalla">La pantalla</h2>
+            <p>
+                Puya se inspira en el clásico reproductor de música de escritorio: la biblioteca a la izquierda, la reproducción
+                arriba y el contenido en el centro.
+            </p>
+            <x-manual-figura archivo="biblioteca" pie="La biblioteca, con la barra lateral a la izquierda y la de reproducción arriba." />
+
+            <h3 id="barra-lateral">La barra lateral</h3>
+            <table>
+                <thead><tr><th>Parte</th><th>Qué tiene</th></tr></thead>
+                <tbody>
+                    <tr><td>Biblioteca</td><td><strong>Álbumes</strong>, <strong>Intérpretes</strong> y <strong>Canciones</strong>.</td></tr>
+                    <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. El <span class="boton-ui">+</span> crea una nueva.</td></tr>
+                    <tr><td>Scripts</td><td>Los guiones que podés ver. El <span class="boton-ui">+</span> crea uno nuevo.</td></tr>
+                    <tr><td>Administración</td><td>Sólo para admins: Subir CD, Nube, En este dispositivo, Usuarios y Lugares.</td></tr>
+                    <tr><td>Abajo</td><td><strong>Manual de uso</strong> (este manual), <strong>Instalar app</strong> si se puede, y tu nombre, con la configuración y <strong>Cerrar sesión</strong>.</td></tr>
+                </tbody>
+            </table>
+            <p>El botón <span class="boton-ui">☰</span> de arriba a la izquierda la esconde y la vuelve a mostrar.</p>
+
+            <h3 id="barra-reproduccion">La barra de reproducción</h3>
+            <p>En la compu, arriba de todo, de izquierda a derecha:</p>
+            <ul>
+                <li><strong>Anterior, reproducir o pausar, siguiente.</strong></li>
+                <li><strong>El volumen</strong> y el botón para silenciar.</li>
+                <li><strong>El visor</strong>: qué suena, el intérprete y el álbum, con la barra para adelantar o volver.</li>
+                <li><strong>Repetir</strong>: cada toque cambia entre no repetir, repetir la lista y repetir el tema.</li>
+                <li><strong>El candado</strong>, que <a href="#bloqueo">bloquea la pantalla</a>.</li>
+                <li><strong>Buscar</strong>.</li>
+            </ul>
+            <x-manual-figura archivo="album-sonando" pie="Un álbum sonando: el visor muestra el tema y cuánto lleva." />
+
+            <h3 id="celular">En el celular</h3>
+            <p>
+                La barra lateral se abre con <span class="boton-ui">☰</span>. Mientras algo suena, el reproductor baja a una barra
+                fija al pie de la pantalla, con el tema, pausa y siguiente. Al tocarla se abre a <strong>pantalla completa</strong>,
+                con la carátula grande, la barra para adelantar, repetir y el candado.
+            </p>
+            <div class="par">
+                <x-manual-figura archivo="biblioteca-movil" movil pie="La biblioteca en el celular." />
+                <x-manual-figura archivo="movil-album" movil pie="Un álbum sonando: el reproductor queda abajo." />
+                <x-manual-figura archivo="movil-reproductor" movil pie="El reproductor a pantalla completa." />
+            </div>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="escuchar">Escuchar</h2>
+
+            <h3 id="biblioteca">Álbumes, intérpretes y canciones</h3>
+            <ul>
+                <li><strong>Álbumes</strong>: la grilla de carátulas. Tocá una para abrir el álbum.</li>
+                <li><strong>Intérpretes</strong>: la lista de quienes cantan o tocan, cada uno con sus álbumes.</li>
+                <li><strong>Canciones</strong>: todos los temas en una tabla. Tocá el título de una columna para ordenar por ella.</li>
+            </ul>
+            <p>Sólo aparece lo que está habilitado para tus lugares.</p>
+            <x-manual-figura archivo="interpretes" pie="Intérpretes: a la izquierda la lista, a la derecha sus álbumes." />
+            <x-manual-figura archivo="canciones" pie="Canciones: todos los temas que podés escuchar." />
+
+            <h3 id="buscar">Buscar</h3>
+            <p>
+                Escribí en <strong>Buscar</strong> (arriba a la derecha, o la lupa en el celular). Encuentra álbumes y canciones por
+                título, intérprete o compositor. En la compu, la tecla <kbd>/</kbd> lleva directo al buscador.
+            </p>
+            <x-manual-figura archivo="buscar" pie="Los resultados de buscar «luna»." />
+
+            <h3 id="reproducir">Reproducir</h3>
+            <ul>
+                <li>En un álbum o una playlist, <span class="boton-ui">Reproducir</span> empieza desde el primer tema.</li>
+                <li>En la compu, <strong>doble clic</strong> en un tema lo reproduce. El clic simple sólo lo elige.</li>
+                <li>En el celular, un toque en un tema lo reproduce.</li>
+                <li>La música <strong>sigue sonando al navegar</strong> por Puya: podés buscar otra cosa sin cortarla.</li>
+                <li>No hay modo aleatorio, a propósito: en una ceremonia el orden importa.</li>
+                <li>
+                    Los <strong>controles del sistema</strong> también funcionan: la pantalla de bloqueo del celular, los botones
+                    de los auriculares y las teclas multimedia del teclado.
+                </li>
+            </ul>
+
+            <h3 id="nube-escuchar">Lo que está en la nube</h3>
+            <p>
+                Algunos CDs están guardados en la nube de la editorial y no en el servidor de Puya. Suenan igual: la primera vez
+                que alguien los escucha, Puya los trae (aparece <strong>«Trayendo de la nube…»</strong> unos segundos). Mientras
+                suena un tema, el siguiente se va trayendo de fondo, así no hay espera entre temas.
+            </p>
+
+            <h3 id="informacion">La información de un tema</h3>
+            <p>
+                En un álbum, el botón <span class="boton-ui">ⓘ</span> de cada tema muestra todos sus datos: álbum, intérprete,
+                compositor, año, género, número de pista, duración y los datos técnicos del archivo.
+            </p>
+            <x-manual-figura archivo="info-pista" pie="La información completa de un tema." />
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="playlists">Playlists</h2>
+            <p>Una playlist es una lista de temas en el orden que vos elijas, con pausas si hacen falta. Cualquiera puede armar las suyas.</p>
+            <x-manual-figura archivo="playlist-ceremonia" pie="Una playlist con dos pausas, cada una con su nota." />
+
+            <h3 id="playlist-crear">Crear una playlist</h3>
+            <p>
+                Tocá el <span class="boton-ui">+</span> al lado de «Playlists» en la barra lateral y elegí el nombre. La playlist
+                nueva aparece en la barra, lista para sumarle temas.
+            </p>
+
+            <h3 id="playlist-agregar">Agregar temas</h3>
+            <ul>
+                <li><strong>Arrastrando</strong>: un tema, varios elegidos o la carátula de un álbum entero, hasta la playlist en la barra lateral o hasta la playlist abierta.</li>
+                <li><strong>Con el menú</strong>: el botón <span class="boton-ui">Agregar a playlist</span> de un álbum o el ícono de cada tema.</li>
+            </ul>
+            <p>
+                Antes de agregar, Puya pregunta. Si algún tema ya estaba en la playlist, lo avisa: si confirmás, se agrega igual.
+                Los temas nuevos van al final.
+            </p>
+            <x-manual-figura archivo="arrastrar-confirmar" pie="La confirmación al soltar un tema sobre una playlist." />
+
+            <h3 id="playlist-varios">Elegir varios temas</h3>
+            <ul>
+                <li>En la compu: <kbd>Ctrl</kbd> + clic (o <kbd>⌘</kbd> en Mac) suma o saca un tema; <kbd>Shift</kbd> + clic elige todos los que hay en el medio.</li>
+                <li>
+                    En el celular: <strong>mantené apretado</strong> un tema hasta que aparezcan los círculos, y tocá los demás.
+                    Abajo aparece una barra con cuántos elegiste, <span class="boton-ui">Todas</span> y
+                    <span class="boton-ui">Agregar a playlist</span>. La <span class="boton-ui">✕</span> sale de la selección.
+                </li>
+                <li>La tecla <kbd>Esc</kbd> suelta la selección.</li>
+            </ul>
+            <x-manual-figura archivo="movil-seleccion" movil pie="Dos temas elegidos en el celular, con la barra de selección abajo." />
+
+            <h3 id="playlist-ordenar">Ordenar y quitar</h3>
+            <p>
+                Arrastrá un tema desde su manija <span class="boton-ui">⋮⋮</span> para cambiarlo de lugar. La
+                <span class="boton-ui">✕</span> al final de la fila lo quita de la playlist (el tema sigue en la biblioteca).
+                <span class="boton-ui">Editar</span> cambia el nombre y la descripción, y <span class="boton-ui">Borrar playlist</span>
+                la borra para siempre.
+            </p>
+
+            <h3 id="pausas">Pausas y notas</h3>
+            <p>
+                Una <strong>pausa</strong> es un silencio del tiempo que elijas, por ejemplo para que alguien hable o para
+                acomodar el sonido. Se agrega con <span class="boton-ui">Agregar pausa</span> o con el <span class="boton-ui">+</span>
+                que aparece entre dos temas.
+            </p>
+            <ul>
+                <li>Tocá la píldora de la pausa para cambiar su duración: hay atajos (5 s, 10 s, 15 s, 30 s, 1 min, 2 min) o minutos y segundos a mano, de 1 segundo a 1 hora.</li>
+                <li>Puede llevar una <strong>nota</strong>, como «Tiempo para acomodar el micrófono», que se ve al lado de la píldora y en el reproductor mientras dura la pausa.</li>
+                <li>Durante la pausa, el reproductor muestra la cuenta regresiva y qué tema sigue.</li>
+                <li>La pausa sigue corriendo aunque el celular tenga la pantalla apagada.</li>
+            </ul>
+            <x-manual-figura archivo="pausa-editor" pie="La duración y la nota de una pausa." />
+
+            <h3 id="tilde">Tu tilde</h3>
+            <p>
+                Cada tema tiene un tilde a la izquierda. Destildarlo hace que ese tema <strong>se saltee sólo para vos</strong>: a
+                las demás personas que escuchan la misma playlist no les cambia nada. Si lo destildás mientras suena la lista, se
+                saltea cuando le toque. El tilde del encabezado marca o desmarca todos.
+            </p>
+
+            <h3 id="gris">Temas en gris</h3>
+            <p>
+                Si un tema aparece en gris, es de un álbum que tus lugares no tienen habilitado: se ve, pero no suena, y la playlist
+                lo saltea. Si hace falta, pedile a un admin que habilite ese álbum.
+            </p>
+            <x-manual-figura archivo="playlist-coordinador" pie="La misma playlist vista por un coordinador: un tema destildado y el último en gris." />
+
+            <h3 id="quien-ve">Quién ve una playlist</h3>
+            <p>
+                Una playlist que armás vos la ven <strong>sólo vos y los administradores</strong>, hasta que un admin la habilita
+                en algún lugar. Mientras tanto, tiene la etiqueta <strong>«Solo vos y los admins»</strong> y un candadito en la barra
+                lateral. Cuando un admin la habilita, la etiqueta pasa a decir <strong>«Se ve en: …»</strong> con los lugares.
+            </p>
+            <x-manual-figura archivo="playlist-privada" pie="Una playlist privada, con su etiqueta." />
+            <p>
+                La playlist la puede cambiar quien la armó, un admin o un <a href="#editores">editor</a> que la vea.
+            </p>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="scripts">Scripts</h2>
+            <p>
+                Un <strong>script</strong> es un guion en texto armado a partir de una o varias playlists: los temas en orden, con
+                un comentario por tema y notas al principio y al final. Sirve para llevar impreso a una ceremonia o para mandarlo.
+            </p>
+            <x-manual-figura archivo="script" pie="Un script con notas y comentarios entre los temas." />
+
+            <h3 id="script-armar">Armar un script</h3>
+            <ul>
+                <li>Desde una playlist, con <span class="boton-ui">Armar script</span>: el script nuevo copia el nombre y los temas de la playlist.</li>
+                <li>Con el <span class="boton-ui">+</span> al lado de «Scripts» en la barra lateral: elegís el nombre y después le sumás playlists.</li>
+                <li>Para sumarle otra playlist, arrastrala desde la barra lateral hasta el script, o usá <span class="boton-ui">Agregar playlist</span>.</li>
+            </ul>
+            <x-manual-figura archivo="nuevo-script" pie="El nombre de un script nuevo." />
+
+            <h3 id="script-escribir">Comentarios y notas</h3>
+            <p>
+                Escribí directamente en el script: las notas del principio, un comentario debajo de cada tema y las notas finales.
+                <strong>Se guarda solo</strong> mientras escribís. Copiar un tema al script no lo ata a la playlist: si después cambia
+                la playlist, el script queda como estaba.
+            </p>
+
+            <h3 id="script-exportar">PDF y texto</h3>
+            <p>
+                <span class="boton-ui">Exportar PDF</span> baja el script listo para imprimir, y <span class="boton-ui">Descargar .txt</span>
+                en texto simple, para pegarlo en un mensaje. Quién lo ve y quién lo edita sigue las mismas reglas que una playlist.
+            </p>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="bloqueo">Bloqueo de pantalla</h2>
+            <p>
+                Pensado para las ceremonias: el celular o la compu quedan sonando sobre una mesa, y un toque o una tecla sin querer
+                no deberían pausar, saltar de tema ni cambiar de página.
+            </p>
+
+            <h3 id="bloqueo-poner">Cómo se bloquea</h3>
+            <ul>
+                <li>Tocá <strong>el candado</strong> de la barra de arriba, en la compu o en el celular.</li>
+                <li>
+                    En el celular hay también un candado arriba a la derecha del <strong>reproductor a pantalla completa</strong>,
+                    que es la pantalla que suele quedar a la vista. Al bloquear desde ahí, el reproductor grande queda abierto
+                    debajo del candado.
+                </li>
+            </ul>
+            <x-manual-figura archivo="bloqueo-compu" pie="La pantalla bloqueada en la compu: la app se ve oscurecida." />
+
+            <h3 id="bloqueo-que">Qué pasa mientras está bloqueada</h3>
+            <ul>
+                <li><strong>La app queda a la vista, oscurecida</strong>, con el candado, «Pantalla bloqueada» y el deslizador.</li>
+                <li><strong>No responde ningún toque ni clic</strong>: ni los botones, ni los enlaces, ni la barra lateral; tampoco el menú del botón derecho, la rueda del mouse ni el zoom con dos dedos.</li>
+                <li><strong>El teclado tampoco hace nada</strong>: ni la barra espaciadora, ni <kbd>Tab</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd> o <kbd>/</kbd>. <kbd>Tab</kbd> sólo lleva a la manija del deslizador.</li>
+                <li><strong>La música sigue sonando</strong> y las pausas siguen su cuenta.</li>
+                <li><strong>La pantalla no se apaga sola</strong> mientras está bloqueada. Si el navegador no lo permite, el bloqueo anda igual, pero la pantalla se apaga como siempre.</li>
+                <li><strong>Los controles físicos siguen andando</strong>: auriculares, teclas multimedia y los botones de la pantalla de bloqueo del celular.</li>
+                <li><strong>Recargar la página saca el bloqueo.</strong></li>
+            </ul>
+            <x-manual-figura archivo="bloqueo-movil" movil pie="Bloqueado desde el reproductor a pantalla completa del celular." />
+
+            <h3 id="bloqueo-sacar">Cómo se desbloquea</h3>
+            <ul>
+                <li><strong>Deslizá la manija hasta el final</strong> del riel «Deslizá para desbloquear», con el dedo, con el mouse o con un lápiz.</li>
+                <li><strong>Un toque o un clic suelto no hace nada.</strong></li>
+                <li><strong>Si soltás antes del final</strong>, la manija vuelve al principio.</li>
+                <li>
+                    <strong>Con el teclado</strong>: con la manija elegida, cada <kbd>→</kbd> la avanza un poco y hacen falta diez
+                    seguidas. Si parás dos segundos, vuelve a cero. <kbd>←</kbd> la retrocede.
+                </li>
+            </ul>
+            <x-manual-figura archivo="bloqueo-deslizando" pie="Deslizando para desbloquear: si se suelta ahora, la manija vuelve." />
+
+            <h3 id="bloqueo-limites">Lo que el bloqueo no puede frenar</h3>
+            <p>
+                Una página web no controla lo que está fuera de ella: el gesto o el botón de «atrás» del sistema, la barra de
+                direcciones del navegador o cambiar de app.
+            </p>
+            <div class="aviso">
+                <p>
+                    Para una ceremonia, lo más seguro es <a href="#instalar">instalar Puya como app</a> (así no hay barra del
+                    navegador) y, si tu celular lo permite, usar la <strong>fijación de pantalla</strong> del sistema.
+                </p>
+            </div>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="instalar">Instalar Puya como app</h2>
+            <p>
+                Instalada, Puya abre desde un ícono propio, a pantalla completa y sin la barra del navegador. Si tu navegador lo
+                permite, la barra lateral tiene <span class="boton-ui">Instalar app</span>. Si no:
+            </p>
+            <table>
+                <thead><tr><th>Dónde</th><th>Cómo</th></tr></thead>
+                <tbody>
+                    <tr><td>Android (Chrome)</td><td>Menú del navegador (los tres puntos) → <strong>Instalar app</strong> o <strong>Agregar a la pantalla principal</strong>.</td></tr>
+                    <tr><td>iPhone o iPad (Safari)</td><td>Botón <strong>Compartir</strong> → <strong>Agregar a inicio</strong> → <strong>Agregar</strong>.</td></tr>
+                    <tr><td>Compu (Chrome o Edge)</td><td>El ícono de instalar a la derecha de la barra de direcciones, o el menú → <strong>Instalar Puya</strong>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="atajos">Atajos de teclado</h2>
+            <table>
+                <thead><tr><th>Tecla</th><th>Qué hace</th></tr></thead>
+                <tbody>
+                    <tr><td><kbd>Espacio</kbd></td><td>Pausa y sigue (fuera de los campos de texto).</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Va al buscador.</td></tr>
+                    <tr><td>Doble clic</td><td>Reproduce un tema.</td></tr>
+                    <tr><td><kbd>Ctrl</kbd> o <kbd>⌘</kbd> + clic</td><td>Suma o saca un tema de la selección.</td></tr>
+                    <tr><td><kbd>Shift</kbd> + clic</td><td>Elige todos los temas entre el último elegido y este.</td></tr>
+                    <tr><td><kbd>Esc</kbd></td><td>Suelta la selección, o cierra el reproductor grande en el celular.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="editores">Para editores <span class="etiqueta">Editores</span></h2>
+            <p>
+                Un editor hace todo lo que hace un coordinador y, además, <strong>edita las playlists y los scripts de otras
+                personas</strong> que puede ver: agrega y quita temas, los ordena, cambia las pausas y escribe los comentarios.
+            </p>
+            <ul>
+                <li>Sólo puede editar lo que ve: lo habilitado en sus lugares, más lo suyo.</li>
+                <li>No puede habilitar nada en otros lugares: eso lo hace un admin.</li>
+                <li>Si agrega a una playlist un tema de un álbum que algún lugar no ve, para ese lugar el tema queda en gris hasta que un admin habilite el álbum.</li>
+            </ul>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="admins">Para administradores <span class="etiqueta">Admins</span></h2>
+            <p>Todo esto está en <strong>Administración</strong>, en la barra lateral, y sólo lo ven los admins.</p>
+
+            <h3 id="admin-cuentas">Aprobar cuentas y roles</h3>
+            <p>En <strong>Usuarios</strong> están todas las cuentas, con pestañas para ver las pendientes, las aprobadas y las bloqueadas.</p>
+            <ul>
+                <li><span class="boton-ui">Aprobar</span> habilita una cuenta en espera, y <span class="boton-ui">Rechazar</span> la descarta. Para aprobar, la persona tiene que haber confirmado su email: si no, dice <strong>«Email sin confirmar»</strong>.</li>
+                <li>El botón con el ícono de lugar muestra y corrige <strong>los lugares</strong> de cada persona.</li>
+                <li>El desplegable cambia el <strong>rol</strong>: Coordinador, Editor o Admin.</li>
+                <li><span class="boton-ui">Bloquear</span> le corta el acceso a una cuenta aprobada.</li>
+            </ul>
+            <x-manual-figura archivo="usuarios" pie="Usuarios: dos cuentas esperando aprobación, una sin confirmar el email." />
+            <x-manual-figura archivo="usuario-lugares" pie="Corregir los lugares de una persona." />
+
+            <h3 id="admin-lugares">Lugares</h3>
+            <p>
+                Un lugar es un <strong>Centro</strong> o un <strong>Anexo</strong>. <strong>Nada se ve hasta que un admin lo
+                habilita</strong>: cada persona ve la suma de lo habilitado en todos sus lugares, más lo que armó.
+            </p>
+            <ul>
+                <li><span class="boton-ui">Nuevo lugar</span> crea uno, con su nombre y su tipo.</li>
+                <li>
+                    Al abrir un lugar hay pestañas para <strong>Álbumes</strong>, <strong>Playlists</strong>, <strong>Scripts</strong>
+                    y <strong>Personas</strong>. Tildá lo que tiene que verse ahí (con el buscador y <span class="boton-ui">Todas</span>
+                    / <span class="boton-ui">Ninguna</span> para ir más rápido) y guardá.
+                </li>
+                <li>
+                    <strong>Habilitar una playlist o un script habilita también los álbumes de sus temas</strong> en ese lugar: si no,
+                    sus temas no se podrían escuchar.
+                </li>
+                <li>Sacar una playlist de un lugar <strong>no</strong> saca sus álbumes, porque pueden estar habilitados por otro motivo.</li>
+            </ul>
+            <x-manual-figura archivo="lugares" pie="La lista de lugares, con cuántas personas, álbumes, playlists y scripts tiene cada uno." />
+            <x-manual-figura archivo="lugar-detalle" pie="Lo que se ve en un lugar, por pestañas." />
+
+            <h3 id="admin-habilitar">Habilitar desde cada álbum, playlist o script</h3>
+            <p>
+                En la página de un álbum, una playlist o un script, el botón <span class="boton-ui">Lugares</span> abre
+                <strong>«¿Dónde se ve?»</strong> con los lugares para tildar.
+            </p>
+            <p>
+                Si a una playlist habilitada le suman después un tema de un álbum que alguno de sus lugares no ve, el diálogo lo
+                avisa y ofrece <span class="boton-ui">Habilitar también esos álbumes</span>. Si el tema lo suma un admin, su álbum se
+                habilita solo.
+            </p>
+            <x-manual-figura archivo="donde-se-ve" pie="«¿Dónde se ve?» de una playlist, con el aviso de un álbum que falta." />
+
+            <h3 id="admin-subir">Subir un CD</h3>
+            <ol>
+                <li>En <strong>Subir CD</strong>, arrastrá todos los MP3 de un CD a la zona punteada (o tocala para elegirlos).</li>
+                <li>Puya lee sus etiquetas (álbum, intérprete, año, número de pista) y la carátula, y arma el álbum solo.</li>
+                <li>Los temas de un compilado que se suben juntos quedan en el mismo álbum.</li>
+                <li>Al terminar, revisá el álbum y habilitalo en los lugares que corresponda.</li>
+            </ol>
+            <x-manual-figura archivo="subir" pie="Subir CD: se sueltan los MP3 en la zona punteada." />
+
+            <h3 id="admin-album">Editar un álbum y sus temas</h3>
+            <p>
+                En la página de un álbum, <span class="boton-ui">Editar</span> corrige el título, el intérprete, el año, el género
+                y la carátula. En cada tema, <span class="boton-ui">ⓘ</span> → <span class="boton-ui">Corregir datos</span> corrige
+                los suyos. Las correcciones se guardan sólo en Puya: el archivo MP3 no se toca.
+            </p>
+            <x-manual-figura archivo="album-admin" pie="Un álbum de la nube, con las herramientas de admin." />
+            <x-manual-figura archivo="editar-album" pie="Editar los datos y la carátula de un álbum." />
+
+            <h3 id="admin-nube">La nube</h3>
+            <p>
+                Los CDs pueden quedar guardados en la nube de la editorial (OneDrive) en vez de en el servidor. En
+                <strong>Nube</strong> se conectan las carpetas y se importan los CDs.
+            </p>
+            <ol>
+                <li>En «Conectar una nube», poné un nombre y la carpeta (por ejemplo <code>onedrive:Tarpa</code>) y tocá <span class="boton-ui">Conectar</span>. <span class="boton-ui">Probar</span> verifica que se pueda leer.</li>
+                <li><span class="boton-ui">Explorar</span> recorre las carpetas: tildá las de los CDs (o <strong>Elegir todas las que faltan</strong>) e importalas. Las ya importadas dicen <strong>«En la biblioteca»</strong>.</li>
+                <li>El álbum aparece enseguida con sus datos y su carátula, sin bajar todo el audio.</li>
+            </ol>
+            <p>
+                Cada tema se trae al servidor la primera vez que alguien lo escucha. Desde la página del álbum,
+                <span class="boton-ui">Traer al servidor</span> lo trae entero por adelantado (conviene antes de una ceremonia), y
+                <span class="boton-ui">Liberar del servidor</span> recupera el espacio: el álbum sigue en la nube y en la biblioteca.
+            </p>
+            <x-manual-figura archivo="nube" pie="Nube: una carpeta conectada y el formulario para conectar otra." />
+            <x-manual-figura archivo="nube-explorar" pie="Explorar la nube: un CD ya importado y otro para importar." />
+
+            <h3 id="admin-descargas">Descargas</h3>
+            <p>
+                Los admins pueden bajar un tema en MP3 (el ícono de descarga de cada tema) o el álbum entero con
+                <span class="boton-ui">Descargar álbum (ZIP)</span>.
+            </p>
+
+            <h3 id="admin-offline">Escuchar sin conexión</h3>
+            <p>
+                <span class="boton-ui">Guardar en el dispositivo</span>, en la página de un álbum, lo guarda en ese navegador para
+                escucharlo sin internet. Lo guardado vive en ese dispositivo: lo que bajaste en el celular no está en la compu.
+                <strong>En este dispositivo</strong>, en la barra lateral, lista todo lo guardado y abre aunque no haya conexión.
+                <span class="boton-ui">Quitar del dispositivo</span> libera el espacio.
+            </p>
+            <p>
+                Un tema que está sólo en la nube se copia al servidor por un momento, el dispositivo lo baja y la copia se borra
+                enseguida: no ocupa lugar en el servidor.
+            </p>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="problemas">Si algo no anda</h2>
+            <table>
+                <thead><tr><th>Lo que pasa</th><th>Qué hacer</th></tr></thead>
+                <tbody>
+                    <tr><td>No veo ningún álbum.</td><td>Tus lugares todavía no tienen nada habilitado, o no elegiste ninguno. Pedile a un admin que revise tus lugares y lo habilitado en ellos.</td></tr>
+                    <tr><td>Un tema aparece en gris.</td><td>Es de un álbum que tus lugares no ven. Un admin lo puede habilitar.</td></tr>
+                    <tr><td>Una playlist mía dice «Solo vos y los admins».</td><td>Es privada hasta que un admin la habilite en algún lugar.</td></tr>
+                    <tr><td>No me llegó el mail de confirmación.</td><td>Buscalo en «Correo no deseado» o tocá «Mandármelo de nuevo».</td></tr>
+                    <tr><td>No me deja entrar.</td><td>Revisá el email y la contraseña, o usá «¿Te la olvidaste?». Si tu cuenta está en revisión, esperá a que un admin la apruebe.</td></tr>
+                    <tr><td>Un tema tarda en empezar.</td><td>Está en la nube y Puya lo está trayendo («Trayendo de la nube…»). Para una ceremonia, un admin puede traer el álbum al servidor antes.</td></tr>
+                    <tr><td>La pantalla se apaga durante la ceremonia.</td><td>Bloqueala con el candado: mientras está bloqueada no se apaga sola.</td></tr>
+                    <tr><td>Toqué algo sin querer y se cortó.</td><td>Para la próxima, usá el <a href="#bloqueo">bloqueo de pantalla</a>.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<script>
+    // En el celular el índice arranca plegado, y se pliega solo al elegir un capítulo.
+    (function () {
+        var indice = document.getElementById('indice-desplegable');
+        var celular = window.matchMedia('(max-width: 900px)');
+        function ajustar() { indice.open = !celular.matches; }
+        ajustar();
+        celular.addEventListener('change', ajustar);
+        indice.addEventListener('click', function (e) {
+            if (e.target.closest('a') && celular.matches) indice.open = false;
+        });
+    })();
+</script>
+</body>
+</html>

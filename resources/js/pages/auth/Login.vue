@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LinkManual from '@/components/LinkManual.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -173,4 +174,6 @@ const entrar = () =>
         La primera vez que entres, un administrador tiene que habilitar tu
         cuenta.
     </p>
+
+    <LinkManual />
 </template>

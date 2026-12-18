@@ -8,7 +8,11 @@
         "dev": "vp dev",
         "check": "vp check",
         "check:fix": "vp check --fix",
-        "types:check": "vue-tsc --noEmit"
+        "types:check": "vue-tsc --noEmit",
+        "manual:datos": "node scripts/manual/datos.mjs",
+        "manual:capturas": "node scripts/manual/capturas.mjs",
+        "manual:pdf": "node scripts/manual/pdf.mjs",
+        "manual": "node scripts/manual/datos.mjs && node scripts/manual/capturas.mjs && node scripts/manual/pdf.mjs"
     },
     "dependencies": {
         "@inertiajs/vite": "^3.0.0",
@@ -34,6 +38,7 @@
         "@types/sortablejs": "^1.15.8",
         "@vitejs/plugin-vue": "^6.0.0",
         "concurrently": "^10.0.3",
+        "playwright": "^1.61.1",
         "typescript": "^5.2.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
         "vite-plus": "1.8.0",

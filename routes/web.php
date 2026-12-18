@@ -10,6 +10,7 @@ use App\Http\Controllers\AudioController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\ManualController;
 use App\Http\Controllers\PistaController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ScriptController;
@@ -22,6 +23,9 @@ use Illuminate\Support\Facades\Route;
  */
 // Lo que muestra el service worker sin conexión. Pública: sin red no hay sesión que valga.
 Route::view('sin-conexion', 'sin-conexion')->name('sin-conexion');
+
+// El manual de uso: público, para que se pueda leer antes de tener cuenta.
+Route::get('manual', ManualController::class)->name('manual');
 
 Route::middleware('guest')->group(function () {
     Route::get('auth/google/redirect', [GoogleController::class, 'redirigir'])

@@ -26,4 +26,10 @@ return [
      */
     'bytes_cabecera' => (int) env('PUYA_BYTES_CABECERA', 1_500_000),
 
+    /*
+     * La clave de las cuentas de ejemplo del manual de uso. Sólo la usa el
+     * ManualSeeder, y sólo la pasa scripts/manual/datos.mjs (al azar en cada corrida).
+     */
+    'manual_clave' => env('MANUAL_CLAVE'),
+
 ];

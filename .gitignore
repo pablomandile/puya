@@ -47,3 +47,6 @@ yarn-error.log
 # rclone: un binario de ~85 MB por plataforma; en el servidor se usa RCLONE_BIN.
 /bin/rclone
 /bin/rclone.exe
+
+# La clave al azar de las cuentas de ejemplo del manual (scripts/manual)
+/storage/manual-clave

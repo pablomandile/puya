@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LinkManual from '@/components/LinkManual.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
 import ElegirLugares from '@/components/lugares/ElegirLugares.vue';
@@ -116,4 +117,6 @@ const crear = () =>
         <TextLink :href="login()">Entrá</TextLink>
         <template v-if="googleConfigurado"> (también con Google)</template>
     </p>
+
+    <LinkManual />
 </template>

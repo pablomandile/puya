@@ -110,7 +110,7 @@ test('un admin no recibe el aviso de privada', function () {
 
 test('un tema de un álbum que no está en sus lugares aparece pero no suena', function () {
     $playlist = playlistConTemas();
-    $ajeno = Pista::factory()->for(Album::factory())->create(['titulo' => 'Ajena']);
+    $ajeno = Pista::factory()->for(Album::factory()->state(['portada' => 'portadas/ajena.jpg']))->create(['titulo' => 'Ajena']);
     $playlist->agregar([$ajeno->id]);
 
     $this->actingAs($this->otro)
@@ -118,7 +118,10 @@ test('un tema de un álbum que no está en sus lugares aparece pero no suena', f
         ->assertInertia(fn ($p) => $p
             ->where('items.3.titulo', 'Ajena')
             ->where('items.3.escuchable', false)
-            ->where('items.0.escuchable', true));
+            ->where('items.0.escuchable', true)
+            // Su carátula no va al mosaico: le daría 404.
+            ->where('playlist.portadas', fn ($portadas) => collect($portadas)
+                ->doesntContain(fn ($url) => str_contains($url, "albums/{$ajeno->album_id}/"))));
 
     $this->actingAs($this->otro)->get(route('pistas.audio', $ajeno))->assertNotFound();
 });

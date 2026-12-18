@@ -94,8 +94,10 @@ class PlaylistController extends Controller
                 // Las pausas suman: es lo que dura escucharla de punta a punta.
                 'duracionTotal' => (int) $playlist->items->sum(fn (PlaylistItem $i) => $i->duracion()),
                 'pausas' => $playlist->items->filter(fn (PlaylistItem $i) => $i->esPausa())->count(),
-                // Un mosaico con las carátulas de los primeros álbumes distintos.
-                'portadas' => $items->pluck('album.portada')->filter()->unique()->take(4)->values(),
+                // Un mosaico con las carátulas de los primeros álbumes distintos. Sólo
+                // de los que se ven: la carátula de uno que no, da 404.
+                'portadas' => $items->filter(fn (array $i) => $i['escuchable'] ?? false)
+                    ->pluck('album.portada')->filter()->unique()->take(4)->values(),
             ],
             'items' => $items,
             'lugares' => fn () => LugaresDeItem::de($playlist, $usuario),

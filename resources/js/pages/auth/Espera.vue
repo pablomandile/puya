@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LinkManual from '@/components/LinkManual.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -94,5 +95,7 @@ const guardar = () =>
                 Cerrar sesión
             </Link>
         </Button>
+
+        <LinkManual />
     </div>
 </template>

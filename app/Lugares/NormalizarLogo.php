@@ -2,6 +2,7 @@
 
 namespace App\Lugares;
 
+use App\Support\ImagenAbrible;
 use GdImage;
 use Throwable;
 
@@ -20,6 +21,10 @@ class NormalizarLogo
 
     public function __invoke(string $bytes): ?string
     {
+        if (! ImagenAbrible::es($bytes)) {
+            return null;
+        }
+
         try {
             $original = @imagecreatefromstring($bytes);
 

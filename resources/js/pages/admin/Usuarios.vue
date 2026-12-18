@@ -64,10 +64,12 @@ const etiquetaDeEstado: Record<Estado, string> = {
     bloqueado: 'Bloqueado',
 };
 
+// Con los lugares que el admin está viendo: si la persona los cambió
+// mientras tanto, el servidor no la aprueba a ciegas.
 const cambiarEstado = (u: Usuario, estado: 'aprobado' | 'bloqueado') =>
     router.patch(
         UsuariosController.estado.url(u.id),
-        { estado },
+        { estado, lugares_vistos: u.lugares },
         { preserveScroll: true },
     );
 

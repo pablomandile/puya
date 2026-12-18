@@ -35,7 +35,8 @@ return [
             // PUYA_DISCO_LOCAL: sólo para el manual (scripts/manual), que trabaja
             // con sus propios MP3 de ejemplo sin mezclarlos con los de desarrollo.
             'root' => env('PUYA_DISCO_LOCAL') ?: storage_path('app/private'),
-            'serve' => true,
+            // Los archivos salen sólo por los controladores, que miran quién puede verlos.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

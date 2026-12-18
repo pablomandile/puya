@@ -112,6 +112,13 @@ class TraerPista
                 return self::ERROR;
             }
 
+            /*
+             * rclone le deja la fecha que tiene en la nube (puede ser de hace
+             * años), y el barrido borra las temporales por fecha: sin esto, la
+             * copia recién traída se podía borrar antes de que la descarguen.
+             */
+            @touch($destino);
+
             return self::LISTO;
         } finally {
             $lock->release();

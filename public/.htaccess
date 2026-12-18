@@ -38,3 +38,13 @@
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
 </IfModule>
+
+# Los archivos estáticos que no pasan por PHP (/build, capturas, íconos, el
+# PDF del manual): que el navegador no adivine su tipo. Lo que contesta Laravel
+# lleva sus cabeceras desde CabecerasDeSeguridad.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(js|mjs|css|jpe?g|png|webp|svg|ico|pdf|woff2?|webmanifest|txt)$">
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    Header unset X-Powered-By
+</IfModule>

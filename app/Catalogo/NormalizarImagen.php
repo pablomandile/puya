@@ -2,6 +2,7 @@
 
 namespace App\Catalogo;
 
+use App\Support\ImagenAbrible;
 use Throwable;
 
 /**
@@ -23,16 +24,20 @@ class NormalizarImagen
 
     public function __invoke(string $bytes): ?string
     {
+        /*
+         * Si GD no puede con ella (o es tan grande que abrirla tiraría la
+         * página), no hay carátula. Antes se guardaba tal cual, pero entonces se
+         * servían como image/jpeg bytes que podían ser cualquier cosa.
+         */
+        if (! ImagenAbrible::es($bytes)) {
+            return null;
+        }
+
         try {
             $imagen = @imagecreatefromstring($bytes);
 
-            /*
-             * Si GD no puede con ella se devuelve tal cual: una carátula rara es
-             * mejor que ninguna, y el navegador suele arreglárselas con formatos
-             * que GD no compila.
-             */
             if ($imagen === false) {
-                return strlen($bytes) > self::MINIMO ? $bytes : null;
+                return null;
             }
 
             $ancho = imagesx($imagen);
@@ -56,7 +61,7 @@ class NormalizarImagen
 
             return strlen($jpg) > self::MINIMO ? $jpg : null;
         } catch (Throwable) {
-            return strlen($bytes) > self::MINIMO ? $bytes : null;
+            return null;
         }
     }
 }

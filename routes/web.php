@@ -58,7 +58,7 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     Route::get('pistas/{pista}/audio', [AudioController::class, 'audio'])->name('pistas.audio');
 
     // Darle play a algo que está sólo en la nube lo trae al servidor.
-    Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->name('pistas.traer');
+    Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->middleware('throttle:traer')->name('pistas.traer');
     Route::get('pistas/{pista}/estado', [PistaController::class, 'estado'])->name('pistas.estado');
 
     // Playlists: cualquiera arma las suyas. Las ven su dueño, los admins y los
@@ -106,7 +106,7 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
     // temporal que se borra apenas se descargó.
     Route::get('pistas/{pista}/descargar', [AudioController::class, 'descargar'])->name('pistas.descargar');
     Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
-    Route::post('pistas/{pista}/temporal', [AudioController::class, 'prepararTemporal'])->name('pistas.temporal');
+    Route::post('pistas/{pista}/temporal', [AudioController::class, 'prepararTemporal'])->middleware('throttle:traer')->name('pistas.temporal');
     Route::delete('pistas/{pista}/temporal', [AudioController::class, 'borrarTemporal'])->name('pistas.temporal.destroy');
 
     // Qué lugares ven cada álbum, playlist y script.

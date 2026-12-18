@@ -138,7 +138,21 @@ class AudioController extends Controller
             $zip->setCompressionName($nombre, ZipArchive::CM_STORE);
         }
 
-        $zip->close();
+        /*
+         * ZipArchive recién lee los archivos al cerrar. Si en el medio se borró
+         * alguna copia (el barrido, otra descarga que terminó), se pide traer
+         * de nuevo lo que falta en vez de contestar un 500.
+         */
+        if (! @$zip->close()) {
+            @unlink((string) $ruta);
+            $faltan = $pistas->filter(fn (Pista $p) => $p->archivoParaServir() === null);
+
+            return response()->json([
+                'estado' => 'faltan_temporales',
+                'pistas' => $faltan->pluck('id')->values(),
+                'mensaje' => 'Se perdió una copia mientras se armaba el ZIP: hay que traerla de nuevo.',
+            ], 409);
+        }
 
         foreach ($pistas as $pista) {
             if (! $pista->estaEnElServer()) {

@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Usuarios\CerrarSesiones;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
@@ -29,11 +30,20 @@ class RestablecerClave implements ResetsUserPasswords
         $user->forceFill(['password' => $input['password']]);
 
         // Llegó al mail: el email es suyo.
+        $recienConfirmado = $user->email_verified_at === null;
         $user->email_verified_at ??= now();
 
         // Quien tenía la clave vieja (o una sesión abierta) queda afuera.
         ($this->cerrarSesiones)($user);
 
         $user->save();
+
+        /*
+         * Como confirmar el email por el link: aplica ADMIN_EMAILS y, si queda
+         * pendiente, les avisa a los admins (el listener está en AppServiceProvider).
+         */
+        if ($recienConfirmado) {
+            event(new Verified($user));
+        }
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\Aprobado;
 use App\Http\Middleware\BarrerTemporales;
+use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SoloAdministrador;
@@ -19,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        $middleware->append(CabecerasDeSeguridad::class);
 
         $middleware->web(append: [
             HandleAppearance::class,

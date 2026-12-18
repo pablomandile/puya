@@ -60,10 +60,26 @@ class UsuariosController extends Controller
     {
         $datos = $request->validate([
             'estado' => ['required', Rule::in([User::ESTADO_APROBADO, User::ESTADO_BLOQUEADO])],
+            'lugares_vistos' => ['sometimes', 'array'],
+            'lugares_vistos.*' => ['integer'],
         ]);
 
         if ($datos['estado'] === User::ESTADO_APROBADO && $usuario->email_verified_at === null) {
             return $this->rechazar('Todavía no confirmó su email.');
+        }
+
+        /*
+         * Mientras espera, la persona puede cambiar sus lugares. Si lo hizo
+         * mientras el admin la revisaba, se aprobaría con lugares que el admin
+         * no vio: se frena y la lista se recarga con los de ahora.
+         */
+        if ($datos['estado'] === User::ESTADO_APROBADO && isset($datos['lugares_vistos'])) {
+            $vistos = $request->collect('lugares_vistos')->map(fn (mixed $id) => (int) $id)->unique()->sort()->values()->all();
+            $ahora = $usuario->lugares()->pluck('lugares.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+            if ($vistos !== $ahora) {
+                return $this->rechazar("{$usuario->name} cambió sus lugares mientras lo revisabas: fijate de nuevo.");
+            }
         }
 
         if ($datos['estado'] === User::ESTADO_BLOQUEADO && $this->esElUltimoAdmin($usuario)) {

@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use RuntimeException;
 
 /**
  * Una nube de donde se importan álbumes: un remoto de rclone con su carpeta
@@ -50,6 +51,15 @@ class Fuente extends Model
 
     public function lector(): LectorDeNube
     {
-        return $this->tipo === self::TIPO_LOCAL ? app(LectorLocal::class) : app(LectorRclone::class);
+        if ($this->tipo !== self::TIPO_LOCAL) {
+            return app(LectorRclone::class);
+        }
+
+        // Una carpeta del disco sólo en desarrollo, aunque la fila exista en la base.
+        if (app()->isProduction()) {
+            throw new RuntimeException('Las carpetas locales no se pueden usar en producción.');
+        }
+
+        return app(LectorLocal::class);
     }
 }

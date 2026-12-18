@@ -28,12 +28,17 @@ class CrearUsuario implements CreatesNewUsers
 
         $datos = Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
+            /*
+             * Sólo ASCII: MySQL compara los emails sin distinguir acentos, así
+             * que «gmaíl.com» chocaría con «gmail.com» (el de otra persona).
+             */
+            'email' => ['required', 'string', 'email:rfc,strict', 'regex:/^[\x21-\x7E]+$/', 'max:255', Rule::unique(User::class)],
             'password' => $this->reglasDeClave(),
             'lugares' => [$hayLugares ? 'required' : 'nullable', 'array'],
             'lugares.*' => ['integer', Rule::exists(Lugar::class, 'id')],
         ], [
             'lugares.required' => 'Elegí al menos un lugar.',
+            'email.regex' => 'Usá un email sin acentos, eñes ni espacios.',
         ], [
             'name' => 'nombre',
         ])->validate();

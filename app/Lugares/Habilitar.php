@@ -19,6 +19,13 @@ use Illuminate\Support\Facades\DB;
  * álbumes de sus temas: si no, quien los abre no podría escucharlos. Al revés
  * no: sacarlos de un lugar no saca los álbumes, que pueden estar habilitados
  * por otro motivo.
+ *
+ * La cascada sólo corre sobre lo que se acaba de sumar (un lugar nuevo, una
+ * playlist nueva en un lugar, los temas recién agregados). Lo que ya faltaba
+ * —por ejemplo, temas que sumó un editor de otro lugar— no se completa solo
+ * con cualquier guardado de rutina: el admin lo ve como «álbumes faltantes» y
+ * lo completa a propósito (completar()). Si no, un editor podría hacer que un
+ * álbum aparezca en un lugar sin que nadie lo decida.
  */
 class Habilitar
 {
@@ -35,9 +42,9 @@ class Habilitar
     public function playlist(Playlist $playlist, array $lugares): int
     {
         return DB::transaction(function () use ($playlist, $lugares) {
-            $playlist->lugares()->sync($lugares);
+            $nuevos = $this->agregados($playlist->lugares()->sync($lugares));
 
-            return $this->sumarAlbumes($this->albumesDePlaylist($playlist), $lugares);
+            return $this->sumarAlbumes($this->albumesDePlaylist($playlist), $nuevos);
         });
     }
 
@@ -48,9 +55,9 @@ class Habilitar
     public function script(Script $script, array $lugares): int
     {
         return DB::transaction(function () use ($script, $lugares) {
-            $script->lugares()->sync($lugares);
+            $nuevos = $this->agregados($script->lugares()->sync($lugares));
 
-            return $this->sumarAlbumes($this->albumesDeScript($script), $lugares);
+            return $this->sumarAlbumes($this->albumesDeScript($script), $nuevos);
         });
     }
 
@@ -63,10 +70,10 @@ class Habilitar
     public function playlistsDeLugar(Lugar $lugar, array $playlists): int
     {
         return DB::transaction(function () use ($lugar, $playlists) {
-            $lugar->playlists()->sync($playlists);
+            $nuevas = $this->agregados($lugar->playlists()->sync($playlists));
 
             $albumes = [];
-            foreach (Playlist::query()->whereIn('id', $playlists)->get() as $playlist) {
+            foreach (Playlist::query()->whereIn('id', $nuevas)->get() as $playlist) {
                 $albumes = [...$albumes, ...$this->albumesDePlaylist($playlist)];
             }
 
@@ -80,10 +87,10 @@ class Habilitar
     public function scriptsDeLugar(Lugar $lugar, array $scripts): int
     {
         return DB::transaction(function () use ($lugar, $scripts) {
-            $lugar->scripts()->sync($scripts);
+            $nuevos = $this->agregados($lugar->scripts()->sync($scripts));
 
             $albumes = [];
-            foreach (Script::query()->whereIn('id', $scripts)->get() as $script) {
+            foreach (Script::query()->whereIn('id', $nuevos)->get() as $script) {
                 $albumes = [...$albumes, ...$this->albumesDeScript($script)];
             }
 
@@ -100,6 +107,34 @@ class Habilitar
         $albumes = $item instanceof Playlist ? $this->albumesDePlaylist($item) : $this->albumesDeScript($item);
 
         return $this->sumarAlbumes($albumes, $this->lugaresDe($item));
+    }
+
+    /**
+     * Temas recién agregados a una playlist que ya está en lugares: sólo sus
+     * álbumes, no los de toda la playlist.
+     *
+     * @param  list<int>  $pistas
+     */
+    public function pistasNuevas(Playlist $playlist, array $pistas): int
+    {
+        $albumes = array_values(array_map(intval(...), Pista::query()
+            ->whereKey(array_unique($pistas))
+            ->distinct()
+            ->pluck('album_id')
+            ->all()));
+
+        return $this->sumarAlbumes($albumes, $this->lugaresDe($playlist));
+    }
+
+    /**
+     * Lo que sumó un sync().
+     *
+     * @param  array{attached: array<int|string>, detached: array<int|string>, updated: array<int|string>}  $cambios
+     * @return list<int>
+     */
+    private function agregados(array $cambios): array
+    {
+        return array_values(array_map(intval(...), $cambios['attached']));
     }
 
     /**

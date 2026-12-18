@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { logout } from '@/routes';
 import { send as reenviar } from '@/routes/verification';
+import { olvidarSesion } from '@/lib/cerrarSesion';
 
 defineOptions({
     layout: {
@@ -51,7 +52,7 @@ const mandarOtro = () => form.post(reenviar.url());
         </Button>
 
         <Button variant="ghost" as-child>
-            <Link :href="logout()" as="button" @click="router.flushAll()">
+            <Link :href="logout()" as="button" @click="olvidarSesion()">
                 Cerrar sesión
             </Link>
         </Button>

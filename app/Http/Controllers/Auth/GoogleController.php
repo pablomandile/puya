@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Services\IngresoConGoogleService;
 use App\Support\CuentaDeGoogle;
+use App\Support\IngresoRechazado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,6 +41,10 @@ class GoogleController extends Controller
             $usuario = $this->ingreso->resolver(
                 CuentaDeGoogle::desdeSocialite(Socialite::driver('google')->user()),
             );
+        } catch (IngresoRechazado $e) {
+            Log::warning('Se rechazó un ingreso con Google.', ['motivo' => $e->getMessage()]);
+
+            return redirect()->route('login')->with('errorDeIngreso', $e->getMessage());
         } catch (Throwable $e) {
             /*
              * El detalle va al log y no a la pantalla: los mensajes de Socialite

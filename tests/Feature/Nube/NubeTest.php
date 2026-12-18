@@ -4,6 +4,7 @@ use App\Models\Album;
 use App\Models\Fuente;
 use App\Models\Pista;
 use App\Models\User;
+use App\Nube\Lectores\LectorRclone;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -91,6 +92,47 @@ test('en producción no se puede conectar una carpeta del disco', function () {
     $this->actingAs($this->admin)
         ->post(route('admin.nube.store'), ['nombre' => 'OneDrive', 'tipo' => 'rclone', 'ruta' => 'onedrive:Tarpa'])
         ->assertSessionHasNoErrors();
+});
+
+test('una nube por rclone sólo acepta un remoto con nombre', function (string $ruta) {
+    // Un camino suelto lee el disco del servidor; `:http,...:` o `remoto,x=y:`
+    // arman conexiones al vuelo; `-x` es una opción; `..` sale de la carpeta.
+    $this->actingAs($this->admin)
+        ->post(route('admin.nube.store'), ['nombre' => 'Mala', 'tipo' => 'rclone', 'ruta' => $ruta])
+        ->assertSessionHasErrors('ruta');
+
+    expect(Fuente::query()->where('nombre', 'Mala')->exists())->toBeFalse();
+})->with(['/home', 'config', ':local:/', ':http,url=http://x:', '-x:', '--config=/x:', 'onedrive,a=b:', 'C:/x', 'onedrive:../x', 'onedrive:a/../../b']);
+
+test('los remotos de rclone de siempre siguen valiendo', function (string $ruta) {
+    $this->actingAs($this->admin)
+        ->post(route('admin.nube.store'), ['nombre' => 'Buena', 'tipo' => 'rclone', 'ruta' => $ruta])
+        ->assertSessionHasNoErrors();
+})->with(['onedrive:', 'onedrive:Tarpa', 'mi_nube:Discos/Tarpa 2024', 'one.drive-2:x']);
+
+test('rclone se niega a usar una raíz que no es un remoto aunque esté en la base', function () {
+    $lector = app(LectorRclone::class);
+
+    expect($lector->verificar('/home'))->toContain('remoto de rclone')
+        ->and(fn () => $lector->contenido(':local:/', ''))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lector->contenido('onedrive:Tarpa', '../otra'))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $lector->traer('onedrive:', '../../x.mp3', sys_get_temp_dir().'/x.mp3'))->toThrow(InvalidArgumentException::class);
+});
+
+test('en producción una carpeta local de la base no se lee', function () {
+    $this->app['env'] = 'production';
+
+    expect(fn () => $this->fuente->lector())->toThrow(RuntimeException::class);
+});
+
+test('explorar no sale de la carpeta de la nube', function () {
+    $this->actingAs($this->admin)
+        ->get(route('admin.nube.explorar', [$this->fuente, 'ruta' => '../']))
+        ->assertNotFound();
+
+    $this->actingAs($this->admin)
+        ->postJson(route('admin.nube.importar', $this->fuente), ['carpeta' => 'Cantos/../../x'])
+        ->assertJsonValidationErrors('carpeta');
 });
 
 test('probar la conexión dice qué pasa', function () {

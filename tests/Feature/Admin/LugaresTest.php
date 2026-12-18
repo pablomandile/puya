@@ -1,5 +1,6 @@
 <?php
 
+use App\Lugares\Habilitar;
 use App\Models\Album;
 use App\Models\Lugar;
 use App\Models\Pista;
@@ -131,6 +132,51 @@ test('desde la playlist: habilitar, y después completar los álbumes de temas q
     $this->actingAs($this->admin)->post(route('playlists.lugares.completar', $playlist))->assertRedirect();
 
     expect($segundo->album->lugares()->pluck('lugares.id')->all())->toBe([$lugar->id]);
+});
+
+test('lo que sumó un editor no se habilita solo con un guardado de rutina del admin', function () {
+    // Una playlist que se ve en el lugar B, y un editor de otro lugar que le
+    // suma un tema de un álbum que en B no está.
+    $b = Lugar::factory()->create();
+    $deB = Pista::factory()->for(Album::factory())->create();
+    $playlist = Playlist::factory()->create();
+    $playlist->agregar([$deB->id]);
+    $this->actingAs($this->admin)->put(route('playlists.lugares', $playlist), ['lugares' => [$b->id]]);
+
+    $ajeno = Pista::factory()->for(Album::factory())->create();
+    $playlist->agregar([$ajeno->id]);
+    $enB = fn () => $ajeno->album->lugares()->where('lugares.id', $b->id)->exists();
+
+    // 1) El admin agrega otro tema: se habilita el álbum de ESE tema, no el ajeno.
+    $otro = Pista::factory()->for(Album::factory())->create();
+    $this->actingAs($this->admin)->post(route('playlists.agregar', $playlist), ['pistas' => [$otro->id]]);
+    expect($otro->album->lugares()->where('lugares.id', $b->id)->exists())->toBeTrue()
+        ->and($enB())->toBeFalse();
+
+    // 2) Vuelve a guardar «¿Dónde se ve?» sin cambiar nada.
+    $this->actingAs($this->admin)->put(route('playlists.lugares', $playlist), ['lugares' => [$b->id]]);
+    expect($enB())->toBeFalse();
+
+    // 3) Guarda la pestaña de playlists del lugar B, con la misma tildada.
+    $this->actingAs($this->admin)->put(route('admin.lugares.habilitar', [$b, 'playlists']), ['ids' => [$playlist->id]]);
+    expect($enB())->toBeFalse();
+
+    // Sigue a la vista como faltante, y el admin lo completa si quiere.
+    expect(app(Habilitar::class)->faltantes($playlist))->toBe(1);
+    $this->actingAs($this->admin)->post(route('playlists.lugares.completar', $playlist));
+    expect($enB())->toBeTrue();
+});
+
+test('una playlist nueva en otro lugar sí lleva todos sus álbumes', function () {
+    [$b, $c] = Lugar::factory()->count(2)->create();
+    $pista = Pista::factory()->for(Album::factory())->create();
+    $playlist = Playlist::factory()->create();
+    $playlist->agregar([$pista->id]);
+    $playlist->lugares()->attach($b);
+
+    $this->actingAs($this->admin)->put(route('playlists.lugares', $playlist), ['lugares' => [$b->id, $c->id]]);
+
+    expect($pista->album->lugares()->pluck('lugares.id')->all())->toBe([$c->id]);
 });
 
 test('desde el álbum: el admin elige sus lugares', function () {

@@ -34,7 +34,7 @@ function avisadosDe(): array
 
 function entrarConGoogle(string $email): void
 {
-    $cuenta = (new UsuarioDeGoogle)->map([
+    $cuenta = (new UsuarioDeGoogle)->setRaw(['email_verified' => true])->map([
         'id' => '777', 'email' => $email, 'name' => 'Beto de Google', 'avatar' => null,
     ]);
     config(['services.google.client_id' => 'id', 'services.google.client_secret' => 'secreto']);

@@ -179,10 +179,12 @@ class PlaylistController extends Controller
         $n = $playlist->agregar($pistas);
 
         /*
-         * Si la suma un admin a una playlist que ya está en lugares, sus álbumes
-         * se habilitan ahí también. Si la suma otro, no: eso lo decide un admin.
+         * Si la suma un admin a una playlist que ya está en lugares, los álbumes
+         * de ESTOS temas se habilitan ahí también. Si la suma otro, no: eso lo
+         * decide un admin. Los que ya faltaban (temas que sumó otra persona) no
+         * se completan de paso: el admin los ve como faltantes.
          */
-        $sumados = $this->usuario($request)->esAdmin() ? $habilitar->completar($playlist) : 0;
+        $sumados = $this->usuario($request)->esAdmin() ? $habilitar->pistasNuevas($playlist, $pistas) : 0;
 
         $temas = $n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas";
         $de = $album ? " de «{$album->titulo}»" : '';

@@ -3,6 +3,8 @@
 namespace App\Nube\Lectores;
 
 use App\Nube\ArchivoEnLaNube;
+use App\Nube\RutaDeRclone;
+use InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
@@ -15,6 +17,10 @@ class LectorRclone implements LectorDeNube
 {
     public function verificar(string $raiz): ?string
     {
+        if (! RutaDeRclone::esValida($raiz)) {
+            return 'La ruta tiene que ser un remoto de rclone, como onedrive:Tarpa.';
+        }
+
         if (! $this->binario()) {
             return 'No encontré rclone. Configurá RCLONE_BIN en el .env o dejalo en bin/rclone.';
         }
@@ -143,6 +149,14 @@ class LectorRclone implements LectorDeNube
     /** "onedrive:Tarpa" + "Disco 1/01.mp3", y también "onedrive:" a secas. */
     private function unir(string $raiz, string $ruta): string
     {
+        /*
+         * Todo lo que llega a rclone pasa por acá: ni una fila vieja de la base
+         * ni una carpeta armada a mano pueden salir de la nube configurada.
+         */
+        if (! RutaDeRclone::esValida($raiz) || ! RutaDeRclone::carpetaValida($ruta)) {
+            throw new InvalidArgumentException('Ruta de rclone no permitida.');
+        }
+
         $ruta = trim($ruta, '/');
 
         if ($ruta === '') {

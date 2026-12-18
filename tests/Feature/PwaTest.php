@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 test('el manifest es válido y sus íconos existen', function () {
     $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
 
@@ -50,4 +52,35 @@ test('cada ícono y logo que se referencia existe', function () {
 
 test('la página sin conexión trae el logo embebido (sin red no lo podría pedir)', function () {
     expect($this->get(route('sin-conexion'))->getContent())->toContain('src="data:image/png;base64,');
+});
+
+test('al cerrar sesión se olvida la copia de «En este dispositivo», pero no el audio', function () {
+    $sw = file_get_contents(public_path('sw.js'));
+    $app = file_get_contents(resource_path('js/lib/cerrarSesion.ts'));
+
+    // La app avisa y el service worker borra las dos copias de la página.
+    expect($app)->toContain('postMessage(')->toContain("tipo: 'olvidar-sesion'")
+        ->toContain('router.clearHistory()')
+        ->and($sw)->toContain("event.data?.tipo === 'olvidar-sesion'")
+        ->toContain('cache.delete(DISPOSITIVO)')
+        ->toContain('cache.delete(DISPOSITIVO_JSON)');
+
+    // Lo que borra sale de CACHE_APP, nunca de la caché del audio.
+    preg_match('/async function olvidarSesion\(\) \{(.*?)\n\}/s', $sw, $m);
+    expect($m[1] ?? '')->toContain('CACHE_APP')->not->toContain('CACHE_AUDIO');
+
+    // Los tres botones de «Cerrar sesión» pasan por ahí.
+    foreach (['components/UserMenuContent.vue', 'pages/auth/Espera.vue', 'pages/auth/ConfirmarEmail.vue'] as $archivo) {
+        expect(file_get_contents(resource_path("js/{$archivo}")))->toContain('olvidarSesion');
+    }
+});
+
+test('el historial del navegador va cifrado y el SSR apagado', function () {
+    expect(config('inertia.history.encrypt'))->toBeTrue()
+        ->and(config('inertia.ssr.enabled'))->toBeFalse();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertSeeText('"encryptHistory":true', false);
 });

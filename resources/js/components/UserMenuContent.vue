@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import { LogOut, Settings } from '@lucide/vue';
 import {
     DropdownMenuGroup,
@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { olvidarSesion } from '@/lib/cerrarSesion';
 import { logout } from '@/routes';
 import { edit } from '@/routes/appearance';
 import type { User } from '@/types';
@@ -17,7 +18,7 @@ type Props = {
 };
 
 const handleLogout = () => {
-    router.flushAll();
+    olvidarSesion();
 };
 
 defineProps<Props>();

@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Usuarios\CerrarSesiones;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
@@ -13,6 +14,8 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
 class RestablecerClave implements ResetsUserPasswords
 {
     use ReglasDeClave;
+
+    public function __construct(private readonly CerrarSesiones $cerrarSesiones) {}
 
     /**
      * @param  array<string, mixed>  $input
@@ -27,6 +30,9 @@ class RestablecerClave implements ResetsUserPasswords
 
         // Llegó al mail: el email es suyo.
         $user->email_verified_at ??= now();
+
+        // Quien tenía la clave vieja (o una sesión abierta) queda afuera.
+        ($this->cerrarSesiones)($user);
 
         $user->save();
     }

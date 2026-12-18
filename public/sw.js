@@ -148,6 +148,26 @@ async function paginaSinConexion() {
     );
 }
 
+/**
+ * Lo que trae datos de la cuenta (nombre, email, playlists) y no tiene que
+ * quedar en el navegador sin sesión. El audio no se toca: sin sesión no se
+ * puede usar desde la app, y volver a bajarlo es caro.
+ */
+async function olvidarSesion() {
+    const cache = await caches.open(CACHE_APP);
+    await Promise.all([
+        cache.delete(DISPOSITIVO),
+        cache.delete(DISPOSITIVO_JSON),
+    ]);
+}
+
+// Lo manda la app al cerrar sesión (lib/cerrarSesion.ts).
+self.addEventListener('message', (event) => {
+    if (event.data?.tipo === 'olvidar-sesion') {
+        event.waitUntil(olvidarSesion());
+    }
+});
+
 self.addEventListener('fetch', (event) => {
     const { request } = event;
 
@@ -201,6 +221,12 @@ self.addEventListener('fetch', (event) => {
                     const html = (r.headers.get('content-type') || '').includes(
                         'text/html',
                     );
+
+                    // Sin sesión el servidor la manda al login: lo guardado
+                    // ya no es de nadie que esté adentro.
+                    if (r.redirected) {
+                        event.waitUntil(olvidarSesion());
+                    }
 
                     if (r.status === 200 && !r.redirected) {
                         if (esInertia) {

@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Nube\ArchivoEnLaNube;
 use App\Nube\ImportarCarpeta;
 use App\Nube\LeerTagsDeLaNube;
+use App\Nube\RutaDeRclone;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,6 +95,8 @@ class NubeController extends Controller
     public function explorar(Request $request, Fuente $fuente): Response
     {
         $ruta = trim((string) $request->query('ruta', ''), '/');
+        abort_unless(RutaDeRclone::carpetaValida($ruta), 404);
+
         $carpetas = [];
         $mp3 = 0;
         $error = null;
@@ -131,7 +135,7 @@ class NubeController extends Controller
     /** Paso 1 de la importación: registra el álbum y sus pistas, sin bajar nada. */
     public function importar(Request $request, Fuente $fuente, ImportarCarpeta $importar): JsonResponse
     {
-        $datos = $request->validate(['carpeta' => ['present', 'nullable', 'string', 'max:1024']]);
+        $datos = $request->validate(['carpeta' => ['present', 'nullable', 'string', 'max:1024', $this->sinSalirDeLaNube(...)]]);
 
         /** @var User $admin */
         $admin = $request->user();
@@ -187,10 +191,24 @@ class NubeController extends Controller
         return $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
             'tipo' => ['required', Rule::in($tipos)],
-            'ruta' => ['required', 'string', 'max:1024'],
+            'ruta' => [
+                'required', 'string', 'max:1024',
+                function (string $atributo, mixed $valor, Closure $falla) use ($request) {
+                    if ($request->input('tipo') === Fuente::TIPO_RCLONE && ! RutaDeRclone::esValida((string) $valor)) {
+                        $falla('Tiene que ser un remoto de rclone, como onedrive:Tarpa (sin «..»).');
+                    }
+                },
+            ],
         ], [
             'ruta.required' => 'Falta la ruta: un remoto de rclone («onedrive:Tarpa») o una carpeta.',
             'tipo.in' => 'En producción sólo se puede conectar una nube por rclone.',
         ]);
+    }
+
+    private function sinSalirDeLaNube(string $atributo, mixed $valor, Closure $falla): void
+    {
+        if (! RutaDeRclone::carpetaValida((string) $valor)) {
+            $falla('Esa carpeta no está adentro de la nube.');
+        }
     }
 }

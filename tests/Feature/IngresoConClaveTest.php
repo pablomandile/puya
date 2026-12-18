@@ -4,9 +4,12 @@ use App\Models\Lugar;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as UsuarioDeGoogle;
@@ -200,7 +203,7 @@ test('olvidé mi contraseña: llega el link y con él se pone una nueva', functi
 
 function volverDeGooglePara(string $email): void
 {
-    $cuenta = (new UsuarioDeGoogle)->map([
+    $cuenta = (new UsuarioDeGoogle)->setRaw(['email_verified' => true])->map([
         'id' => '999', 'email' => $email, 'name' => 'Ana de Google', 'avatar' => null,
     ]);
     config(['services.google.client_id' => 'id', 'services.google.client_secret' => 'secreto']);
@@ -231,6 +234,84 @@ test('una cuenta con el email confirmado conserva su contraseña al unirse a Goo
     $this->get(route('google.callback'));
 
     expect(Hash::check('una-clave-larga', (string) $usuario->fresh()->password))->toBeTrue();
+});
+
+/* ---------- Emails parecidos y sesiones (seguridad) ---------- */
+
+function sesionAbiertaDe(User $usuario): void
+{
+    DB::table('sessions')->insert([
+        'id' => Str::random(40), 'user_id' => $usuario->id, 'ip_address' => '10.0.0.1',
+        'user_agent' => 'impostor', 'payload' => '', 'last_activity' => time(),
+    ]);
+}
+
+test('el registro no acepta emails con acentos: MySQL los confunde con el de otra persona', function () {
+    registrarse(['email' => 'ana@gmaíl.com'])->assertSessionHasErrors('email');
+
+    expect(User::count())->toBe(0);
+});
+
+test('entrar con Google no se une a una cuenta de un email parecido pero distinto', function () {
+    // Una fila vieja, de antes de exigir ASCII: para MySQL es «igual» a ana@gmail.com.
+    $parecida = User::factory()->conClave('clave-del-impostor')->create(['email' => 'ana@gmaíl.com']);
+
+    volverDeGooglePara('ana@gmail.com');
+    $this->get(route('google.callback'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('errorDeIngreso');
+
+    $this->assertGuest();
+    expect(User::count())->toBe(1)
+        ->and($parecida->fresh()->google_id)->toBeNull()
+        ->and(Hash::check('clave-del-impostor', (string) $parecida->fresh()->password))->toBeTrue();
+});
+
+test('si Google no confirmó el email no se entra ni se une nada', function () {
+    $existente = User::factory()->pendiente()->sinConfirmar()->conClave()->create(['email' => 'ana@ejemplo.com']);
+
+    $cuenta = (new UsuarioDeGoogle)->setRaw(['email_verified' => false])->map([
+        'id' => '999', 'email' => 'ana@ejemplo.com', 'name' => 'Ana', 'avatar' => null,
+    ]);
+    config(['services.google.client_id' => 'id', 'services.google.client_secret' => 'secreto']);
+    Socialite::shouldReceive('driver->user')->andReturn($cuenta);
+
+    $this->get(route('google.callback'))->assertSessionHas('errorDeIngreso');
+
+    $this->assertGuest();
+    expect(User::count())->toBe(1)
+        ->and($existente->fresh()->google_id)->toBeNull()
+        ->and($existente->fresh()->password)->not->toBeNull();
+});
+
+test('cuando Google le saca la cuenta a un impostor, sus sesiones abiertas se cortan', function () {
+    config(['session.driver' => 'database']);
+    $impostor = User::factory()->pendiente()->sinConfirmar()->conClave()->create(['email' => 'ana@ejemplo.com', 'remember_token' => 'viejo']);
+    sesionAbiertaDe($impostor);
+
+    volverDeGooglePara('ana@ejemplo.com');
+    $this->get(route('google.callback'));
+
+    expect(DB::table('sessions')->where('user_agent', 'impostor')->exists())->toBeFalse()
+        ->and($impostor->fresh()->remember_token)->not->toBe('viejo');
+});
+
+test('restablecer la contraseña corta las sesiones que había abiertas', function () {
+    config(['session.driver' => 'database']);
+    $usuario = User::factory()->conClave()->create(['email' => 'ana@ejemplo.com', 'remember_token' => 'viejo']);
+    sesionAbiertaDe($usuario);
+
+    $token = Password::broker()->createToken($usuario);
+
+    $this->post(route('password.update'), [
+        'token' => $token,
+        'email' => 'ana@ejemplo.com',
+        'password' => 'clave-nueva-larga',
+        'password_confirmation' => 'clave-nueva-larga',
+    ])->assertRedirect(route('login'));
+
+    expect(DB::table('sessions')->where('user_id', $usuario->id)->exists())->toBeFalse()
+        ->and($usuario->fresh()->remember_token)->not->toBe('viejo');
 });
 
 /* ---------- Aprobar ---------- */
@@ -271,4 +352,39 @@ test('las pantallas de ingreso tienen sus URLs en castellano', function () {
         ->and(route('password.request', absolute: false))->toBe('/olvide-mi-clave')
         ->and(route('password.reset', ['token' => 'x'], absolute: false))->toBe('/nueva-clave/x')
         ->and(route('verification.notice', absolute: false))->toBe('/confirmar-email');
+});
+
+/* ---------- Límite de pedidos ---------- */
+
+test('el registro se frena después de 5 por hora desde la misma IP', function () {
+    Notification::fake();
+
+    foreach (range(1, 5) as $i) {
+        registrarse(['email' => "ana{$i}@ejemplo.com"])->assertRedirect();
+        auth()->logout();
+    }
+
+    registrarse(['email' => 'ana6@ejemplo.com'])->assertStatus(429);
+    expect(User::count())->toBe(5);
+});
+
+test('olvidé mi contraseña se frena: 3 por hora por email y 5 por IP', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'ana@ejemplo.com']);
+
+    foreach (range(1, 3) as $i) {
+        $this->post(route('password.email'), ['email' => 'ana@ejemplo.com'])->assertRedirect();
+    }
+    $this->post(route('password.email'), ['email' => 'ana@ejemplo.com'])->assertStatus(429);
+
+    // Por IP: dos más con otros emails llegan a 5; la sexta ya no.
+    $this->post(route('password.email'), ['email' => 'otro1@ejemplo.com'])->assertRedirect();
+    $this->post(route('password.email'), ['email' => 'otro2@ejemplo.com'])->assertRedirect();
+    $this->post(route('password.email'), ['email' => 'otro3@ejemplo.com'])->assertStatus(429);
+});
+
+test('entrar a las páginas de ingreso no gasta el límite', function () {
+    foreach (range(1, 10) as $i) {
+        $this->get(route('register'))->assertOk();
+    }
 });

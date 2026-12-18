@@ -16,7 +16,8 @@ return [
     */
 
     'ssr' => [
-        'enabled' => true,
+        // Puya no usa SSR (el hosting no tiene Node): apagado, no intenta conectarse.
+        'enabled' => false,
         'url' => 'http://127.0.0.1:13714',
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 
@@ -65,6 +66,22 @@ return [
 
         'ensure_pages_exist' => true,
 
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | History
+    |--------------------------------------------------------------------------
+    |
+    | Cifrado: las páginas que quedan en el historial del navegador (nombre,
+    | email, playlists) no se pueden leer después de cerrar sesión, que borra
+    | la clave (ver lib/cerrarSesion.ts). Necesita HTTPS o localhost: en un
+    | dominio local sin HTTPS se apaga con INERTIA_ENCRYPT_HISTORY=false.
+    |
+    */
+
+    'history' => [
+        'encrypt' => (bool) env('INERTIA_ENCRYPT_HISTORY', true),
     ],
 
 ];

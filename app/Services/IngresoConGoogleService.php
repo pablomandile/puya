@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Support\CuentaDeGoogle;
+use App\Support\IngresoRechazado;
 use App\Usuarios\AvisarCuentaEnEspera;
+use App\Usuarios\CerrarSesiones;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,7 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class IngresoConGoogleService
 {
-    public function __construct(private readonly AvisarCuentaEnEspera $avisar) {}
+    public function __construct(
+        private readonly AvisarCuentaEnEspera $avisar,
+        private readonly CerrarSesiones $cerrarSesiones,
+    ) {}
 
     /**
      * Sin credenciales, las rutas de /auth/google contestan 404 en vez de
@@ -33,6 +38,10 @@ class IngresoConGoogleService
 
     public function resolver(CuentaDeGoogle $cuenta): User
     {
+        if (! $cuenta->emailVerificado) {
+            throw new IngresoRechazado('Google no confirmó el email de esa cuenta. Probá con otra o entrá con tu email y una contraseña.');
+        }
+
         // Si Google es quien confirma el email (una cuenta nueva, o una con clave
         // sin confirmar), la cuenta recién ahora se puede aprobar.
         $recienConfirmada = false;
@@ -40,7 +49,7 @@ class IngresoConGoogleService
         $usuario = DB::transaction(function () use ($cuenta, &$recienConfirmada) {
             // Por google_id primero: el email de una cuenta de Google puede cambiar.
             $usuario = User::query()->where('google_id', $cuenta->id)->first()
-                ?? User::query()->where('email', $cuenta->email)->first()
+                ?? $this->porEmailExacto($cuenta->email)
                 ?? new User(['estado' => User::ESTADO_PENDIENTE, 'rol' => User::ROL_COORDINADOR]);
 
             /*
@@ -51,6 +60,8 @@ class IngresoConGoogleService
              */
             if ($usuario->exists && $usuario->email_verified_at === null) {
                 $usuario->password = null;
+                // Y si ya tenía una sesión abierta, también se corta.
+                ($this->cerrarSesiones)($usuario);
             }
 
             $usuario->google_id = $cuenta->id;
@@ -78,5 +89,25 @@ class IngresoConGoogleService
         }
 
         return $usuario;
+    }
+
+    /**
+     * MySQL compara los emails sin distinguir acentos: para la base,
+     * «ana@gmaíl.com» y «ana@gmail.com» son el mismo. Unir la cuenta de Google
+     * con la fila de un email parecido le daría la cuenta a quien registró el
+     * parecido, así que se exige que sea idéntico. Si hay uno parecido y no
+     * idéntico, tampoco se puede crear la cuenta nueva (chocaría con el índice
+     * único): lo resuelve un admin.
+     */
+    private function porEmailExacto(string $email): ?User
+    {
+        $parecidos = User::query()->where('email', $email)->get();
+        $exacto = $parecidos->first(fn (User $u) => $u->email === $email);
+
+        if ($exacto === null && $parecidos->isNotEmpty()) {
+            throw new IngresoRechazado('Ya hay una cuenta con un email muy parecido a ese. Pedile a un admin que la revise.');
+        }
+
+        return $exacto;
     }
 }

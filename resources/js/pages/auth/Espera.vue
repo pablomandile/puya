@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { espera, logout } from '@/routes';
 import { lugares as guardarLugares } from '@/routes/espera';
 import type { Lugar } from '@/types/lugares';
+import { olvidarSesion } from '@/lib/cerrarSesion';
 
 defineOptions({
     layout: {
@@ -91,7 +92,7 @@ const guardar = () =>
         </Button>
 
         <Button variant="ghost" as-child>
-            <Link :href="logout()" as="button" @click="router.flushAll()">
+            <Link :href="logout()" as="button" @click="olvidarSesion()">
                 Cerrar sesión
             </Link>
         </Button>

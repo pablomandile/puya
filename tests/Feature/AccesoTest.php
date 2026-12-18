@@ -9,7 +9,7 @@ use Laravel\Socialite\Two\User as UsuarioDeGoogle;
  */
 function volverDeGoogle(string $email, string $id = '1234567890', string $nombre = 'Ana Pérez'): void
 {
-    $cuenta = (new UsuarioDeGoogle)->map([
+    $cuenta = (new UsuarioDeGoogle)->setRaw(['email_verified' => true])->map([
         'id' => $id,
         'email' => $email,
         'name' => $nombre,

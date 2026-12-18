@@ -30,7 +30,9 @@ return [
 
     'domain' => null,
 
-    'middleware' => ['web'],
+    // `fortify` frena el registro y «olvidé mi contraseña» (cada uno manda un
+    // mail): ver FortifyServiceProvider. Al resto no le pone límite.
+    'middleware' => ['web', 'throttle:fortify'],
 
     'limiters' => [
         'login' => 'login',

@@ -53,5 +53,27 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
         });
+
+        /*
+         * Registrarse y pedir el link de «olvidé mi contraseña» mandan un mail
+         * cada vez. Sin límite, un script agota el cupo diario del correo del
+         * hosting y ensucia la reputación del dominio.
+         */
+        RateLimiter::for('fortify', function (Request $request) {
+            if (! $request->isMethod('POST')) {
+                return Limit::none();
+            }
+
+            $ip = (string) $request->ip();
+
+            return match (true) {
+                $request->routeIs('register.store') => Limit::perHour(5)->by('registro|'.$ip),
+                $request->routeIs('password.email') => [
+                    Limit::perHour(5)->by('olvide|'.$ip),
+                    Limit::perHour(3)->by('olvide|'.mb_strtolower($request->string('email')->trim()->toString())),
+                ],
+                default => Limit::none(),
+            };
+        });
     }
 }

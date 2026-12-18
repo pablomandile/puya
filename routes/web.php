@@ -127,6 +127,13 @@ Route::middleware(['auth', 'verified', 'aprobado', 'editor'])->group(function ()
 // Administrar un lugar: el superadmin, o el admin del Centro donde está (que
 // sólo toca su Centro: lo controla cada controlador).
 Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () {
+    // Subir CDs y corregir el catálogo (el admin de un Centro, lo que se ve en su Centro).
+    Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
+    Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
+    Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
+    Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
+    Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
+
     // Qué lugares ven cada álbum, playlist y script.
     Route::put('albums/{album}/lugares', [HabilitarController::class, 'album'])->name('albums.lugares');
     Route::put('carpetas/{carpeta}/lugares', [HabilitarController::class, 'carpeta'])->name('carpetas.lugares');
@@ -137,6 +144,9 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
     Route::post('scripts/{script}/lugares/completar', [HabilitarController::class, 'completarScript'])->name('scripts.lugares.completar');
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('subir', [SubirController::class, 'index'])->name('subir');
+        Route::post('subir', [SubirController::class, 'store'])->name('subir.store');
+
         Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
         Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
         Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
@@ -150,12 +160,9 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
     });
 });
 
-// Lo global: subir, corregir y borrar el catálogo, la nube, los lugares, las
-// descargas y quién es superadmin. Sólo el superadmin.
+// Lo global: la nube, traer y liberar, los lugares, las descargas y quién es
+// superadmin. Sólo el superadmin.
 Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(function () {
-    Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
-    Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
-    Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
     Route::post('albums/{album}/liberar', [AlbumController::class, 'liberar'])->name('albums.liberar');
 
     // Descargas. Lo que está sólo en la nube se trae a una copia temporal que
@@ -163,12 +170,7 @@ Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(functio
     Route::get('pistas/{pista}/descargar', [AudioController::class, 'descargar'])->name('pistas.descargar');
     Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
 
-    Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
-    Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
-
     Route::prefix('admin')->name('admin.')->group(function () {
-        Route::get('subir', [SubirController::class, 'index'])->name('subir');
-        Route::post('subir', [SubirController::class, 'store'])->name('subir.store');
 
         Route::get('nube', [NubeController::class, 'index'])->name('nube');
         Route::post('nube', [NubeController::class, 'store'])->name('nube.store');

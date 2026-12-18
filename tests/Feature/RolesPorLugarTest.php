@@ -10,6 +10,8 @@ use App\Notifications\CuentaEnEspera;
 use App\Usuarios\AvisarCuentaEnEspera;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\Mp3DePrueba;
 
 /*
  * El rol es de cada lugar: al entrar la persona dice dónde está y toma el rol
@@ -166,10 +168,86 @@ test('el admin de un Centro ve y maneja sólo su Centro', function () {
         ->assertNotFound();
 
     // Lo global, no.
-    estandoEn($this->ana, $this->centro)->get(route('admin.subir'))->assertNotFound();
     estandoEn($this->ana, $this->centro)->get(route('admin.nube'))->assertNotFound();
     estandoEn($this->ana, $this->centro)->post(route('admin.lugares.store'), ['nombre' => 'X', 'tipo' => 'centro'])->assertNotFound();
     estandoEn($this->ana, $this->centro)->patch(route('admin.usuarios.superadmin', $beto), ['superadmin' => true])->assertNotFound();
+});
+
+test('el admin de un Centro sube CDs y quedan en su Centro', function () {
+    Storage::fake('local');
+
+    estandoEn($this->ana, $this->centro)->get(route('admin.subir'))->assertOk();
+    estandoEn($this->ana, $this->centro)
+        ->post(route('admin.subir.store'), ['archivo' => Mp3DePrueba::crear(['album' => 'Coplas'])], ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    expect(Album::sole()->lugares()->pluck('lugares.id')->all())->toBe([$this->centro->id]);
+
+    // En el Anexo es coordinador: no sube.
+    estandoEn($this->ana, $this->anexo)->get(route('admin.subir'))->assertNotFound();
+});
+
+test('el admin de un Centro corrige lo que se ve en su Centro, y nada más', function () {
+    $nuestro = Album::factory()->create(['titulo' => 'Nuestro']);
+    $nuestro->lugares()->attach($this->centro);
+    $nuestra = Pista::factory()->for($nuestro)->create();
+    $ajeno = Album::factory()->create(['titulo' => 'Ajeno']);
+    $ajeno->lugares()->attach($this->otroCentro);
+    $ajena = Pista::factory()->for($ajeno)->create();
+
+    estandoEn($this->ana, $this->centro)
+        ->patch(route('albums.update', $nuestro), ['titulo' => 'Corregido', 'interprete' => 'Coro'])
+        ->assertRedirect();
+    estandoEn($this->ana, $this->centro)
+        ->patch(route('pistas.update', $nuestra), ['titulo' => 'Tema corregido'])
+        ->assertRedirect();
+    expect($nuestro->fresh()->titulo)->toBe('Corregido')
+        ->and($nuestra->fresh()->titulo)->toBe('Tema corregido');
+
+    estandoEn($this->ana, $this->centro)->patch(route('albums.update', $ajeno), ['titulo' => 'X'])->assertNotFound();
+    estandoEn($this->ana, $this->centro)->delete(route('albums.destroy', $ajeno))->assertNotFound();
+    estandoEn($this->ana, $this->centro)->patch(route('pistas.update', $ajena), ['titulo' => 'X'])->assertNotFound();
+    estandoEn($this->ana, $this->centro)->delete(route('pistas.destroy', $ajena))->assertNotFound();
+
+    // Lo del superadmin sigue siendo suyo.
+    estandoEn($this->ana, $this->centro)->post(route('albums.liberar', $nuestro))->assertNotFound();
+    estandoEn($this->ana, $this->centro)->get(route('albums.descargar', $nuestro))->assertNotFound();
+    estandoEn($this->ana, $this->centro)->get(route('pistas.descargar', $nuestra))->assertNotFound();
+
+    // Borra lo que está sólo en su Centro.
+    estandoEn($this->ana, $this->centro)->delete(route('albums.destroy', $nuestro))->assertRedirect(route('inicio'));
+    expect(Album::find($nuestro->id))->toBeNull();
+});
+
+test('el admin de un Centro no borra lo que también se ve en otros lugares', function () {
+    $compartido = Album::factory()->create();
+    $compartido->lugares()->attach([$this->centro->id, $this->otroCentro->id]);
+    $pista = Pista::factory()->for($compartido)->create();
+
+    estandoEn($this->ana, $this->centro)->delete(route('albums.destroy', $compartido))
+        ->assertRedirect()
+        ->assertSessionHas('inertia.flash_data.toast.message', Album::SE_VE_EN_OTROS_LUGARES);
+    estandoEn($this->ana, $this->centro)->delete(route('pistas.destroy', $pista))->assertRedirect();
+
+    expect(Album::find($compartido->id))->not->toBeNull()
+        ->and(Pista::find($pista->id))->not->toBeNull();
+
+    // El superadmin, sí.
+    $this->actingAs(User::factory()->admin()->create())
+        ->delete(route('albums.destroy', $compartido))
+        ->assertRedirect(route('inicio'));
+    expect(Album::find($compartido->id))->toBeNull();
+});
+
+test('un editor no sube ni corrige el catálogo', function () {
+    $album = Album::factory()->create();
+    $album->lugares()->attach($this->otroCentro);
+    $edu = User::factory()->create();
+    $edu->lugares()->attach($this->otroCentro, ['rol' => User::ROL_EDITOR]);
+
+    estandoEn($edu, $this->otroCentro)->get(route('admin.subir'))->assertNotFound();
+    estandoEn($edu, $this->otroCentro)->patch(route('albums.update', $album), ['titulo' => 'X'])->assertNotFound();
+    estandoEn($edu, $this->otroCentro)->delete(route('albums.destroy', $album))->assertNotFound();
 });
 
 test('aprueba a quien pidió su Centro, pero no bloquea ni aprueba a otros', function () {

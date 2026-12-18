@@ -65,9 +65,9 @@ const biblioteca = computed<NavItem[]>(() => [
 ]);
 
 /*
- * Lo global (subir, la nube, todos los lugares) es del superadmin. El admin
- * de un Centro ve las personas y lo que se ve en su Centro. Guardar sin
- * conexión: editor o admin del lugar donde está.
+ * La nube y todos los lugares son del superadmin. El admin de un Centro sube
+ * CDs y ve las personas y lo que se ve en su Centro. Guardar sin conexión:
+ * editor o admin del lugar donde está.
  */
 const administracion = computed<NavItem[]>(() => {
     const usuario = page.props.auth.user;
@@ -78,16 +78,21 @@ const administracion = computed<NavItem[]>(() => {
 
     const items: NavItem[] = [];
 
+    if (usuario.esAdmin) {
+        items.push({
+            title: 'Subir CD',
+            href: SubirController.index(),
+            icon: Upload,
+        });
+    }
+
     if (usuario.esSuperadmin) {
-        items.push(
-            { title: 'Subir CD', href: SubirController.index(), icon: Upload },
-            {
-                title: 'Nube',
-                href: NubeController.index(),
-                icon: Cloud,
-                isActive: isCurrentOrParentUrl('/admin/nube'),
-            },
-        );
+        items.push({
+            title: 'Nube',
+            href: NubeController.index(),
+            icon: Cloud,
+            isActive: isCurrentOrParentUrl('/admin/nube'),
+        });
     }
 
     if (usuario.puedeGuardarSinConexion) {

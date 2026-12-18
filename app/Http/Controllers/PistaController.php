@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Album;
 use App\Models\Pista;
 use App\Nube\TraerPista;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,9 @@ class PistaController extends Controller
      */
     public function update(Request $request, Pista $pista): RedirectResponse
     {
+        // El admin de un Centro corrige lo que se ve en su Centro; el superadmin, todo.
+        $this->soloSiLoPuedeVer($pista->esEscuchablePara($this->usuario($request)));
+
         $datos = $request->validate([
             'titulo' => ['required', 'string', 'max:255'],
             'interprete' => ['nullable', 'string', 'max:255'],
@@ -65,9 +69,19 @@ class PistaController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function destroy(Pista $pista): RedirectResponse
+    public function destroy(Request $request, Pista $pista): RedirectResponse
     {
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($pista->esEscuchablePara($usuario));
+
         $album = $pista->album;
+
+        if (! $album->loPuedeBorrar($usuario)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => Album::SE_VE_EN_OTROS_LUGARES]);
+
+            return back();
+        }
+
         $pista->delete();
 
         // Un álbum sin pistas no tiene nada que mostrar.

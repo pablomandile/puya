@@ -332,13 +332,13 @@
                 <tbody>
                     <tr><td>Coordinador</td><td>Escucha lo habilitado ahí y arma sus propias playlists y scripts.</td></tr>
                     <tr><td>Editor</td><td>Lo mismo, y además edita las playlists y los scripts de otras personas que se ven ahí, y guarda álbumes para escuchar sin conexión.</td></tr>
-                    <tr><td>Admin</td><td>Lo mismo que un editor, y además decide qué se ve en su centro y quién va: aprueba cuentas, suma o saca personas y les cambia el rol.</td></tr>
+                    <tr><td>Admin</td><td>Lo mismo que un editor, y además decide qué se ve en su centro y quién va: aprueba cuentas, suma o saca personas y les cambia el rol. También sube CDs y corrige los álbumes que se ven en su centro.</td></tr>
                 </tbody>
             </table>
             <p>
                 En un <strong>anexo todos son coordinadores</strong>: quien es admin o editor en un centro, en un anexo es
                 coordinador. Aparte está el <strong>superadmin</strong>, que ve todo sin importar el lugar y hace lo de toda la
-                editorial: sube CDs, maneja la nube, crea los lugares, descarga los MP3 y bloquea cuentas.
+                editorial: maneja la nube, crea los lugares, descarga los MP3 y bloquea cuentas.
             </p>
 
             <h3 id="crear-cuenta">Crear tu cuenta</h3>
@@ -422,7 +422,7 @@
                     <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. Primero van las <a href="#carpetas">carpetas</a>, que se abren con la flechita. El <span class="boton-ui">+</span> crea una playlist o una carpeta.</td></tr>
                     <tr><td>Scripts</td><td>Los guiones que podés ver. El <span class="boton-ui">+</span> crea uno nuevo.</td></tr>
                     <tr><td>Arriba</td><td>Dónde estás y con qué rol. Si vas a varios lugares, tocalo para cambiar.</td></tr>
-                    <tr><td>Administración</td><td>Según tu rol donde estás: <strong>En este dispositivo</strong> (editores y admins), <strong>Usuarios</strong> y lo que se ve en tu centro (admins). El superadmin tiene además Subir CD, Nube y Lugares.</td></tr>
+                    <tr><td>Administración</td><td>Según tu rol donde estás: <strong>En este dispositivo</strong> (editores y admins), <strong>Usuarios</strong>, <strong>Subir CD</strong> y lo que se ve en tu centro (admins). El superadmin tiene además Nube y Lugares.</td></tr>
                     <tr><td>Abajo</td><td><strong>Manual de uso</strong> (este manual), <strong>Instalar app</strong> si se puede, y tu nombre, con la configuración y <strong>Cerrar sesión</strong>.</td></tr>
                 </tbody>
             </table>
@@ -789,11 +789,12 @@
             <ul>
                 <li>
                     El <strong>admin de un centro</strong>, mientras está en su centro: aprueba las cuentas de quienes pidieron
-                    su centro, suma o saca personas, les cambia el rol ahí y decide qué se ve en su centro. No toca otros
-                    lugares. Si va a un anexo, ahí es coordinador.
+                    su centro, suma o saca personas, les cambia el rol ahí y decide qué se ve en su centro. También sube CDs
+                    (quedan habilitados en su centro) y corrige o borra los álbumes que se ven ahí. No toca otros lugares.
+                    Si va a un anexo, ahí es coordinador.
                 </li>
                 <li>
-                    El <strong>superadmin</strong>: todo lo anterior en todos los lugares, y además sube CDs, maneja la nube,
+                    El <strong>superadmin</strong>: todo lo anterior en todos los lugares, y además maneja la nube,
                     crea los lugares, descarga los MP3, trae álbumes al servidor y bloquea cuentas. Ve todo, esté donde esté.
                 </li>
             </ul>
@@ -875,7 +876,7 @@
                 <li>En <strong>Subir CD</strong>, arrastrá todos los MP3 de un CD a la zona punteada (o tocala para elegirlos).</li>
                 <li>Puya lee sus etiquetas (álbum, intérprete, año, número de pista) y la carátula, y arma el álbum solo.</li>
                 <li>Los temas de un compilado que se suben juntos quedan en el mismo álbum.</li>
-                <li>Al terminar, revisá el álbum y habilitalo en los lugares que corresponda.</li>
+                <li>Al terminar, revisá el álbum y habilitalo en los lugares que corresponda. Si lo sube el admin de un centro, queda habilitado en su centro.</li>
             </ol>
             <x-manual-figura archivo="subir" pie="Subir CD: se sueltan los MP3 en la zona punteada." />
 
@@ -884,6 +885,10 @@
                 En la página de un álbum, <span class="boton-ui">Editar</span> corrige el título, el intérprete, el año, el género
                 y la carátula. En cada tema, <span class="boton-ui">ⓘ</span> → <span class="boton-ui">Corregir datos</span> corrige
                 los suyos. Las correcciones se guardan sólo en Puya: el archivo MP3 no se toca.
+            </p>
+            <p>
+                El admin de un centro corrige los álbumes que se ven en su centro. Borrar un álbum o un tema se lo saca a
+                todos, así que sólo puede borrar los que se ven únicamente en su centro; los demás, el superadmin.
             </p>
             <x-manual-figura archivo="album-admin" pie="Un álbum de la nube, con las herramientas de admin." />
             <x-manual-figura archivo="editar-album" pie="Editar los datos y la carátula de un álbum." />

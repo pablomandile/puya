@@ -12,6 +12,9 @@ use Inertia\Response;
 
 /**
  * Subir un CD: la pantalla arrastra todos los MP3 y los manda de a uno.
+ *
+ * Lo sube el superadmin o el admin de un Centro. Lo que sube el admin de un
+ * Centro queda habilitado en su Centro: si no, no lo vería ni él.
  */
 class SubirController extends Controller
 {
@@ -46,6 +49,10 @@ class SubirController extends Controller
             $admin,
             $datos['lote'] ?? null,
         );
+
+        if (! $admin->esSuperadmin() && $admin->lugarActual !== null) {
+            $album->lugares()->syncWithoutDetaching([$admin->lugarActual->id]);
+        }
 
         return response()->json([
             'estado' => $estado,

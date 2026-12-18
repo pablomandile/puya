@@ -65,10 +65,12 @@ defineOptions({
 });
 
 const page = usePage();
-// Editar, traer, descargar, liberar y borrar: lo global, del superadmin.
+// Traer, liberar, leer tags de la nube y descargar: del superadmin.
 const esSuperadmin = computed(
     () => page.props.auth.user?.esSuperadmin ?? false,
 );
+// Editar y borrar el álbum y sus temas: también el admin de un Centro.
+const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
 // Guardar en el dispositivo: el editor o el admin del lugar donde está.
 const puedeGuardar = computed(
     () => page.props.auth.user?.puedeGuardarSinConexion ?? false,
@@ -435,15 +437,15 @@ const borrarPista = (p: PistaDetalle) => {
                         :id="album.id"
                         :lugares="lugares"
                     />
-                    <template v-if="esSuperadmin || puedeGuardar">
+                    <template v-if="esAdmin || puedeGuardar">
                         <Badge
-                            v-if="esSuperadmin && album.revisar"
+                            v-if="esAdmin && album.revisar"
                             variant="outline"
                         >
                             Le faltaban tags: revisalo
                         </Badge>
                         <Button
-                            v-if="esSuperadmin"
+                            v-if="esAdmin"
                             size="sm"
                             variant="outline"
                             @click="editarAbierto = true"
@@ -539,7 +541,7 @@ const borrarPista = (p: PistaDetalle) => {
                             Liberar del servidor
                         </Button>
                         <Button
-                            v-if="album.sinLeer"
+                            v-if="esSuperadmin && album.sinLeer"
                             size="sm"
                             variant="outline"
                             :disabled="leyendo"
@@ -552,6 +554,7 @@ const borrarPista = (p: PistaDetalle) => {
                             Leer tags ({{ album.sinLeer }} pendientes)
                         </Button>
                         <Button
+                            v-if="esAdmin"
                             size="sm"
                             variant="ghost"
                             class="text-destructive hover:text-destructive"
@@ -722,7 +725,7 @@ const borrarPista = (p: PistaDetalle) => {
                         </a>
                     </Button>
                     <Button
-                        v-if="esSuperadmin"
+                        v-if="esAdmin"
                         size="icon"
                         variant="ghost"
                         class="hidden size-8 text-muted-foreground hover:text-destructive sm:inline-flex"
@@ -755,11 +758,11 @@ const borrarPista = (p: PistaDetalle) => {
         v-model:abierto="infoAbierta"
         :pista="pistas.find((p) => p.id === pistaElegida?.id) ?? null"
         :album="album"
-        :es-admin="esSuperadmin"
+        :es-admin="esAdmin"
     />
 
     <EditarAlbum
-        v-if="esSuperadmin"
+        v-if="esAdmin"
         v-model:abierto="editarAbierto"
         :album="album"
     />

@@ -47,6 +47,8 @@ class Album extends Model
     /** La subió un admin. Ninguna subida posterior la pisa. */
     public const PORTADA_MANUAL = 'manual';
 
+    public const SE_VE_EN_OTROS_LUGARES = 'Este álbum también se ve en otros lugares: sólo el superadmin puede borrarlo.';
+
     protected $table = 'albums';
 
     protected static function booted(): void
@@ -102,6 +104,23 @@ class Album extends Model
     public function fuente(): BelongsTo
     {
         return $this->belongsTo(Fuente::class);
+    }
+
+    /**
+     * Borrarlo, o borrarle un tema: el superadmin siempre; el admin de un
+     * Centro, sólo si el álbum no se ve en ningún otro lugar, porque borrarlo
+     * se lo saca a todos.
+     */
+    public function loPuedeBorrar(User $usuario): bool
+    {
+        $administra = $usuario->lugaresQueAdministra();
+
+        if ($administra === null) {
+            return true;
+        }
+
+        return $this->esVisiblePara($usuario)
+            && $this->lugares()->whereNotIn('lugares.id', $administra)->doesntExist();
     }
 
     public function esDeLaNube(): bool

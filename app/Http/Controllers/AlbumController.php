@@ -67,6 +67,9 @@ class AlbumController extends Controller
 
     public function update(Request $request, Album $album): RedirectResponse
     {
+        // El admin de un Centro edita lo que se ve en su Centro; el superadmin, todo.
+        $this->soloSiLoPuedeVer($album->esVisiblePara($this->usuario($request)));
+
         $datos = $request->validate([
             'titulo' => ['required', 'string', 'max:255'],
             'interprete' => ['nullable', 'string', 'max:255'],
@@ -99,8 +102,17 @@ class AlbumController extends Controller
         return back();
     }
 
-    public function destroy(Album $album): RedirectResponse
+    public function destroy(Request $request, Album $album): RedirectResponse
     {
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($album->esVisiblePara($usuario));
+
+        if (! $album->loPuedeBorrar($usuario)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => Album::SE_VE_EN_OTROS_LUGARES]);
+
+            return back();
+        }
+
         $titulo = $album->titulo;
         $deLaNube = $album->esDeLaNube();
         $album->delete();
@@ -158,6 +170,8 @@ class AlbumController extends Controller
      */
     public function subirPortada(Request $request, Album $album, NormalizarImagen $normalizar): RedirectResponse
     {
+        $this->soloSiLoPuedeVer($album->esVisiblePara($this->usuario($request)));
+
         $request->validate([
             'imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ], [

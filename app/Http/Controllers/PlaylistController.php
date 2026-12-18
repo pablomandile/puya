@@ -20,9 +20,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Las playlists. Cualquiera arma las suyas; las ven su dueño, los admins y los
- * lugares donde un admin la habilitó. Las edita su dueño, un admin o un editor
- * que la ve.
+ * Las playlists. Cualquiera arma las suyas; las ven su dueño, el superadmin y
+ * quien está en un lugar donde un admin la habilitó. Las edita su dueño, el
+ * superadmin o un editor o admin del lugar donde se ve.
  *
  * Además de temas, una playlist puede tener pausas: un silencio de la duración
  * que se elija, sin archivo de audio.
@@ -45,7 +45,7 @@ class PlaylistController extends Controller
     private const MAXIMO_DE_UNA_NOTA = 120;
 
     /** Lo que ve un coordinador o un editor al crear algo que nadie más ve todavía. */
-    public const AVISO_PRIVADA = 'La ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.';
+    public const AVISO_PRIVADA = 'La ven solo vos y el superadmin. Para que la vean en un lugar, pedile a un admin que la habilite.';
 
     public function show(Request $request, Playlist $playlist): Response
     {
@@ -218,11 +218,13 @@ class PlaylistController extends Controller
 
         /*
          * Si la suma un admin a una playlist que ya está en lugares, los álbumes
-         * de ESTOS temas se habilitan ahí también. Si la suma otro, no: eso lo
-         * decide un admin. Los que ya faltaban (temas que sumó otra persona) no
-         * se completan de paso: el admin los ve como faltantes.
+         * de ESTOS temas se habilitan ahí también (un admin de Centro, sólo en
+         * su Centro). Si la suma otro, no: eso lo decide un admin. Los que ya
+         * faltaban (temas que sumó otra persona) no se completan de paso: el
+         * admin los ve como faltantes.
          */
-        $sumados = $this->usuario($request)->esAdmin() ? $habilitar->pistasNuevas($playlist, $pistas) : 0;
+        $usuario = $this->usuario($request);
+        $sumados = $usuario->esAdmin() ? $habilitar->pistasNuevas($playlist, $pistas, $usuario->lugaresQueAdministra()) : 0;
 
         $temas = $n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas";
         $de = $album ? " de «{$album->titulo}»" : '';
@@ -306,7 +308,7 @@ class PlaylistController extends Controller
      */
     private function soloEscuchables(User $usuario, array $pistas): array
     {
-        if ($pistas === [] || $usuario->esAdmin()) {
+        if ($pistas === [] || $usuario->esSuperadmin()) {
             return $pistas;
         }
 

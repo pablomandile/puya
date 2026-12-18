@@ -11,7 +11,9 @@ defineProps<{
 }>();
 
 const page = usePage();
-const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
+const esSuperadmin = computed(
+    () => page.props.auth.user?.esSuperadmin ?? false,
+);
 </script>
 
 <template>
@@ -31,7 +33,7 @@ const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
             class="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground"
         >
             <p>Todavía no hay álbumes en la biblioteca.</p>
-            <Button v-if="esAdmin" class="mt-4" as-child>
+            <Button v-if="esSuperadmin" class="mt-4" as-child>
                 <Link :href="SubirController.index()">Subir el primer CD</Link>
             </Button>
         </div>

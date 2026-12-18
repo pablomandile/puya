@@ -54,7 +54,7 @@ test('quien entra por primera vez queda pendiente', function () {
     $usuario = User::sole();
     expect($usuario->email)->toBe('ana@ejemplo.com')
         ->and($usuario->estado)->toBe(User::ESTADO_PENDIENTE)
-        ->and($usuario->rol)->toBe(User::ROL_COORDINADOR)
+        ->and($usuario->superadmin)->toBeFalse()
         ->and($usuario->email_verified_at)->not->toBeNull();
 
     $this->assertAuthenticatedAs($usuario);

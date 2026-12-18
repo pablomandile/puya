@@ -81,7 +81,7 @@ const agregar = (id: number) =>
 const sacar = (p: { id: number; nombre: string }) => {
     if (
         window.confirm(
-            `¿Sacar «${p.nombre}» de la carpeta? No se borra: queda suelta, y la ven solo su dueño y los admins hasta que un admin la habilite.`,
+            `¿Sacar «${p.nombre}» de la carpeta? No se borra: queda suelta, y la ven solo su dueño y el superadmin hasta que un admin la habilite.`,
         )
     ) {
         router.delete(

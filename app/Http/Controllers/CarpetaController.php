@@ -71,7 +71,7 @@ class CarpetaController extends Controller
         $usuario = $this->usuario($request);
         $carpeta = $usuario->carpetas()->create(['nombre' => $datos['nombre']]);
 
-        $privada = $usuario->esAdmin() ? '' : ' La ven solo vos y los administradores, hasta que un admin la habilite.';
+        $privada = $usuario->esAdmin() ? '' : ' La ven solo vos y el superadmin, hasta que un admin la habilite.';
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la carpeta «{$carpeta->nombre}».".$privada]);
 
         return redirect()->route('carpetas.show', $carpeta);
@@ -128,7 +128,7 @@ class CarpetaController extends Controller
             return back();
         }
 
-        $sumados = $habilitar->ponerEnCarpeta($playlist, $carpeta, cascadear: $usuario->esAdmin());
+        $sumados = $habilitar->ponerEnCarpeta($playlist, $carpeta, soloEn: $usuario->lugaresQueAdministra());
 
         $tambien = match ($sumados) {
             0 => '',
@@ -149,7 +149,7 @@ class CarpetaController extends Controller
 
         $habilitar->sacarDeCarpeta($playlist);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "«{$playlist->nombre}» salió de «{$carpeta->nombre}». La ven solo su dueño y los admins, hasta que un admin la habilite."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "«{$playlist->nombre}» salió de «{$carpeta->nombre}». La ven solo su dueño y el superadmin, hasta que un admin la habilite."]);
 
         return back();
     }

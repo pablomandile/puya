@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Lugar;
 use App\Models\User;
+use App\Usuarios\AvisarCuentaEnEspera;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class SesionController extends Controller
      * Mientras espera, la persona corrige a qué lugares va. Después de la
      * aprobación, sólo un admin los cambia.
      */
-    public function lugares(Request $request): RedirectResponse
+    public function lugares(Request $request, AvisarCuentaEnEspera $avisar): RedirectResponse
     {
         /** @var User $usuario */
         $usuario = $request->user();
@@ -50,7 +51,13 @@ class SesionController extends Controller
             'lugares.*' => ['integer', Rule::exists(Lugar::class, 'id')],
         ]);
 
-        $usuario->lugares()->sync($datos['lugares']);
+        $cambios = $usuario->lugares()->sync($datos['lugares']);
+
+        // Los admins de los Centros que acaba de sumar se enteran de que espera.
+        $nuevos = array_values(array_map(intval(...), $cambios['attached']));
+        if ($nuevos !== []) {
+            $avisar($usuario, $nuevos);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Listo: el administrador va a ver tus lugares.']);
 

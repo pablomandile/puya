@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\LugarActual;
 use App\Models\Album;
 use App\Models\Lugar;
 use App\Models\Pista;
@@ -45,7 +46,7 @@ test('cualquiera crea scripts, también un coordinador, y queda privado con avis
 
     $this->actingAs($this->usuario)->post(route('scripts.store'), ['nombre' => 'Del coordinador'])
         ->assertRedirect()
-        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'Lo ven solo vos y los administradores'));
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'Lo ven solo vos y el superadmin'));
 
     expect(Script::count())->toBe(3);
 
@@ -73,11 +74,13 @@ test('habilitado en su lugar: lo ven y bajan el PDF y el texto; lo cambian su du
     $this->actingAs($this->usuario)->post(route('scripts.agregarPlaylist', $script), ['playlist_id' => $this->cierre->id])->assertForbidden();
     $this->actingAs($this->usuario)->delete(route('scripts.destroy', $script))->assertForbidden();
 
-    // Otro editor que lo ve, sí; uno de otro lugar, no lo ve.
-    $otroEditor = User::factory()->editor()->create();
+    // Un editor de otro lugar no lo ve; editor también acá, y estando acá, sí.
+    $otroEditor = User::factory()->conRol(User::ROL_EDITOR, Lugar::factory()->create())->create();
     $this->actingAs($otroEditor)->patch(route('scripts.update', $script), ['nombre' => 'X'])->assertNotFound();
-    enLugar($otroEditor);
-    $this->actingAs($otroEditor)->patch(route('scripts.update', $script), ['nombre' => 'Renombrado'])->assertRedirect();
+    $aca = enLugar();
+    $otroEditor->lugares()->syncWithoutDetaching([$aca->id => ['rol' => User::ROL_EDITOR]]);
+    $this->actingAs($otroEditor)->withSession([LugarActual::SESION => $aca->id])
+        ->patch(route('scripts.update', $script), ['nombre' => 'Renombrado'])->assertRedirect();
     expect($script->fresh()->nombre)->toBe('Renombrado');
 });
 
@@ -270,17 +273,15 @@ test('un editor edita la playlist de otro, pero no entra a lo de admin', functio
     $this->actingAs($this->editor)->get(route('admin.subir'))->assertNotFound();
 });
 
-test('un admin hace editor a alguien, y el último admin no puede dejar de serlo', function () {
-    $this->actingAs($this->admin)
-        ->patch(route('admin.usuarios.rol', $this->usuario), ['rol' => 'editor'])
-        ->assertRedirect();
-    expect($this->usuario->fresh()->esEditor())->toBeTrue()
-        ->and($this->usuario->fresh()->esAdmin())->toBeFalse();
+test('un admin hace editor a alguien en un lugar, y ahí edita lo ajeno', function () {
+    $lugar = enLugar();
 
     $this->actingAs($this->admin)
-        ->patch(route('admin.usuarios.rol', $this->admin), ['rol' => 'editor'])
+        ->patch(route('admin.usuarios.rol', $this->usuario), ['lugar' => $lugar->id, 'rol' => 'editor'])
         ->assertRedirect();
-    expect($this->admin->fresh()->esAdmin())->toBeTrue();
+
+    $this->actingAs($this->usuario->fresh())->get(route('inicio'))
+        ->assertInertia(fn ($p) => $p->where('auth.user.esEditor', true)->where('auth.user.esAdmin', false));
 });
 
 /* ---------- Pausas ---------- */

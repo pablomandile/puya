@@ -16,6 +16,9 @@ use Inertia\Inertia;
 
 /**
  * El botón «Lugares» de un álbum, una playlist, una carpeta o un script: en qué lugares se ve.
+ *
+ * El superadmin elige entre todos. El admin de un Centro sólo pone o saca su
+ * Centro: lo que llega para los demás lugares se ignora y quedan como estaban.
  */
 class HabilitarController extends Controller
 {
@@ -23,7 +26,7 @@ class HabilitarController extends Controller
 
     public function album(Request $request, Album $album): RedirectResponse
     {
-        $lugares = $this->lugares($request);
+        $lugares = $this->lugares($request, $album);
         $this->habilitar->album($album, $lugares);
 
         return $this->listo($this->textoDeLugares('El álbum', $lugares));
@@ -34,7 +37,7 @@ class HabilitarController extends Controller
         // Adentro de una carpeta se ve donde se ve la carpeta.
         abort_if($playlist->carpeta_id !== null, 422, 'Esa playlist está en una carpeta: se habilita la carpeta.');
 
-        $lugares = $this->lugares($request);
+        $lugares = $this->lugares($request, $playlist);
         $sumados = $this->habilitar->playlist($playlist, $lugares);
 
         return $this->listo($this->textoDeLugares('La playlist', $lugares).$this->textoDeSumados($sumados));
@@ -42,7 +45,7 @@ class HabilitarController extends Controller
 
     public function script(Request $request, Script $script): RedirectResponse
     {
-        $lugares = $this->lugares($request);
+        $lugares = $this->lugares($request, $script);
         $sumados = $this->habilitar->script($script, $lugares);
 
         return $this->listo($this->textoDeLugares('El script', $lugares).$this->textoDeSumados($sumados));
@@ -50,36 +53,53 @@ class HabilitarController extends Controller
 
     public function carpeta(Request $request, Carpeta $carpeta): RedirectResponse
     {
-        $lugares = $this->lugares($request);
+        $lugares = $this->lugares($request, $carpeta);
         $sumados = $this->habilitar->carpeta($carpeta, $lugares);
 
         return $this->listo($this->textoDeLugares('La carpeta', $lugares).$this->textoDeSumados($sumados));
     }
 
-    public function completarCarpeta(Carpeta $carpeta): RedirectResponse
+    public function completarCarpeta(Request $request, Carpeta $carpeta): RedirectResponse
     {
-        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($carpeta)));
+        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($carpeta, $this->usuario($request)->lugaresQueAdministra())));
     }
 
-    public function completarPlaylist(Playlist $playlist): RedirectResponse
+    public function completarPlaylist(Request $request, Playlist $playlist): RedirectResponse
     {
-        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($playlist)));
+        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($playlist, $this->usuario($request)->lugaresQueAdministra())));
     }
 
-    public function completarScript(Script $script): RedirectResponse
+    public function completarScript(Request $request, Script $script): RedirectResponse
     {
-        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($script)));
+        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($script, $this->usuario($request)->lugaresQueAdministra())));
     }
 
-    /** @return list<int> */
-    private function lugares(Request $request): array
+    /**
+     * Los lugares en los que queda: los pedidos, entre los que administra
+     * quien guarda; los demás, como estaban.
+     *
+     * @return list<int>
+     */
+    private function lugares(Request $request, Album|Playlist|Script|Carpeta $item): array
     {
         $datos = $request->validate([
             'lugares' => ['present', 'array'],
             'lugares.*' => ['integer', Rule::exists(Lugar::class, 'id')],
         ]);
 
-        return array_values(array_unique(array_map(intval(...), $datos['lugares'])));
+        $pedidos = array_values(array_unique(array_map(intval(...), $datos['lugares'])));
+        $administra = $this->usuario($request)->lugaresQueAdministra();
+
+        if ($administra === null) {
+            return $pedidos;
+        }
+
+        $antes = array_map(intval(...), $item->lugares()->pluck('lugares.id')->all());
+
+        return array_values(array_unique([
+            ...array_diff($antes, $administra),
+            ...array_intersect($pedidos, $administra),
+        ]));
     }
 
     /** @param  list<int>  $lugares */

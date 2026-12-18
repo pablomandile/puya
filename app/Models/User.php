@@ -23,7 +23,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string|null $password
  * @property string|null $google_id
  * @property string|null $avatar_url
- * @property string $rol
+ * @property bool $superadmin
  * @property string $estado
  * @property int|null $aprobado_por
  * @property CarbonImmutable|null $aprobado_en
@@ -31,24 +31,40 @@ use Illuminate\Notifications\Notifiable;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'google_id', 'avatar_url', 'rol', 'estado'])]
+#[Fillable(['name', 'email', 'password', 'google_id', 'avatar_url', 'estado'])]
 #[Hidden(['password', 'remember_token', 'google_id'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /** Todo: el catálogo, la nube, los usuarios, los lugares y qué se ve en cada uno. */
+    /*
+     * El rol es de cada lugar al que pertenece (la columna rol de lugar_user):
+     * al entrar, la persona dice en qué lugar está y toma el rol de ahí. En un
+     * Anexo siempre es coordinador. Lo global es del superadmin (la columna
+     * superadmin), que ve todo sin importar el lugar.
+     */
+
+    /** En su Centro: qué se ve ahí y quién está, y edita lo que se ve ahí. */
     public const ROL_ADMIN = 'admin';
 
-    /** Escucha lo habilitado en sus lugares y arma sus propias playlists y scripts. */
+    /** Escucha lo habilitado en el lugar y arma sus propias playlists y scripts. */
     public const ROL_COORDINADOR = 'coordinador';
 
-    /** Lo mismo que un coordinador, y además edita las playlists y scripts de otros que puede ver. */
+    /** Lo mismo que un coordinador, y además edita las playlists y scripts de otros que se ven en el lugar. */
     public const ROL_EDITOR = 'editor';
 
     /** @var list<string> */
     public const ROLES = [self::ROL_COORDINADOR, self::ROL_EDITOR, self::ROL_ADMIN];
+
+    /**
+     * El lugar donde dice que está ahora (lo pone el middleware LugarActual
+     * con lo de la sesión). No se guarda: es de este pedido.
+     */
+    public ?Lugar $lugarActual = null;
+
+    /** Su rol en el lugar actual. */
+    public string $rolActual = self::ROL_COORDINADOR;
 
     /** Se registró y espera que un admin lo habilite. */
     public const ESTADO_PENDIENTE = 'pendiente';
@@ -67,18 +83,88 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'aprobado_en' => 'datetime',
             'password' => 'hashed',
+            'superadmin' => 'boolean',
         ];
     }
 
-    public function esAdmin(): bool
+    /** El catálogo, la nube, los lugares, las cuentas: todo, y ve todo. */
+    public function esSuperadmin(): bool
     {
-        return $this->rol === self::ROL_ADMIN && $this->estaAprobado();
+        return $this->superadmin && $this->estaAprobado();
     }
 
-    /** Editor o admin: edita las playlists y scripts de otros que puede ver. */
+    /**
+     * Administra el lugar donde está ahora: el superadmin, o quien es admin
+     * del Centro que eligió.
+     */
+    public function esAdmin(): bool
+    {
+        return $this->esSuperadmin() || $this->esAdminDelLugar();
+    }
+
+    /** Admin del Centro donde está ahora (sin contar al superadmin). */
+    public function esAdminDelLugar(): bool
+    {
+        return $this->estaAprobado()
+            && $this->lugarActual?->tipo === Lugar::TIPO_CENTRO
+            && $this->rolActual === self::ROL_ADMIN;
+    }
+
+    /**
+     * Editor o admin donde está ahora (o superadmin): edita las playlists y
+     * scripts de otros que se ven ahí, y guarda álbumes sin conexión.
+     */
     public function esEditor(): bool
     {
-        return in_array($this->rol, [self::ROL_EDITOR, self::ROL_ADMIN], true) && $this->estaAprobado();
+        if ($this->esSuperadmin()) {
+            return true;
+        }
+
+        return $this->estaAprobado()
+            && $this->lugarActual?->tipo === Lugar::TIPO_CENTRO
+            && in_array($this->rolActual, [self::ROL_EDITOR, self::ROL_ADMIN], true);
+    }
+
+    /** Guardar álbumes en el dispositivo para escucharlos sin conexión. */
+    public function puedeGuardarSinConexion(): bool
+    {
+        return $this->esEditor();
+    }
+
+    /**
+     * Para este pedido: dónde está y con qué rol. En un Anexo, coordinador
+     * aunque la membresía diga otra cosa.
+     */
+    public function establecerLugar(?Lugar $lugar, ?string $rol = null): void
+    {
+        $this->lugarActual = $lugar;
+        $this->rolActual = $lugar !== null && $lugar->tipo === Lugar::TIPO_CENTRO && in_array($rol, self::ROLES, true)
+            ? $rol
+            : self::ROL_COORDINADOR;
+    }
+
+    /**
+     * Los lugares cuyo contenido maneja: null son todos (superadmin); si no,
+     * el Centro donde es admin ahora, o ninguno.
+     *
+     * @return list<int>|null
+     */
+    public function lugaresQueAdministra(): ?array
+    {
+        if ($this->esSuperadmin()) {
+            return null;
+        }
+
+        return $this->esAdminDelLugar() && $this->lugarActual !== null ? [$this->lugarActual->id] : [];
+    }
+
+    /** Si administra ese lugar (el superadmin, todos). */
+    public function administraElLugar(Lugar|int $lugar): bool
+    {
+        $administra = $this->lugaresQueAdministra();
+        $id = $lugar instanceof Lugar ? $lugar->id : $lugar;
+
+        return $administra === null || in_array($id, $administra, true);
     }
 
     public function estaAprobado(): bool
@@ -101,7 +187,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return;
         }
 
-        $this->rol = self::ROL_ADMIN;
+        $this->superadmin = true;
 
         if (! $this->estaAprobado()) {
             $this->estado = self::ESTADO_APROBADO;
@@ -118,19 +204,29 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @return BelongsToMany<Lugar, $this> */
     public function lugares(): BelongsToMany
     {
-        return $this->belongsToMany(Lugar::class);
+        return $this->belongsToMany(Lugar::class)->withPivot('rol');
     }
 
     /**
-     * Los lugares a los que pertenece, para filtrar lo que ve. No se guarda en
-     * memoria: un admin puede cambiarlos en el medio y la respuesta tiene que
-     * ser la de ahora.
+     * Los lugares a los que pertenece. No se guarda en memoria: un admin puede
+     * cambiarlos en el medio y la respuesta tiene que ser la de ahora.
      *
      * @return list<int>
      */
     public function idsDeLugares(): array
     {
         return array_values(array_map(intval(...), $this->lugares()->pluck('lugares.id')->all()));
+    }
+
+    /**
+     * Los lugares cuyo contenido ve ahora: el que eligió al entrar. Sin lugar
+     * elegido, ninguno (ve sólo lo suyo).
+     *
+     * @return list<int>
+     */
+    public function idsDeLugaresQueVe(): array
+    {
+        return $this->lugarActual !== null ? [$this->lugarActual->id] : [];
     }
 
     /** @return HasMany<Playlist, $this> */
@@ -156,8 +252,8 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /** @param  Builder<User>  $query */
-    public function scopeAdmins(Builder $query): void
+    public function scopeSuperadmins(Builder $query): void
     {
-        $query->where('rol', self::ROL_ADMIN)->where('estado', self::ESTADO_APROBADO);
+        $query->where('superadmin', true)->where('estado', self::ESTADO_APROBADO);
     }
 }

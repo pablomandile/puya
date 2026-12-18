@@ -5,7 +5,10 @@ use App\Http\Middleware\BarrerTemporales;
 use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LugarActual;
 use App\Http\Middleware\SoloAdministrador;
+use App\Http\Middleware\SoloEditor;
+use App\Http\Middleware\SoloSuperadministrador;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            // Antes de Inertia: el rol que comparte depende del lugar elegido.
+            LugarActual::class,
             HandleInertiaRequests::class,
             /*
              * Con un preload por chunk el header `Link` pasó los 8 KB en otra app
@@ -38,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'aprobado' => Aprobado::class,
             'admin' => SoloAdministrador::class,
+            'superadmin' => SoloSuperadministrador::class,
+            'editor' => SoloEditor::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

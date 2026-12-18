@@ -1,6 +1,7 @@
 <?php
 
 use App\Catalogo\AgregarPista;
+use App\Http\Middleware\LugarActual;
 use App\Models\Album;
 use App\Models\Lugar;
 use App\Models\Pista;
@@ -190,9 +191,11 @@ test('álbumes, intérpretes, canciones y el buscador muestran sólo lo de sus l
     $this->get(route('buscar', ['q' => 'otro']))->assertInertia(fn ($p) => $p->has('albums', 0));
     $this->get(route('albums.show', $ajeno))->assertNotFound();
 
-    // Sumarlo al otro lugar se lo muestra.
+    // Sumado al otro lugar, ve lo de ese lugar cuando dice que está ahí: un
+    // lugar a la vez.
     $this->usuario->lugares()->attach($otroLugar);
-    $this->get(route('inicio'))->assertInertia(fn ($p) => $p->has('albums', 2));
+    $this->withSession([LugarActual::SESION => $otroLugar->id])
+        ->get(route('inicio'))->assertInertia(fn ($p) => $p->has('albums', 1)->where('albums.0.titulo', 'Otro disco'));
 
     // Un admin ve todo, esté donde esté.
     $this->actingAs(User::factory()->admin()->create())

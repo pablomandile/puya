@@ -11,7 +11,7 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        // Un aviso largo (como el de «la ven solo vos y los administradores»)
+        // Un aviso largo (como el de «la ven solo vos y el superadmin»)
         // necesita más tiempo en pantalla que los tres segundos de siempre.
         toast[data.type](data.message, {
             duration: data.message.length > 90 ? 9000 : undefined,

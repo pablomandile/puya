@@ -10,6 +10,7 @@
             ['confirmar-email', 'Confirmar el email'],
             ['espera', 'La espera y tus lugares'],
             ['entrar', 'Entrar y salir'],
+            ['donde-estas', '¿Dónde estás hoy?'],
             ['olvide', 'Si te olvidaste la contraseña'],
         ]],
         ['pantalla', 'La pantalla', [
@@ -323,16 +324,22 @@
             </p>
             <p>
                 Es una app interna: cada persona escucha lo que la editorial habilitó para su <strong>lugar</strong> (un centro o
-                un anexo). Hay tres roles:
+                un anexo). Una persona puede ir a varios lugares, y <strong>tiene un rol en cada uno</strong>: al entrar dice
+                <a href="#donde-estas">dónde está</a> y usa Puya con el rol de ese lugar. Hay tres roles:
             </p>
             <table>
-                <thead><tr><th>Rol</th><th>Qué puede hacer</th></tr></thead>
+                <thead><tr><th>Rol</th><th>Qué puede hacer en el lugar donde está</th></tr></thead>
                 <tbody>
-                    <tr><td>Coordinador</td><td>Escucha lo habilitado para sus lugares y arma sus propias playlists y scripts.</td></tr>
-                    <tr><td>Editor</td><td>Lo mismo, y además edita las playlists y los scripts de otras personas que puede ver.</td></tr>
-                    <tr><td>Admin</td><td>Todo: sube CDs, aprueba cuentas, crea lugares y decide qué se ve en cada uno.</td></tr>
+                    <tr><td>Coordinador</td><td>Escucha lo habilitado ahí y arma sus propias playlists y scripts.</td></tr>
+                    <tr><td>Editor</td><td>Lo mismo, y además edita las playlists y los scripts de otras personas que se ven ahí, y guarda álbumes para escuchar sin conexión.</td></tr>
+                    <tr><td>Admin</td><td>Lo mismo que un editor, y además decide qué se ve en su centro y quién va: aprueba cuentas, suma o saca personas y les cambia el rol.</td></tr>
                 </tbody>
             </table>
+            <p>
+                En un <strong>anexo todos son coordinadores</strong>: quien es admin o editor en un centro, en un anexo es
+                coordinador. Aparte está el <strong>superadmin</strong>, que ve todo sin importar el lugar y hace lo de toda la
+                editorial: sube CDs, maneja la nube, crea los lugares, descarga los MP3 y bloquea cuentas.
+            </p>
 
             <h3 id="crear-cuenta">Crear tu cuenta</h3>
             <p>Se puede entrar con una cuenta de Google o con un email y una contraseña.</p>
@@ -374,6 +381,17 @@
                 conexión</a> quedan en el dispositivo.
             </p>
 
+            <h3 id="donde-estas">¿Dónde estás hoy?</h3>
+            <p>
+                Si vas a más de un lugar, al entrar Puya pregunta <strong>«¿Dónde estás hoy?»</strong>. Elegí el centro o el
+                anexo donde estás: vas a ver lo habilitado ahí (más lo tuyo) y vas a tener el rol de ese lugar. Si vas a un solo
+                lugar, entrás directo.
+            </p>
+            <p>
+                Arriba en la barra lateral se ve dónde estás y con qué rol. Tocalo para cambiar de lugar cuando quieras.
+            </p>
+            <x-manual-figura archivo="donde-estas" pie="«¿Dónde estás hoy?»: cada lugar con el rol que tenés ahí." />
+
             <h3 id="olvide">Si te olvidaste la contraseña</h3>
             <p>
                 En la pantalla para entrar, tocá <span class="boton-ui">¿Te la olvidaste?</span>, escribí tu email y te llega un
@@ -403,7 +421,8 @@
                     <tr><td>Biblioteca</td><td><strong>Álbumes</strong>, <strong>Intérpretes</strong> y <strong>Canciones</strong>.</td></tr>
                     <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. Primero van las <a href="#carpetas">carpetas</a>, que se abren con la flechita. El <span class="boton-ui">+</span> crea una playlist o una carpeta.</td></tr>
                     <tr><td>Scripts</td><td>Los guiones que podés ver. El <span class="boton-ui">+</span> crea uno nuevo.</td></tr>
-                    <tr><td>Administración</td><td>Sólo para admins: Subir CD, Nube, En este dispositivo, Usuarios y Lugares.</td></tr>
+                    <tr><td>Arriba</td><td>Dónde estás y con qué rol. Si vas a varios lugares, tocalo para cambiar.</td></tr>
+                    <tr><td>Administración</td><td>Según tu rol donde estás: <strong>En este dispositivo</strong> (editores y admins), <strong>Usuarios</strong> y lo que se ve en tu centro (admins). El superadmin tiene además Subir CD, Nube y Lugares.</td></tr>
                     <tr><td>Abajo</td><td><strong>Manual de uso</strong> (este manual), <strong>Instalar app</strong> si se puede, y tu nombre, con la configuración y <strong>Cerrar sesión</strong>.</td></tr>
                 </tbody>
             </table>
@@ -444,7 +463,7 @@
                 <li><strong>Intérpretes</strong>: la lista de quienes cantan o tocan, cada uno con sus álbumes.</li>
                 <li><strong>Canciones</strong>: todos los temas en una tabla. Tocá el título de una columna para ordenar por ella.</li>
             </ul>
-            <p>Sólo aparece lo que está habilitado para tus lugares.</p>
+            <p>Sólo aparece lo que está habilitado en el lugar donde estás.</p>
             <x-manual-figura archivo="interpretes" pie="Intérpretes: a la izquierda la lista, a la derecha sus álbumes." />
             <x-manual-figura archivo="canciones" pie="Canciones: todos los temas que podés escuchar." />
 
@@ -574,13 +593,14 @@
 
             <h3 id="quien-ve">Quién ve una playlist</h3>
             <p>
-                Una playlist que armás vos la ven <strong>sólo vos y los administradores</strong>, hasta que un admin la habilita
-                en algún lugar. Mientras tanto, tiene la etiqueta <strong>«Solo vos y los admins»</strong> y un candadito en la barra
+                Una playlist que armás vos la ven <strong>sólo vos y el superadmin</strong>, hasta que un admin la habilita
+                en algún lugar. Mientras tanto, tiene la etiqueta <strong>«Solo vos y el superadmin»</strong> y un candadito en la barra
                 lateral. Cuando un admin la habilita, la etiqueta pasa a decir <strong>«Se ve en: …»</strong> con los lugares.
             </p>
             <x-manual-figura archivo="playlist-privada" pie="Una playlist privada, con su etiqueta." />
             <p>
-                La playlist la puede cambiar quien la armó, un admin o un <a href="#editores">editor</a> que la vea. Una playlist
+                La playlist la puede cambiar quien la armó, el superadmin, o un admin o un <a href="#editores">editor</a> del
+                lugar donde se ve. Una playlist
                 que está adentro de una <a href="#carpetas">carpeta</a> no se habilita sola: se ve donde se ve su carpeta.
             </p>
 
@@ -602,11 +622,11 @@
                 <li>
                     <strong>Sacarla</strong>: el ícono de la carpeta con un menos, al lado de cada playlist en la página de la
                     carpeta, o <span class="boton-ui">Carpeta…</span> → <span class="boton-ui">Sacar de la carpeta</span>. La
-                    playlist no se borra: queda suelta y la ven sólo su dueño y los admins, hasta que un admin la habilite.
+                    playlist no se borra: queda suelta y la ven sólo su dueño y el superadmin, hasta que un admin la habilite.
                 </li>
                 <li>
                     <strong>Renombrar o borrar</strong> la carpeta, desde su página. Borrarla <strong>no borra sus playlists</strong>:
-                    quedan sueltas, y las ven sólo sus dueños y los admins hasta que un admin las habilite.
+                    quedan sueltas, y las ven sólo sus dueños y el superadmin hasta que un admin las habilite.
                 </li>
             </ul>
             <p>
@@ -616,9 +636,9 @@
             <x-manual-figura archivo="carpeta-sesion" pie="Una sesión del retiro: la carpeta abierta en la barra y su nombre arriba del título." />
             <x-manual-figura archivo="carpeta" pie="La página de una carpeta, con sus sesiones y las herramientas para armarla." />
             <p>
-                Quién ve una carpeta sigue las mismas reglas que una playlist: al principio, sólo vos y los admins (con el
+                Quién ve una carpeta sigue las mismas reglas que una playlist: al principio, sólo vos y el superadmin (con el
                 candadito en la barra); cuando un admin la habilita en un lugar, se ven ahí la carpeta y todas sus playlists. La
-                cambia quien la armó, un admin o un editor que la vea. Para pasar una playlist a una carpeta hay que poder cambiar
+                cambia quien la armó, el superadmin, o un admin o un editor del lugar donde se ve. Para pasar una playlist a una carpeta hay que poder cambiar
                 las dos.
             </p>
         </div>
@@ -748,12 +768,14 @@
             <h2 id="editores">Para editores <span class="etiqueta">Editores</span></h2>
             <p>
                 Un editor hace todo lo que hace un coordinador y, además, <strong>edita las playlists y los scripts de otras
-                personas</strong> que puede ver: agrega y quita temas, los ordena, cambia las pausas y escribe los comentarios.
+                personas</strong> que se ven en el lugar donde está: agrega y quita temas, los ordena, cambia las pausas y escribe los comentarios.
                 También arma las carpetas de otros que ve: les cambia el nombre y les pasa o les saca playlists.
             </p>
             <ul>
-                <li>Sólo puede editar lo que ve: lo habilitado en sus lugares, más lo suyo.</li>
-                <li>No puede habilitar nada en otros lugares: eso lo hace un admin.</li>
+                <li>Se es editor en un centro: en otro lugar puede tener otro rol, y en un anexo es coordinador.</li>
+                <li>Sólo puede editar lo que ve: lo habilitado en el lugar donde está, más lo suyo.</li>
+                <li>No puede habilitar nada en ningún lugar: eso lo hace un admin.</li>
+                <li>Puede <a href="#admin-offline">guardar álbumes para escuchar sin conexión</a>.</li>
                 <li>Si agrega a una playlist un tema de un álbum que algún lugar no ve, para ese lugar el tema queda en gris hasta que un admin habilite el álbum. Lo mismo si pasa a una carpeta habilitada una playlist con temas de álbumes que ese lugar no ve.</li>
             </ul>
         </div>
@@ -761,20 +783,38 @@
         {{-- ============================================================ --}}
         <div class="capitulo">
             <h2 id="admins">Para administradores <span class="etiqueta">Admins</span></h2>
-            <p>Todo esto está en <strong>Administración</strong>, en la barra lateral, y sólo lo ven los admins.</p>
+            <p>
+                Todo esto está en <strong>Administración</strong>, en la barra lateral. Hay dos clases de administradores:
+            </p>
+            <ul>
+                <li>
+                    El <strong>admin de un centro</strong>, mientras está en su centro: aprueba las cuentas de quienes pidieron
+                    su centro, suma o saca personas, les cambia el rol ahí y decide qué se ve en su centro. No toca otros
+                    lugares. Si va a un anexo, ahí es coordinador.
+                </li>
+                <li>
+                    El <strong>superadmin</strong>: todo lo anterior en todos los lugares, y además sube CDs, maneja la nube,
+                    crea los lugares, descarga los MP3, trae álbumes al servidor y bloquea cuentas. Ve todo, esté donde esté.
+                </li>
+            </ul>
 
             <h3 id="admin-cuentas">Aprobar cuentas y roles</h3>
             <p>
-                Cuando alguien crea una cuenta, <strong>a los admins les llega un mail</strong> con su nombre, su email, los lugares
+                Cuando alguien crea una cuenta, <strong>les llega un mail</strong> a los superadmins y a los admins de los centros
+                que eligió, con su nombre, su email, los lugares
                 que eligió y un botón para revisarla. Llega cuando la cuenta ya se puede aprobar: al entrar con Google, o cuando
                 confirma su email.
             </p>
-            <p>En <strong>Usuarios</strong> están todas las cuentas, con pestañas para ver las pendientes, las aprobadas y las bloqueadas.</p>
+            <p>
+                En <strong>Usuarios</strong> están las cuentas, con pestañas para ver las pendientes, las aprobadas y las
+                bloqueadas. El superadmin ve todas; el admin de un centro, las de su centro.
+            </p>
             <ul>
-                <li><span class="boton-ui">Aprobar</span> habilita una cuenta en espera, y <span class="boton-ui">Rechazar</span> la descarta. Para aprobar, la persona tiene que haber confirmado su email: si no, dice <strong>«Email sin confirmar»</strong>.</li>
-                <li>El botón con el ícono de lugar muestra y corrige <strong>los lugares</strong> de cada persona.</li>
-                <li>El desplegable cambia el <strong>rol</strong>: Coordinador, Editor o Admin.</li>
-                <li><span class="boton-ui">Bloquear</span> le corta el acceso a una cuenta aprobada.</li>
+                <li><span class="boton-ui">Aprobar</span> habilita una cuenta en espera. Para aprobar, la persona tiene que haber confirmado su email: si no, dice <strong>«Email sin confirmar»</strong>.</li>
+                <li>El botón con el ícono de lugar muestra y corrige <strong>los lugares</strong> de cada persona. Quien entra a un lugar, entra como coordinador.</li>
+                <li>Debajo de cada persona están sus lugares, con un desplegable para el <strong>rol en cada centro</strong>: Coordinador, Editor o Admin. En los anexos no hay desplegable: son todos coordinadores.</li>
+                <li>El admin de un centro tiene <span class="boton-ui">Sacar del Centro</span>, que le quita a esa persona el acceso a su centro (sus otros lugares no cambian).</li>
+                <li>Sólo el superadmin tiene <span class="boton-ui">Rechazar</span> y <span class="boton-ui">Bloquear</span>, que cortan el acceso a toda la cuenta, y <span class="boton-ui">Hacer superadmin</span>.</li>
             </ul>
             <x-manual-figura archivo="usuarios" pie="Usuarios: dos cuentas esperando aprobación, una sin confirmar el email." />
             <x-manual-figura archivo="usuario-lugares" pie="Corregir los lugares de una persona." />
@@ -782,10 +822,14 @@
             <h3 id="admin-lugares">Lugares</h3>
             <p>
                 Un lugar es un <strong>Centro</strong> o un <strong>Anexo</strong>. <strong>Nada se ve hasta que un admin lo
-                habilita</strong>: cada persona ve la suma de lo habilitado en todos sus lugares, más lo que armó.
+                habilita</strong>: cada persona ve lo habilitado en el lugar donde está, más lo que armó.
+            </p>
+            <p>
+                El superadmin ve todos en <strong>Lugares</strong>. El admin de un centro ve el suyo en <strong>Qué se ve
+                en…</strong>, con las mismas pestañas, pero no lo puede renombrar ni borrar.
             </p>
             <ul>
-                <li><span class="boton-ui">Nuevo lugar</span> crea uno, con su nombre y su tipo.</li>
+                <li><span class="boton-ui">Nuevo lugar</span> crea uno, con su nombre y su tipo. Si un centro pasa a ser anexo, todos los de ahí quedan como coordinadores.</li>
                 <li>
                     <span class="boton-ui">Editar</span>, dentro del lugar, cambia el nombre y el tipo, y le pone un
                     <strong>logo</strong> para reconocerlo de un vistazo: aparece en la lista de lugares y en las casillas
@@ -815,13 +859,14 @@
             <h3 id="admin-habilitar">Habilitar desde cada álbum, playlist, carpeta o script</h3>
             <p>
                 En la página de un álbum, una playlist, una carpeta o un script, el botón <span class="boton-ui">Lugares</span> abre
-                <strong>«¿Dónde se ve?»</strong> con los lugares para tildar. Una playlist que está adentro de una carpeta no tiene
-                ese botón: se habilita la carpeta.
+                <strong>«¿Dónde se ve?»</strong> con los lugares para tildar: el superadmin, todos; el admin de un centro, sólo el
+                suyo. Una playlist que está adentro de una carpeta no tiene ese botón: se habilita la carpeta.
             </p>
             <p>
                 Si a una playlist habilitada (o a una de una carpeta habilitada) le suman después un tema de un álbum que alguno de
                 sus lugares no ve, el diálogo lo avisa y ofrece <span class="boton-ui">Habilitar también esos álbumes</span>. Si el
-                tema lo suma un admin, su álbum se habilita solo. Lo mismo al pasar una playlist a una carpeta habilitada.
+                tema lo suma un admin, su álbum se habilita solo (si es admin de un centro, sólo en su centro). Lo mismo al pasar
+                una playlist a una carpeta habilitada.
             </p>
             <x-manual-figura archivo="donde-se-ve" pie="«¿Dónde se ve?» de una playlist, con el aviso de un álbum que falta." />
 
@@ -863,12 +908,13 @@
 
             <h3 id="admin-descargas">Descargas</h3>
             <p>
-                Los admins pueden bajar un tema en MP3 (el ícono de descarga de cada tema) o el álbum entero con
+                Sólo el superadmin puede bajar un tema en MP3 (el ícono de descarga de cada tema) o el álbum entero con
                 <span class="boton-ui">Descargar álbum (ZIP)</span>.
             </p>
 
             <h3 id="admin-offline">Escuchar sin conexión</h3>
             <p>
+                Los editores y los admins del lugar donde están (y el superadmin) pueden guardar álbumes en el dispositivo.
                 <span class="boton-ui">Guardar en el dispositivo</span>, en la página de un álbum, lo guarda en ese navegador para
                 escucharlo sin internet. Lo guardado vive en ese dispositivo: lo que bajaste en el celular no está en la compu.
                 <strong>En este dispositivo</strong>, en la barra lateral, lista todo lo guardado y abre aunque no haya conexión.
@@ -886,13 +932,15 @@
             <table>
                 <thead><tr><th>Lo que pasa</th><th>Qué hacer</th></tr></thead>
                 <tbody>
-                    <tr><td>No veo ningún álbum.</td><td>Tus lugares todavía no tienen nada habilitado, o no elegiste ninguno. Pedile a un admin que revise tus lugares y lo habilitado en ellos.</td></tr>
+                    <tr><td>No veo ningún álbum.</td><td>El lugar donde estás todavía no tiene nada habilitado, o no elegiste ninguno. Fijate arriba en la barra lateral dónde estás, y pedile a un admin que revise tus lugares y lo habilitado en ellos.</td></tr>
+                    <tr><td>Ayer veía algo que hoy no veo.</td><td>Puede ser de otro de tus lugares: cambiá de lugar desde arriba en la barra lateral.</td></tr>
+                    <tr><td>No me aparece Administración (y soy admin).</td><td>Sos admin en un centro: fijate que estés en ese centro. En un anexo todos son coordinadores.</td></tr>
                     <tr><td>Un tema aparece en gris.</td><td>Es de un álbum que tus lugares no ven. Un admin lo puede habilitar.</td></tr>
-                    <tr><td>Una playlist o una carpeta mía dice «Solo vos y los admins».</td><td>Es privada hasta que un admin la habilite en algún lugar. Si la playlist está en una carpeta, se habilita la carpeta.</td></tr>
+                    <tr><td>Una playlist o una carpeta mía dice «Solo vos y el superadmin».</td><td>Es privada hasta que un admin la habilite en algún lugar. Si la playlist está en una carpeta, se habilita la carpeta.</td></tr>
                     <tr><td>Saqué una playlist de una carpeta y los demás ya no la ven.</td><td>Al salir de la carpeta queda privada: pedile a un admin que la habilite, o volvé a ponerla en la carpeta.</td></tr>
                     <tr><td>No me llegó el mail de confirmación.</td><td>Buscalo en «Correo no deseado» o tocá «Mandármelo de nuevo».</td></tr>
                     <tr><td>No me deja entrar.</td><td>Revisá el email y la contraseña, o usá «¿Te la olvidaste?». Después de varios intentos fallidos, esperá un minuto. Si tu cuenta está en revisión, esperá a que un admin la apruebe.</td></tr>
-                    <tr><td>Un tema tarda en empezar.</td><td>Está en la nube y Puya lo está trayendo («Trayendo de la nube…»). Para una ceremonia, un admin puede traer el álbum al servidor antes.</td></tr>
+                    <tr><td>Un tema tarda en empezar.</td><td>Está en la nube y Puya lo está trayendo («Trayendo de la nube…»). Para una ceremonia, el superadmin puede traer el álbum al servidor antes.</td></tr>
                     <tr><td>La pantalla se apaga durante la ceremonia.</td><td>Bloqueala con el candado: mientras está bloqueada no se apaga sola.</td></tr>
                     <tr><td>Una parte no arranca o no termina donde quería.</td><td>Tocá su píldora («Parte 1 · 0:00–12:30») y corregí el desde y el hasta: son tiempos del tema entero, no de la parte.</td></tr>
                     <tr><td>Toqué algo sin querer y se cortó.</td><td>Para la próxima, usá el <a href="#bloqueo">bloqueo de pantalla</a>.</td></tr>

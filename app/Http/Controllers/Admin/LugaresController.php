@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -21,11 +22,23 @@ use Inertia\Response;
 
 /**
  * Los Centros y Anexos, y desde cada uno, todo lo que se ve ahí de una sola vez.
+ *
+ * El superadmin los crea, los cambia y maneja todos. El admin de un Centro
+ * sólo entra al suyo: elige qué se ve ahí y quién está.
  */
 class LugaresController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        /** @var User $yo */
+        $yo = $request->user();
+
+        if (! $yo->esSuperadmin()) {
+            return $yo->lugarActual !== null
+                ? redirect()->route('admin.lugares.show', $yo->lugarActual)
+                : redirect()->route('inicio');
+        }
+
         return Inertia::render('admin/Lugares', [
             'lugares' => Lugar::query()
                 ->withCount(['users', 'albums', 'carpetas', 'playlists', 'scripts'])
@@ -54,9 +67,26 @@ class LugaresController extends Controller
 
     public function update(Request $request, Lugar $lugar): RedirectResponse
     {
-        $lugar->update($this->validar($request, $lugar));
+        $eraCentro = $lugar->tipo === Lugar::TIPO_CENTRO;
+        $datos = $this->validar($request, $lugar);
+        $lugar->update($datos);
+        $mensaje = 'Lugar actualizado.';
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Lugar actualizado.']);
+        // En un Anexo todos son coordinadores: quien era editor o admin ahí deja de serlo.
+        if ($eraCentro && $datos['tipo'] === Lugar::TIPO_ANEXO) {
+            $bajados = DB::table('lugar_user')
+                ->where('lugar_id', $lugar->id)
+                ->where('rol', '!=', User::ROL_COORDINADOR)
+                ->update(['rol' => User::ROL_COORDINADOR]);
+
+            if ($bajados > 0) {
+                $mensaje .= $bajados === 1
+                    ? ' Ahora es un Anexo: 1 persona pasó a coordinador.'
+                    : " Ahora es un Anexo: {$bajados} personas pasaron a coordinador.";
+            }
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
 
         return back();
     }
@@ -116,10 +146,13 @@ class LugaresController extends Controller
         return back();
     }
 
-    public function show(Lugar $lugar): Response
+    public function show(Request $request, Lugar $lugar): Response
     {
+        $this->soloSiLoAdministra($request, $lugar);
+
         return Inertia::render('admin/Lugar', [
             'lugar' => $lugar->paraLaVista(),
+            'puedeEditarlo' => $this->usuario($request)->esSuperadmin(),
             // Bajo «opciones»: «playlists», «carpetas» y «scripts» sueltos pisarían
             // los props compartidos de la barra lateral.
             'opciones' => [
@@ -156,6 +189,8 @@ class LugaresController extends Controller
      */
     public function habilitar(Request $request, Lugar $lugar, string $tipo, Habilitar $habilitar): RedirectResponse
     {
+        $this->soloSiLoAdministra($request, $lugar);
+
         $tablas = ['albums' => 'albums', 'carpetas' => 'carpetas', 'playlists' => 'playlists', 'scripts' => 'scripts', 'personas' => 'users'];
         abort_unless(isset($tablas[$tipo]), 404);
         $tabla = $tablas[$tipo];
@@ -177,6 +212,18 @@ class LugaresController extends Controller
         } elseif ($tipo === 'albums') {
             $lugar->albums()->sync($ids);
         } else {
+            // El admin de un Centro sólo suma cuentas aprobadas (ver UsuariosController::lugares).
+            if (! $this->usuario($request)->esSuperadmin()) {
+                $antes = array_map(intval(...), $lugar->users()->pluck('users.id')->all());
+                $nuevos = array_diff($ids, $antes);
+                abort_if(
+                    $nuevos !== [] && User::query()->whereKey($nuevos)->where('estado', '!=', User::ESTADO_APROBADO)->exists(),
+                    422,
+                    'Sólo se suman al Centro cuentas ya aprobadas.',
+                );
+            }
+
+            // Quien sigue conserva su rol; quien entra, entra como coordinador.
             $lugar->users()->sync($ids);
         }
 
@@ -191,6 +238,12 @@ class LugaresController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
 
         return back();
+    }
+
+    /** El superadmin, cualquiera; el admin de un Centro, sólo el suyo. */
+    private function soloSiLoAdministra(Request $request, Lugar $lugar): void
+    {
+        abort_unless($this->usuario($request)->administraElLugar($lugar), 404);
     }
 
     /**

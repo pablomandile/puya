@@ -62,7 +62,7 @@ class Lugar extends Model
     /** @return BelongsToMany<User, $this> */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class)->withPivot('rol');
     }
 
     /** @return BelongsToMany<Album, $this> */

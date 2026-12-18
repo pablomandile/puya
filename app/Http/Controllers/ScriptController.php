@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Response as RespuestaHttp;
 class ScriptController extends Controller
 {
     /** Lo que ve un coordinador o un editor al crear un script que nadie más ve todavía. */
-    public const AVISO_PRIVADO = 'Lo ven solo vos y los administradores. Para que lo vean otros lugares, pedile a un admin que lo habilite.';
+    public const AVISO_PRIVADO = 'Lo ven solo vos y el superadmin. Para que lo vean en un lugar, pedile a un admin que lo habilite.';
 
     public function show(Request $request, Script $script): Response
     {

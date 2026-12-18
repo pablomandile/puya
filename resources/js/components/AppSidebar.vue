@@ -17,6 +17,7 @@ import SubirController from '@/actions/App/Http/Controllers/Admin/SubirControlle
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
+import NavLugarActual from '@/components/lugares/NavLugarActual.vue';
 import NavManual from '@/components/NavManual.vue';
 import NavUser from '@/components/NavUser.vue';
 import NavPlaylists from '@/components/playlists/NavPlaylists.vue';
@@ -63,39 +64,66 @@ const biblioteca = computed<NavItem[]>(() => [
     { title: 'Canciones', href: canciones(), icon: Music },
 ]);
 
-const administracion = computed<NavItem[]>(() =>
-    page.props.auth.user?.esAdmin
-        ? [
-              {
-                  title: 'Subir CD',
-                  href: SubirController.index(),
-                  icon: Upload,
-              },
-              {
-                  title: 'Nube',
-                  href: NubeController.index(),
-                  icon: Cloud,
-                  isActive: isCurrentOrParentUrl('/admin/nube'),
-              },
-              {
-                  title: 'En este dispositivo',
-                  href: dispositivo(),
-                  icon: Smartphone,
-              },
-              {
-                  title: 'Usuarios',
-                  href: UsuariosController.index(),
-                  icon: Users,
-              },
-              {
-                  title: 'Lugares',
-                  href: LugaresController.index(),
-                  icon: MapPin,
-                  isActive: isCurrentOrParentUrl('/admin/lugares'),
-              },
-          ]
-        : [],
-);
+/*
+ * Lo global (subir, la nube, todos los lugares) es del superadmin. El admin
+ * de un Centro ve las personas y lo que se ve en su Centro. Guardar sin
+ * conexión: editor o admin del lugar donde está.
+ */
+const administracion = computed<NavItem[]>(() => {
+    const usuario = page.props.auth.user;
+
+    if (!usuario) {
+        return [];
+    }
+
+    const items: NavItem[] = [];
+
+    if (usuario.esSuperadmin) {
+        items.push(
+            { title: 'Subir CD', href: SubirController.index(), icon: Upload },
+            {
+                title: 'Nube',
+                href: NubeController.index(),
+                icon: Cloud,
+                isActive: isCurrentOrParentUrl('/admin/nube'),
+            },
+        );
+    }
+
+    if (usuario.puedeGuardarSinConexion) {
+        items.push({
+            title: 'En este dispositivo',
+            href: dispositivo(),
+            icon: Smartphone,
+        });
+    }
+
+    if (usuario.esAdmin) {
+        items.push({
+            title: 'Usuarios',
+            href: UsuariosController.index(),
+            icon: Users,
+        });
+    }
+
+    if (usuario.esSuperadmin) {
+        items.push({
+            title: 'Lugares',
+            href: LugaresController.index(),
+            icon: MapPin,
+            isActive: isCurrentOrParentUrl('/admin/lugares'),
+        });
+    } else if (usuario.esAdmin && usuario.lugarActual) {
+        items.push({
+            title: `Qué se ve en ${usuario.lugarActual.nombre}`,
+            href: LugaresController.show(usuario.lugarActual.id),
+            icon: MapPin,
+            isActive: isCurrentOrParentUrl('/admin/lugares'),
+        });
+    }
+
+    return items;
+});
 </script>
 
 <template>
@@ -114,6 +142,7 @@ const administracion = computed<NavItem[]>(() =>
         </SidebarHeader>
 
         <SidebarContent class="gap-2 py-2">
+            <NavLugarActual />
             <NavMain titulo="Biblioteca" :items="biblioteca" />
             <NavPlaylists />
             <NavScripts />

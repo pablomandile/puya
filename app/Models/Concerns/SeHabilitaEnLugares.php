@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * Álbumes, playlists y scripts: los ve quien pertenece a alguno de los lugares
- * donde están habilitados. Los admins ven todo, y una playlist o un script
- * también los ve quien los creó.
+ * Álbumes, playlists y scripts: los ve quien está (eligió al entrar) en un
+ * lugar donde están habilitados. El superadmin ve todo, y una playlist o un
+ * script también los ve quien los creó.
  */
 trait SeHabilitaEnLugares
 {
@@ -25,11 +25,11 @@ trait SeHabilitaEnLugares
      */
     public function scopeVisiblesPara(Builder $query, User $usuario): void
     {
-        if ($usuario->esAdmin()) {
+        if ($usuario->esSuperadmin()) {
             return;
         }
 
-        $lugares = $usuario->idsDeLugares();
+        $lugares = $usuario->idsDeLugaresQueVe();
         $conDueno = $this->tieneDueno();
 
         $query->where(function (Builder $w) use ($lugares, $usuario, $conDueno) {
@@ -43,7 +43,7 @@ trait SeHabilitaEnLugares
 
     public function esVisiblePara(User $usuario): bool
     {
-        if ($usuario->esAdmin()) {
+        if ($usuario->esSuperadmin()) {
             return true;
         }
 
@@ -51,7 +51,7 @@ trait SeHabilitaEnLugares
             return true;
         }
 
-        return $this->lugares()->whereIn('lugares.id', $usuario->idsDeLugares())->exists();
+        return $this->lugares()->whereIn('lugares.id', $usuario->idsDeLugaresQueVe())->exists();
     }
 
     /** Las playlists y los scripts tienen dueño; los álbumes no. */

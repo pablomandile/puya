@@ -56,7 +56,9 @@ const esCompu = useMediaQuery('(min-width: 768px)');
                 <WifiOff class="size-3.5 shrink-0" />
                 <span>
                     Sin conexión.
-                    <template v-if="page.props.auth.user?.esAdmin">
+                    <template
+                        v-if="page.props.auth.user?.puedeGuardarSinConexion"
+                    >
                         Lo que guardaste
                         <Link :href="dispositivo()" class="underline"
                             >en este dispositivo</Link

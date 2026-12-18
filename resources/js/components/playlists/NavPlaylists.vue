@@ -24,7 +24,7 @@ import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
  *
  * Primero van las carpetas («Retiro de enero»), que se abren y muestran sus
  * playlists; después, las playlists sueltas. Lo que no está en ningún lugar
- * lleva un candado: sólo lo ven su dueño y los admins.
+ * lleva un candado: sólo lo ven su dueño y el superadmin.
  */
 const page = usePage();
 

@@ -50,7 +50,7 @@ class IngresoConGoogleService
             // Por google_id primero: el email de una cuenta de Google puede cambiar.
             $usuario = User::query()->where('google_id', $cuenta->id)->first()
                 ?? $this->porEmailExacto($cuenta->email)
-                ?? new User(['estado' => User::ESTADO_PENDIENTE, 'rol' => User::ROL_COORDINADOR]);
+                ?? new User(['estado' => User::ESTADO_PENDIENTE]);
 
             /*
              * Una cuenta registrada con contraseña y el email SIN confirmar puede

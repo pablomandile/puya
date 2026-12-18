@@ -50,7 +50,7 @@ class Script extends Model
         return $this->hasManyThrough(ScriptLinea::class, ScriptBloque::class, 'script_id', 'bloque_id');
     }
 
-    /** Su dueño, un admin, o un editor que lo puede ver. */
+    /** Su dueño, el superadmin, o un editor o admin del lugar donde se ve. */
     public function laPuedeEditar(?User $user): bool
     {
         if ($user === null || ! $user->estaAprobado()) {
@@ -58,7 +58,7 @@ class Script extends Model
         }
 
         return $user->id === $this->user_id
-            || $user->esAdmin()
+            || $user->esSuperadmin()
             || ($user->esEditor() && $this->esVisiblePara($user));
     }
 

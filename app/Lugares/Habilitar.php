@@ -27,6 +27,10 @@ use Illuminate\Support\Facades\DB;
  * con cualquier guardado de rutina: el admin lo ve como «álbumes faltantes» y
  * lo completa a propósito (completar()). Si no, un editor podría hacer que un
  * álbum aparezca en un lugar sin que nadie lo decida.
+ *
+ * Donde la cascada recibe $soloEn, son los lugares que administra quien la
+ * dispara (User::lugaresQueAdministra()): null, todos (el superadmin); si no,
+ * sólo esos. Un admin de Centro no habilita nada en otro lugar.
  */
 class Habilitar
 {
@@ -97,17 +101,19 @@ class Habilitar
 
     /**
      * Mete una playlist en una carpeta. Sus lugares propios se borran: desde
-     * ahora se ve donde se ve la carpeta. Si lo hace un admin y la carpeta ya
-     * está en lugares, los álbumes de la playlist se habilitan ahí (es algo
-     * que se acaba de sumar); si lo hace otro, quedan como faltantes.
+     * ahora se ve donde se ve la carpeta. Los álbumes de la playlist se
+     * habilitan en los lugares de la carpeta que administra quien la mueve (es
+     * algo que se acaba de sumar); en los demás quedan como faltantes.
+     *
+     * @param  list<int>|null  $soloEn
      */
-    public function ponerEnCarpeta(Playlist $playlist, Carpeta $carpeta, bool $cascadear): int
+    public function ponerEnCarpeta(Playlist $playlist, Carpeta $carpeta, ?array $soloEn): int
     {
-        return DB::transaction(function () use ($playlist, $carpeta, $cascadear) {
+        return DB::transaction(function () use ($playlist, $carpeta, $soloEn) {
             $playlist->lugares()->detach();
             $playlist->carpeta()->associate($carpeta)->save();
 
-            return $cascadear ? $this->sumarAlbumes($this->albumesDePlaylist($playlist), $this->lugaresDe($carpeta)) : 0;
+            return $this->sumarAlbumes($this->albumesDePlaylist($playlist), $this->soloEn($this->lugaresDe($carpeta), $soloEn));
         });
     }
 
@@ -159,11 +165,13 @@ class Habilitar
 
     /**
      * Los temas que se sumaron después de habilitarla: sus álbumes, a los
-     * lugares donde ya está.
+     * lugares donde ya está (los que administra quien lo pide).
+     *
+     * @param  list<int>|null  $soloEn
      */
-    public function completar(Playlist|Script|Carpeta $item): int
+    public function completar(Playlist|Script|Carpeta $item, ?array $soloEn = null): int
     {
-        return $this->sumarAlbumes($this->albumesDe($item), $this->lugaresDe($item));
+        return $this->sumarAlbumes($this->albumesDe($item), $this->soloEn($this->lugaresDe($item), $soloEn));
     }
 
     /**
@@ -171,8 +179,9 @@ class Habilitar
      * álbumes, no los de toda la playlist.
      *
      * @param  list<int>  $pistas
+     * @param  list<int>|null  $soloEn
      */
-    public function pistasNuevas(Playlist $playlist, array $pistas): int
+    public function pistasNuevas(Playlist $playlist, array $pistas, ?array $soloEn = null): int
     {
         $albumes = array_values(array_map(intval(...), Pista::query()
             ->whereKey(array_unique($pistas))
@@ -180,7 +189,17 @@ class Habilitar
             ->pluck('album_id')
             ->all()));
 
-        return $this->sumarAlbumes($albumes, $this->lugaresDe($playlist));
+        return $this->sumarAlbumes($albumes, $this->soloEn($this->lugaresDe($playlist), $soloEn));
+    }
+
+    /**
+     * @param  list<int>  $lugares
+     * @param  list<int>|null  $soloEn
+     * @return list<int>
+     */
+    private function soloEn(array $lugares, ?array $soloEn): array
+    {
+        return $soloEn === null ? $lugares : array_values(array_intersect($lugares, $soloEn));
     }
 
     /**
@@ -196,11 +215,13 @@ class Habilitar
 
     /**
      * Cuántos de sus álbumes faltan en alguno de sus lugares: temas que alguien
-     * de ahí no puede escuchar.
+     * de ahí no puede escuchar. Con $soloEn, sólo en esos lugares.
+     *
+     * @param  list<int>|null  $soloEn
      */
-    public function faltantes(Playlist|Script|Carpeta $item): int
+    public function faltantes(Playlist|Script|Carpeta $item, ?array $soloEn = null): int
     {
-        return count($this->paresQueFaltan($this->albumesDe($item), $this->lugaresDe($item)));
+        return count($this->paresQueFaltan($this->albumesDe($item), $this->soloEn($this->lugaresDe($item), $soloEn)));
     }
 
     /** @return list<int> */

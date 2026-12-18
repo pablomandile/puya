@@ -103,7 +103,7 @@ const resaltado = computed(() => ({
                     :aria-label="
                         conAutor
                             ? 'No está en ningún lugar'
-                            : 'Solo vos y los admins'
+                            : 'Solo vos y el superadmin'
                     "
                     data-test="candado-playlist"
                 />

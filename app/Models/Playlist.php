@@ -42,17 +42,17 @@ class Playlist extends Model
     /**
      * Una playlist suelta se ve en sus lugares; una que está en una carpeta,
      * donde se ve la carpeta (los lugares propios no cuentan: al entrar se
-     * borran). Su dueño y los admins la ven siempre.
+     * borran). Su dueño y el superadmin la ven siempre.
      *
      * @param  Builder<static>  $query
      */
     public function scopeVisiblesPara(Builder $query, User $usuario): void
     {
-        if ($usuario->esAdmin()) {
+        if ($usuario->esSuperadmin()) {
             return;
         }
 
-        $lugares = $usuario->idsDeLugares();
+        $lugares = $usuario->idsDeLugaresQueVe();
 
         $query->where(function (Builder $w) use ($lugares, $usuario) {
             $w->where($this->qualifyColumn('user_id'), $usuario->id)
@@ -71,7 +71,7 @@ class Playlist extends Model
             return $this->visiblePorSusLugares($usuario);
         }
 
-        if ($usuario->esAdmin() || $this->user_id === $usuario->id) {
+        if ($usuario->esSuperadmin() || $this->user_id === $usuario->id) {
             return true;
         }
 
@@ -90,7 +90,7 @@ class Playlist extends Model
         return $this->hasMany(PlaylistItem::class)->orderBy('posicion')->orderBy('id');
     }
 
-    /** Su dueño, un admin, o un editor que la puede ver. */
+    /** Su dueño, el superadmin, o un editor o admin del lugar donde se ve. */
     public function laPuedeEditar(?User $user): bool
     {
         if ($user === null || ! $user->estaAprobado()) {
@@ -98,7 +98,7 @@ class Playlist extends Model
         }
 
         return $user->id === $this->user_id
-            || $user->esAdmin()
+            || $user->esSuperadmin()
             || ($user->esEditor() && $this->esVisiblePara($user));
     }
 

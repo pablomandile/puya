@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
+import LogoDeLugar from '@/components/lugares/LogoDeLugar.vue';
 import LugaresDeUsuario from '@/components/lugares/LugaresDeUsuario.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -13,8 +14,10 @@ type Estado = 'pendiente' | 'aprobado' | 'bloqueado';
 type Rol = 'coordinador' | 'editor' | 'admin';
 
 /**
- * Coordinador: escucha lo de sus lugares y arma sus playlists y scripts.
- * Editor: además edita las playlists y scripts de otros que ve. Admin: todo.
+ * El rol es de cada lugar. Coordinador: escucha lo del lugar y arma sus
+ * playlists y scripts. Editor: además edita las de otros que se ven ahí.
+ * Admin: además elige qué se ve en su Centro y quién va. En un Anexo todos
+ * son coordinadores. El superadmin, aparte, maneja todo.
  */
 const roles: { valor: Rol; nombre: string }[] = [
     { valor: 'coordinador', nombre: 'Coordinador' },
@@ -27,21 +30,34 @@ type Usuario = {
     name: string;
     email: string;
     avatar: string | null;
-    rol: Rol;
+    superadmin: boolean;
     estado: Estado;
     confirmado: boolean;
     conGoogle: boolean;
-    lugares: number[];
+    lugares: { id: number; rol: Rol }[];
     desde: string | null;
     esYo: boolean;
 };
 
-defineProps<{
+const props = defineProps<{
     usuarios: Usuario[];
     filtro: Estado | null;
     pendientes: number;
+    /** Los que puede manejar quien mira: todos, o su Centro. */
     lugares: Lugar[];
+    esSuperadmin: boolean;
 }>();
+
+/** Sus lugares, con el nombre y el tipo, en el orden de la lista de lugares. */
+const lugaresDe = (u: Usuario) =>
+    props.lugares
+        .map((l) => ({
+            lugar: l,
+            rol: u.lugares.find((m) => m.id === l.id)?.rol,
+        }))
+        .filter((x): x is { lugar: Lugar; rol: Rol } => x.rol !== undefined);
+
+const ids = (u: Usuario) => u.lugares.map((m) => m.id);
 
 defineOptions({
     layout: {
@@ -69,16 +85,48 @@ const etiquetaDeEstado: Record<Estado, string> = {
 const cambiarEstado = (u: Usuario, estado: 'aprobado' | 'bloqueado') =>
     router.patch(
         UsuariosController.estado.url(u.id),
-        { estado, lugares_vistos: u.lugares },
+        { estado, lugares_vistos: ids(u) },
         { preserveScroll: true },
     );
 
-const cambiarRol = (u: Usuario, rol: Rol) =>
+const cambiarRol = (u: Usuario, lugar: number, rol: Rol) =>
     router.patch(
         UsuariosController.rol.url(u.id),
-        { rol },
+        { lugar, rol },
         { preserveScroll: true },
     );
+
+const cambiarSuperadmin = (u: Usuario, superadmin: boolean) => {
+    if (
+        superadmin &&
+        !confirm(
+            `¿Hacer superadministrador a ${u.name}? Va a ver y manejar todo: el catálogo, la nube, todos los lugares y todas las cuentas.`,
+        )
+    ) {
+        return;
+    }
+
+    router.patch(
+        UsuariosController.superadmin.url(u.id),
+        { superadmin },
+        { preserveScroll: true },
+    );
+};
+
+/** El admin de un Centro le revoca el acceso a su Centro (los demás lugares quedan). */
+const sacarDelCentro = (u: Usuario) => {
+    const centro = props.lugares[0];
+
+    if (!centro || !confirm(`¿Sacar a ${u.name} de ${centro.nombre}?`)) {
+        return;
+    }
+
+    router.put(
+        UsuariosController.lugares.url(u.id),
+        { lugares: [] },
+        { preserveScroll: true },
+    );
+};
 
 const fecha = (iso: string | null) =>
     iso
@@ -97,7 +145,13 @@ const fecha = (iso: string | null) =>
         <div>
             <h1 class="text-xl font-semibold">Usuarios</h1>
             <p class="text-sm text-muted-foreground">
-                Quién puede escuchar, con qué rol y en qué lugares.
+                <template v-if="esSuperadmin">
+                    Quién puede escuchar, en qué lugares y con qué rol en cada
+                    uno.
+                </template>
+                <template v-else>
+                    Quién va a {{ lugares[0]?.nombre }} y con qué rol.
+                </template>
                 <template v-if="pendientes">
                     Hay {{ pendientes }}
                     {{ pendientes === 1 ? 'cuenta' : 'cuentas' }} esperando
@@ -179,8 +233,12 @@ const fecha = (iso: string | null) =>
                     >
                         {{ etiquetaDeEstado[u.estado] }}
                     </Badge>
-                    <Badge v-if="u.rol !== 'coordinador'" variant="outline">
-                        {{ u.rol === 'admin' ? 'Admin' : 'Editor' }}
+                    <Badge
+                        v-if="u.superadmin"
+                        variant="outline"
+                        :data-test="`superadmin-${u.id}`"
+                    >
+                        Superadmin
                     </Badge>
                     <Badge
                         v-if="!u.confirmado"
@@ -195,12 +253,15 @@ const fecha = (iso: string | null) =>
 
                 <div class="flex flex-wrap gap-2">
                     <LugaresDeUsuario
-                        v-if="u.estado !== 'bloqueado' && u.rol !== 'admin'"
-                        :usuario="u"
+                        v-if="u.estado !== 'bloqueado'"
+                        :usuario="{ id: u.id, name: u.name, lugares: ids(u) }"
                         :lugares="lugares"
                     />
                     <Button
-                        v-if="u.estado !== 'aprobado'"
+                        v-if="
+                            u.estado === 'pendiente' ||
+                            (u.estado === 'bloqueado' && esSuperadmin)
+                        "
                         size="sm"
                         :disabled="!u.confirmado"
                         @click="cambiarEstado(u, 'aprobado')"
@@ -209,39 +270,89 @@ const fecha = (iso: string | null) =>
                             u.estado === 'bloqueado' ? 'Desbloquear' : 'Aprobar'
                         }}
                     </Button>
+                    <!-- Bloquear una cuenta entera: sólo el superadmin (puede estar en otros lugares). -->
                     <Button
-                        v-if="u.estado !== 'bloqueado' && !u.esYo"
+                        v-if="
+                            esSuperadmin && u.estado !== 'bloqueado' && !u.esYo
+                        "
                         size="sm"
                         variant="ghost"
                         @click="cambiarEstado(u, 'bloqueado')"
                     >
                         {{ u.estado === 'pendiente' ? 'Rechazar' : 'Bloquear' }}
                     </Button>
-                    <!-- El rol: un selector, ahora que son tres. -->
-                    <select
-                        v-if="u.estado === 'aprobado'"
-                        :value="u.rol"
-                        :aria-label="`Rol de ${u.name}`"
-                        title="Coordinador: escucha lo de sus lugares y arma lo suyo. Editor: además edita lo de otros que ve. Admin: todo."
-                        class="h-8 rounded-md border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        :data-test="`rol-${u.id}`"
-                        @change="
-                            cambiarRol(
-                                u,
-                                ($event.target as HTMLSelectElement)
-                                    .value as Rol,
-                            )
-                        "
+                    <Button
+                        v-if="!esSuperadmin && !u.esYo && u.lugares.length"
+                        size="sm"
+                        variant="ghost"
+                        :data-test="`sacar-${u.id}`"
+                        @click="sacarDelCentro(u)"
                     >
-                        <option
-                            v-for="r in roles"
-                            :key="r.valor"
-                            :value="r.valor"
-                        >
-                            {{ r.nombre }}
-                        </option>
-                    </select>
+                        Sacar del Centro
+                    </Button>
+                    <Button
+                        v-if="esSuperadmin && u.estado === 'aprobado'"
+                        size="sm"
+                        variant="ghost"
+                        :data-test="`superadmin-boton-${u.id}`"
+                        @click="cambiarSuperadmin(u, !u.superadmin)"
+                    >
+                        {{
+                            u.superadmin
+                                ? 'Quitar superadmin'
+                                : 'Hacer superadmin'
+                        }}
+                    </Button>
                 </div>
+
+                <!-- El rol en cada lugar: en un Centro se elige; en un Anexo, siempre coordinador. -->
+                <ul
+                    v-if="lugaresDe(u).length"
+                    class="flex w-full flex-wrap gap-2 text-sm"
+                    :aria-label="`Roles de ${u.name}`"
+                >
+                    <li
+                        v-for="m in lugaresDe(u)"
+                        :key="m.lugar.id"
+                        class="flex items-center gap-2 rounded-md border px-2 py-1"
+                    >
+                        <!-- Una caja fija: el logo se mide contra lo que lo contiene, y un chip no tiene ancho propio. -->
+                        <span class="flex w-8 shrink-0 justify-center">
+                            <LogoDeLugar :lugar="m.lugar" />
+                        </span>
+                        <span class="truncate">{{ m.lugar.nombre }}</span>
+                        <select
+                            v-if="
+                                m.lugar.tipo === 'centro' &&
+                                u.estado === 'aprobado'
+                            "
+                            :value="m.rol"
+                            :aria-label="`Rol de ${u.name} en ${m.lugar.nombre}`"
+                            title="Coordinador: escucha y arma lo suyo. Editor: además edita lo de otros que se ve ahí. Admin: además elige qué se ve en el Centro y quién va."
+                            class="h-7 rounded-md border border-input bg-background px-1.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            :data-test="`rol-${u.id}-${m.lugar.id}`"
+                            @change="
+                                cambiarRol(
+                                    u,
+                                    m.lugar.id,
+                                    ($event.target as HTMLSelectElement)
+                                        .value as Rol,
+                                )
+                            "
+                        >
+                            <option
+                                v-for="r in roles"
+                                :key="r.valor"
+                                :value="r.valor"
+                            >
+                                {{ r.nombre }}
+                            </option>
+                        </select>
+                        <span v-else class="text-muted-foreground">
+                            · {{ roles.find((r) => r.valor === m.rol)?.nombre }}
+                        </span>
+                    </li>
+                </ul>
             </li>
         </ul>
     </div>

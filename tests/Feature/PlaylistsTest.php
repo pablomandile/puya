@@ -84,10 +84,10 @@ test('habilitada en su lugar: otro la ve y la escucha, pero no la edita', functi
             ->where('lugares.puedeHabilitar', false));
 });
 
-test('una playlist nueva la ven solo su dueño y los admins, y se lo avisa', function () {
+test('una playlist nueva la ven solo su dueño y el superadmin, y se lo avisa', function () {
     $this->actingAs($this->duenio)
         ->post(route('playlists.store'), ['nombre' => 'Privada'])
-        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'La ven solo vos y los administradores'));
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'La ven solo vos y el superadmin'));
 
     $playlist = Playlist::sole();
 

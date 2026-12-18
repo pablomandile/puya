@@ -17,7 +17,7 @@ use Inertia\Response;
 
 /**
  * Las vistas de la biblioteca: Álbumes, Intérpretes, Canciones y el buscador.
- * Cada persona ve sólo lo habilitado en sus lugares; los admins, todo.
+ * Cada persona ve sólo lo habilitado en el lugar donde está; el superadmin, todo.
  */
 class BibliotecaController extends Controller
 {

@@ -82,7 +82,7 @@ const cuenta = (n: number, uno: string, varios: string) =>
             v-if="!lugares.length"
             class="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground"
         >
-            Todavía no hay lugares. Mientras no haya, solo los admins ven la
+            Todavía no hay lugares. Mientras no haya, solo el superadmin ve la
             biblioteca.
         </p>
 

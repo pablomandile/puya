@@ -82,14 +82,14 @@ class Pista extends Model
     }
 
     /**
-     * Las que puede escuchar: las de álbumes habilitados en sus lugares (los
-     * admins, todas).
+     * Las que puede escuchar: las de álbumes habilitados en el lugar donde está
+     * (el superadmin, todas).
      *
      * @param  Builder<Pista>  $query
      */
     public function scopeEscuchablesPara(Builder $query, User $usuario): void
     {
-        if ($usuario->esAdmin()) {
+        if ($usuario->esSuperadmin()) {
             return;
         }
 
@@ -98,7 +98,7 @@ class Pista extends Model
 
     public function esEscuchablePara(User $usuario): bool
     {
-        return $usuario->esAdmin() || $this->album->esVisiblePara($usuario);
+        return $usuario->esSuperadmin() || $this->album->esVisiblePara($usuario);
     }
 
     /** Hay que traerla de la nube antes de poder escucharla. */

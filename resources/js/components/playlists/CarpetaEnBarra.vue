@@ -155,7 +155,7 @@ const alSoltar = (e: DragEvent) => {
                         v-if="c.privada"
                         class="size-3! shrink-0 opacity-60"
                         :class="{ 'ml-auto': !conAutor }"
-                        aria-label="Solo su dueño y los admins"
+                        aria-label="Solo su dueño y el superadmin"
                         data-test="candado-carpeta"
                     />
                     <span

@@ -136,6 +136,12 @@ await conServidor(async () => {
         // Entrar redirige a la espera: se vuelve a cargar para esperar los logos.
         await pantalla(julian, '/espera', 'espera', { fullPage: true });
 
+        // ---------- ¿Dónde estás? Lucía va al Centro (editora) y a un Anexo ----------
+        const lucia = await pestania(navegador);
+        await entrar(lucia, 'editor');
+        await pantalla(lucia, '/lugar', 'donde-estas');
+        await lucia.close();
+
         // ---------- Lo de todos, como coordinador ----------
         const marcos = await pestania(navegador);
         await entrar(marcos, 'coordinador');

@@ -65,7 +65,14 @@ defineOptions({
 });
 
 const page = usePage();
-const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
+// Editar, traer, descargar, liberar y borrar: lo global, del superadmin.
+const esSuperadmin = computed(
+    () => page.props.auth.user?.esSuperadmin ?? false,
+);
+// Guardar en el dispositivo: el editor o el admin del lugar donde está.
+const puedeGuardar = computed(
+    () => page.props.auth.user?.puedeGuardarSinConexion ?? false,
+);
 
 const variosDiscos = computed(
     () => new Set(props.pistas.map((p) => p.disco ?? 1)).size > 1,
@@ -185,13 +192,13 @@ const reproducirDesde = (i: number) => {
 const reproducirAlbum = () =>
     suenaEsteAlbum.value ? alternar() : reproducir(cola.value, 0);
 
-/* ---------- En este dispositivo (sólo admins) ---------- */
+/* ---------- En este dispositivo (editor o admin del lugar) ---------- */
 
 const offline = useOffline();
 const { guardadas, progreso: progresoOffline, enCurso } = offline;
 
 onMounted(() => {
-    if (esAdmin.value) {
+    if (puedeGuardar.value) {
         void offline.revisar();
     }
 });
@@ -422,17 +429,21 @@ const borrarPista = (p: PistaDetalle) => {
                         :que="`el álbum ${album.titulo}`"
                         con-texto
                     />
-                    <template v-if="esAdmin">
-                        <HabilitarEnLugares
-                            v-if="lugares.puedeHabilitar"
-                            tipo="album"
-                            :id="album.id"
-                            :lugares="lugares"
-                        />
-                        <Badge v-if="album.revisar" variant="outline">
+                    <HabilitarEnLugares
+                        v-if="lugares.puedeHabilitar"
+                        tipo="album"
+                        :id="album.id"
+                        :lugares="lugares"
+                    />
+                    <template v-if="esSuperadmin || puedeGuardar">
+                        <Badge
+                            v-if="esSuperadmin && album.revisar"
+                            variant="outline"
+                        >
                             Le faltaban tags: revisalo
                         </Badge>
                         <Button
+                            v-if="esSuperadmin"
                             size="sm"
                             variant="outline"
                             @click="editarAbierto = true"
@@ -441,7 +452,7 @@ const borrarPista = (p: PistaDetalle) => {
                             Editar
                         </Button>
                         <Button
-                            v-if="soloEnLaNube.length"
+                            v-if="esSuperadmin && soloEnLaNube.length"
                             size="sm"
                             variant="outline"
                             :disabled="trayendo"
@@ -459,6 +470,7 @@ const borrarPista = (p: PistaDetalle) => {
                             <template v-else>Traer al servidor</template>
                         </Button>
                         <Button
+                            v-if="esSuperadmin"
                             size="sm"
                             variant="outline"
                             :disabled="preparandoZip || trayendo"
@@ -475,43 +487,50 @@ const borrarPista = (p: PistaDetalle) => {
                             </template>
                             <template v-else>Descargar álbum (ZIP)</template>
                         </Button>
+                        <template v-if="puedeGuardar">
+                            <Button
+                                v-if="guardando"
+                                size="sm"
+                                variant="outline"
+                                disabled
+                            >
+                                <Loader2 class="size-4 animate-spin" />
+                                Guardando {{ guardando.hechas + 1 }} de
+                                {{ guardando.total }}… {{ avanceDeLaActual }}
+                            </Button>
+                            <Button
+                                v-else-if="todoEnElDispositivo"
+                                size="sm"
+                                variant="outline"
+                                title="Quitar de este dispositivo"
+                                data-test="quitar-del-dispositivo"
+                                @click="quitarDelDispositivo"
+                            >
+                                <CircleCheck class="size-4" />
+                                En este dispositivo · Quitar
+                            </Button>
+                            <Button
+                                v-else
+                                size="sm"
+                                variant="outline"
+                                :disabled="trayendo || preparandoZip"
+                                data-test="guardar-en-el-dispositivo"
+                                @click="guardarEnElDispositivo"
+                            >
+                                <Smartphone class="size-4" />
+                                Guardar en el dispositivo
+                                <template v-if="enElDispositivo">
+                                    ({{ enElDispositivo }} de
+                                    {{ pistas.length }})
+                                </template>
+                            </Button>
+                        </template>
                         <Button
-                            v-if="guardando"
-                            size="sm"
-                            variant="outline"
-                            disabled
-                        >
-                            <Loader2 class="size-4 animate-spin" />
-                            Guardando {{ guardando.hechas + 1 }} de
-                            {{ guardando.total }}… {{ avanceDeLaActual }}
-                        </Button>
-                        <Button
-                            v-else-if="todoEnElDispositivo"
-                            size="sm"
-                            variant="outline"
-                            title="Quitar de este dispositivo"
-                            data-test="quitar-del-dispositivo"
-                            @click="quitarDelDispositivo"
-                        >
-                            <CircleCheck class="size-4" />
-                            En este dispositivo · Quitar
-                        </Button>
-                        <Button
-                            v-else
-                            size="sm"
-                            variant="outline"
-                            :disabled="trayendo || preparandoZip"
-                            data-test="guardar-en-el-dispositivo"
-                            @click="guardarEnElDispositivo"
-                        >
-                            <Smartphone class="size-4" />
-                            Guardar en el dispositivo
-                            <template v-if="enElDispositivo">
-                                ({{ enElDispositivo }} de {{ pistas.length }})
-                            </template>
-                        </Button>
-                        <Button
-                            v-if="enElServerConCopia.length && !trayendo"
+                            v-if="
+                                esSuperadmin &&
+                                enElServerConCopia.length &&
+                                !trayendo
+                            "
                             size="sm"
                             variant="outline"
                             @click="liberar"
@@ -634,12 +653,12 @@ const borrarPista = (p: PistaDetalle) => {
                 </div>
 
                 <span
-                    v-if="esAdmin && progresoOffline[p.id]"
+                    v-if="puedeGuardar && progresoOffline[p.id]"
                     class="shrink-0 text-xs text-muted-foreground"
                     >{{ progresoOffline[p.id] }}</span
                 >
                 <CircleCheck
-                    v-else-if="esAdmin && guardadas.has(p.id)"
+                    v-else-if="puedeGuardar && guardadas.has(p.id)"
                     class="size-4 shrink-0 text-emerald-500"
                     aria-label="Guardada en este dispositivo"
                 />
@@ -683,7 +702,7 @@ const borrarPista = (p: PistaDetalle) => {
                         el lugar al título, y son tareas de admin de la compu.
                     -->
                     <Button
-                        v-if="esAdmin"
+                        v-if="esSuperadmin"
                         size="icon"
                         variant="ghost"
                         class="hidden size-8 sm:inline-flex"
@@ -703,7 +722,7 @@ const borrarPista = (p: PistaDetalle) => {
                         </a>
                     </Button>
                     <Button
-                        v-if="esAdmin"
+                        v-if="esSuperadmin"
                         size="icon"
                         variant="ghost"
                         class="hidden size-8 text-muted-foreground hover:text-destructive sm:inline-flex"
@@ -736,11 +755,11 @@ const borrarPista = (p: PistaDetalle) => {
         v-model:abierto="infoAbierta"
         :pista="pistas.find((p) => p.id === pistaElegida?.id) ?? null"
         :album="album"
-        :es-admin="esAdmin"
+        :es-admin="esSuperadmin"
     />
 
     <EditarAlbum
-        v-if="esAdmin"
+        v-if="esSuperadmin"
         v-model:abierto="editarAbierto"
         :album="album"
     />

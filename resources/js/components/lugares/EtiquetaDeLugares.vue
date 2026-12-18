@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 /**
  * Dónde se ve una playlist o un script. Mientras no esté en ningún lugar, lo
- * ven solo su dueño y los admins, y se lo dice con un candado: quien lo armó
+ * ven solo su dueño y el superadmin, y se lo dice con un candado: quien lo armó
  * tiene que saber que los demás no lo ven todavía.
  */
 const props = defineProps<{
@@ -17,10 +17,10 @@ const explicacion = computed(
     () =>
         ({
             playlist:
-                'Esta playlist la ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.',
+                'Esta playlist la ven solo vos y el superadmin. Para que la vean en un lugar, pedile a un admin que la habilite.',
             carpeta:
-                'Esta carpeta la ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.',
-            script: 'Este script lo ven solo vos y los administradores. Para que lo vean otros lugares, pedile a un admin que lo habilite.',
+                'Esta carpeta la ven solo vos y el superadmin. Para que la vean en un lugar, pedile a un admin que la habilite.',
+            script: 'Este script lo ven solo vos y el superadmin. Para que lo vean en un lugar, pedile a un admin que lo habilite.',
         })[props.que],
 );
 </script>
@@ -33,7 +33,7 @@ const explicacion = computed(
         data-test="aviso-privada"
     >
         <Lock class="size-3.5 shrink-0" />
-        <span class="truncate">Solo vos y los admins</span>
+        <span class="truncate">Solo vos y el superadmin</span>
     </span>
     <span
         v-else

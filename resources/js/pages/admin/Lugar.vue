@@ -33,6 +33,8 @@ const props = defineProps<{
     /** No van sueltos: «playlists» y «scripts» pisarían los de la barra lateral. */
     opciones: Record<Pestania, Opcion[]>;
     elegidos: Record<Pestania, number[]>;
+    /** Nombre, tipo, logo y borrarlo: sólo el superadmin. */
+    puedeEditarlo: boolean;
 }>();
 
 defineOptions({
@@ -71,7 +73,7 @@ const pestanias: { valor: Pestania; nombre: string; ayuda: string }[] = [
     {
         valor: 'personas',
         nombre: 'Personas',
-        ayuda: 'Quiénes van a este lugar (los admins ven todo igual).',
+        ayuda: 'Quiénes van a este lugar. Quien entra, entra como coordinador: el rol se cambia en Usuarios (el superadmin ve todo igual).',
     },
 ];
 
@@ -257,7 +259,7 @@ const borrar = () => {
                     </p>
                 </div>
             </div>
-            <div class="flex gap-2">
+            <div v-if="puedeEditarlo" class="flex gap-2">
                 <Button
                     variant="outline"
                     size="sm"

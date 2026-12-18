@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Lugar;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -24,20 +25,40 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'google_id' => (string) fake()->unique()->numerify('1###############'),
             'avatar_url' => null,
-            'rol' => User::ROL_COORDINADOR,
             'estado' => User::ESTADO_APROBADO,
             'remember_token' => Str::random(10),
         ];
     }
 
+    /** Superadmin: ve y maneja todo, sin importar el lugar. */
     public function admin(): static
     {
-        return $this->state(fn () => ['rol' => User::ROL_ADMIN]);
+        return $this->state(fn () => ['superadmin' => true]);
     }
 
+    /** Editor en el Centro de prueba (el mismo de enLugar() en tests/Pest.php). */
     public function editor(): static
     {
-        return $this->state(fn () => ['rol' => User::ROL_EDITOR]);
+        return $this->conRol(User::ROL_EDITOR);
+    }
+
+    /** Admin del Centro de prueba, no superadmin. */
+    public function adminDeCentro(): static
+    {
+        return $this->conRol(User::ROL_ADMIN);
+    }
+
+    /** Con ese rol en un lugar (por defecto, el Centro de prueba). */
+    public function conRol(string $rol, ?Lugar $lugar = null): static
+    {
+        return $this->afterCreating(function (User $usuario) use ($rol, $lugar) {
+            $lugar ??= Lugar::query()->firstOrCreate(
+                ['nombre' => 'Lugar de prueba'],
+                ['tipo' => Lugar::TIPO_CENTRO],
+            );
+
+            $usuario->lugares()->syncWithoutDetaching([$lugar->id => ['rol' => $rol]]);
+        });
     }
 
     /** Se registró con email y contraseña: sin Google. */

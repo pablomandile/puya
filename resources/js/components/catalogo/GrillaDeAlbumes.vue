@@ -18,7 +18,9 @@ withDefaults(
 );
 
 const page = usePage();
-const esAdmin = computed(() => page.props.auth.user?.esAdmin ?? false);
+const esSuperadmin = computed(
+    () => page.props.auth.user?.esSuperadmin ?? false,
+);
 
 /** En la compu, una tarjeta se arrastra sobre una playlist: el álbum entero. */
 const { empezar, terminar } = useArrastrarAPlaylist();
@@ -62,7 +64,7 @@ const arrastrar = (e: DragEvent, a: TarjetaAlbum) =>
                         {{ a.interprete ?? 'Intérprete desconocido' }}
                     </p>
                     <Badge
-                        v-if="esAdmin && a.revisar"
+                        v-if="esSuperadmin && a.revisar"
                         variant="outline"
                         class="mt-1"
                     >

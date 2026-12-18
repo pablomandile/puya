@@ -58,7 +58,8 @@ test('registrarse crea un coordinador pendiente, con sus lugares, y pide confirm
 
     $usuario = User::sole();
     expect($usuario->email)->toBe('ana@ejemplo.com')
-        ->and($usuario->rol)->toBe(User::ROL_COORDINADOR)
+        ->and($usuario->superadmin)->toBeFalse()
+        ->and($usuario->lugares->pluck('pivot.rol')->unique()->all())->toBe([User::ROL_COORDINADOR])
         ->and($usuario->estado)->toBe(User::ESTADO_PENDIENTE)
         ->and($usuario->email_verified_at)->toBeNull()
         ->and($usuario->google_id)->toBeNull()
@@ -338,7 +339,7 @@ test('la lista de usuarios muestra lugares y si confirmó el email, y el admin l
             ->where('usuarios.0.name', 'Ana')
             ->where('usuarios.0.confirmado', false)
             ->where('usuarios.0.conGoogle', false)
-            ->where('usuarios.0.lugares', [$this->centro->id]));
+            ->where('usuarios.0.lugares', [['id' => $this->centro->id, 'rol' => User::ROL_COORDINADOR]]));
 
     $this->actingAs($admin)
         ->put(route('admin.usuarios.lugares', $ana), ['lugares' => [$this->anexo->id]])

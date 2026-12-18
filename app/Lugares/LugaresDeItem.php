@@ -11,8 +11,9 @@ use App\Models\User;
 
 /**
  * Lo que la página de un álbum, una playlist, una carpeta o un script necesita sobre sus
- * lugares: dónde se ve (para la etiqueta «Solo vos y los admins» / «Se ve en…»)
- * y, para un admin, todo lo necesario para cambiarlo.
+ * lugares: dónde se ve (para la etiqueta «Solo vos y el superadmin» / «Se ve en…»)
+ * y, para un admin, todo lo necesario para cambiarlo (el de un Centro, sólo
+ * su Centro).
  */
 class LugaresDeItem
 {
@@ -35,12 +36,21 @@ class LugaresDeItem
 
         $esAdmin = $usuario->esAdmin() && ! $enCarpeta;
 
+        // El superadmin elige entre todos; el admin de un Centro, sólo su Centro.
+        $todos = match (true) {
+            ! $esAdmin => [],
+            $usuario->esSuperadmin() => Lugar::paraElegir(),
+            default => $usuario->lugarActual !== null ? [$usuario->lugarActual->paraLaVista()] : [],
+        };
+
         return [
             'seVeEn' => array_values($lugares->pluck('nombre')->map(fn ($n) => (string) $n)->all()),
             'puedeHabilitar' => $esAdmin,
-            'todos' => $esAdmin ? Lugar::paraElegir() : [],
+            'todos' => $todos,
             'elegidos' => $esAdmin ? array_values(array_map(intval(...), $lugares->modelKeys())) : [],
-            'faltantes' => $esAdmin && ! $item instanceof Album ? app(Habilitar::class)->faltantes($item) : 0,
+            'faltantes' => $esAdmin && ! $item instanceof Album
+                ? app(Habilitar::class)->faltantes($item, $usuario->lugaresQueAdministra())
+                : 0,
         ];
     }
 }

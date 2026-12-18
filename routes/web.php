@@ -12,6 +12,7 @@ use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
 use App\Http\Controllers\CarpetaController;
 use App\Http\Controllers\LogoDeLugarController;
+use App\Http\Controllers\LugarActualController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\PistaController;
 use App\Http\Controllers\PlaylistController;
@@ -46,8 +47,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('espera/lugares', [SesionController::class, 'lugares'])->name('espera.lugares');
 });
 
-// Escuchar: cualquier usuario aprobado, lo que esté habilitado en sus lugares.
+// Escuchar: cualquier usuario aprobado, lo que esté habilitado en el lugar donde está.
 Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
+    // «¿Dónde estás?»: el lugar elegido decide el rol (ver LugarActual).
+    Route::get('lugar', [LugarActualController::class, 'elegir'])->name('lugar.elegir');
+    Route::put('lugar', [LugarActualController::class, 'establecer'])->name('lugar.establecer');
+
     Route::get('/', [BibliotecaController::class, 'index'])->name('inicio');
     Route::get('interpretes', [BibliotecaController::class, 'interpretes'])->name('interpretes');
     Route::get('canciones', [BibliotecaController::class, 'canciones'])->name('canciones');
@@ -107,20 +112,21 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     });
 });
 
-// Administrar: subir, corregir y borrar el catálogo, decidir quién entra y qué se ve en cada lugar.
-Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () {
-    Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
-    Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
-    Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
-    Route::post('albums/{album}/liberar', [AlbumController::class, 'liberar'])->name('albums.liberar');
-
-    // Descargas: sólo admins. Lo que está sólo en la nube se trae a una copia
-    // temporal que se borra apenas se descargó.
-    Route::get('pistas/{pista}/descargar', [AudioController::class, 'descargar'])->name('pistas.descargar');
-    Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
+// Guardar sin conexión: el editor o el admin del lugar donde está (y el superadmin).
+Route::middleware(['auth', 'verified', 'aprobado', 'editor'])->group(function () {
+    // Lo que está sólo en la nube se trae a una copia temporal que se borra
+    // apenas el dispositivo (o la descarga del superadmin) la bajó.
     Route::post('pistas/{pista}/temporal', [AudioController::class, 'prepararTemporal'])->middleware('throttle:traer')->name('pistas.temporal');
     Route::delete('pistas/{pista}/temporal', [AudioController::class, 'borrarTemporal'])->name('pistas.temporal.destroy');
 
+    // Lo guardado en este dispositivo para escuchar sin conexión. La página no
+    // trae datos del servidor: los lee de la caché del navegador.
+    Route::inertia('dispositivo', 'Dispositivo')->name('dispositivo');
+});
+
+// Administrar un lugar: el superadmin, o el admin del Centro donde está (que
+// sólo toca su Centro: lo controla cada controlador).
+Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () {
     // Qué lugares ven cada álbum, playlist y script.
     Route::put('albums/{album}/lugares', [HabilitarController::class, 'album'])->name('albums.lugares');
     Route::put('carpetas/{carpeta}/lugares', [HabilitarController::class, 'carpeta'])->name('carpetas.lugares');
@@ -130,12 +136,35 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
     Route::put('scripts/{script}/lugares', [HabilitarController::class, 'script'])->name('scripts.lugares');
     Route::post('scripts/{script}/lugares/completar', [HabilitarController::class, 'completarScript'])->name('scripts.lugares.completar');
 
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
+        Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
+        Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
+        Route::put('usuarios/{usuario}/lugares', [UsuariosController::class, 'lugares'])->name('usuarios.lugares');
+
+        Route::get('lugares', [LugaresController::class, 'index'])->name('lugares');
+        Route::get('lugares/{lugar}', [LugaresController::class, 'show'])->name('lugares.show');
+        Route::put('lugares/{lugar}/{tipo}', [LugaresController::class, 'habilitar'])
+            ->whereIn('tipo', ['albums', 'carpetas', 'playlists', 'scripts', 'personas'])
+            ->name('lugares.habilitar');
+    });
+});
+
+// Lo global: subir, corregir y borrar el catálogo, la nube, los lugares, las
+// descargas y quién es superadmin. Sólo el superadmin.
+Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(function () {
+    Route::patch('albums/{album}', [AlbumController::class, 'update'])->name('albums.update');
+    Route::delete('albums/{album}', [AlbumController::class, 'destroy'])->name('albums.destroy');
+    Route::post('albums/{album}/portada', [AlbumController::class, 'subirPortada'])->name('albums.portada.update');
+    Route::post('albums/{album}/liberar', [AlbumController::class, 'liberar'])->name('albums.liberar');
+
+    // Descargas. Lo que está sólo en la nube se trae a una copia temporal que
+    // se borra apenas se descargó.
+    Route::get('pistas/{pista}/descargar', [AudioController::class, 'descargar'])->name('pistas.descargar');
+    Route::get('albums/{album}/descargar', [AudioController::class, 'descargarAlbum'])->name('albums.descargar');
+
     Route::patch('pistas/{pista}', [PistaController::class, 'update'])->name('pistas.update');
     Route::delete('pistas/{pista}', [PistaController::class, 'destroy'])->name('pistas.destroy');
-
-    // Lo guardado en este dispositivo para escuchar sin conexión. La página no
-    // trae datos del servidor: los lee de la caché del navegador.
-    Route::inertia('dispositivo', 'Dispositivo')->name('dispositivo');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('subir', [SubirController::class, 'index'])->name('subir');
@@ -150,21 +179,13 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
         Route::post('nube/{fuente}/importar', [NubeController::class, 'importar'])->name('nube.importar');
         Route::post('albums/{album}/leer', [NubeController::class, 'leer'])->name('nube.leer');
 
-        Route::get('usuarios', [UsuariosController::class, 'index'])->name('usuarios');
-        Route::patch('usuarios/{usuario}/estado', [UsuariosController::class, 'estado'])->name('usuarios.estado');
-        Route::patch('usuarios/{usuario}/rol', [UsuariosController::class, 'rol'])->name('usuarios.rol');
-        Route::put('usuarios/{usuario}/lugares', [UsuariosController::class, 'lugares'])->name('usuarios.lugares');
+        Route::patch('usuarios/{usuario}/superadmin', [UsuariosController::class, 'superadmin'])->name('usuarios.superadmin');
 
-        Route::get('lugares', [LugaresController::class, 'index'])->name('lugares');
         Route::post('lugares', [LugaresController::class, 'store'])->name('lugares.store');
-        Route::get('lugares/{lugar}', [LugaresController::class, 'show'])->name('lugares.show');
         Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');
         Route::delete('lugares/{lugar}', [LugaresController::class, 'destroy'])->name('lugares.destroy');
         Route::post('lugares/{lugar}/logo', [LugaresController::class, 'subirLogo'])->name('lugares.logo.subir');
         Route::delete('lugares/{lugar}/logo', [LugaresController::class, 'quitarLogo'])->name('lugares.logo.quitar');
-        Route::put('lugares/{lugar}/{tipo}', [LugaresController::class, 'habilitar'])
-            ->whereIn('tipo', ['albums', 'carpetas', 'playlists', 'scripts', 'personas'])
-            ->name('lugares.habilitar');
     });
 });
 

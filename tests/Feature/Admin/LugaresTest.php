@@ -211,7 +211,7 @@ test('borrar un lugar limpia lo habilitado, pero no borra nada del contenido', f
     expect(DB::table('album_lugar')->count())->toBe(0)
         ->and(DB::table('lugar_playlist')->count())->toBe(0)
         ->and(DB::table('lugar_script')->count())->toBe(0)
-        ->and(DB::table('lugar_user')->count())->toBe(0)
+        ->and(DB::table('lugar_user')->where('lugar_id', $lugar->id)->count())->toBe(0)
         ->and($album->exists && Album::query()->whereKey($album->id)->exists())->toBeTrue()
         ->and(Playlist::query()->whereKey($playlist->id)->exists())->toBeTrue()
         ->and(Script::query()->whereKey($script->id)->exists())->toBeTrue()

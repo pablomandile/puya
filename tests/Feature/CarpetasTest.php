@@ -35,7 +35,7 @@ test('cualquier aprobado crea una carpeta y va a su página', function () {
     $this->actingAs($this->otro)
         ->post(route('carpetas.store'), ['nombre' => 'Retiro de enero'])
         ->assertRedirect(route('carpetas.show', Carpeta::sole()))
-        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'solo vos y los administradores'));
+        ->assertSessionHas('inertia.flash_data.toast.message', fn (string $m) => str_contains($m, 'solo vos y el superadmin'));
 
     expect(Carpeta::sole())->user_id->toBe($this->otro->id)->nombre->toBe('Retiro de enero');
 });

@@ -74,7 +74,7 @@ const crear = () => {
                     <DialogDescription v-if="esCarpeta">
                         Una carpeta agrupa playlists, como «Retiro de enero» con
                         sus sesiones. Hasta que un admin la habilite en un
-                        lugar, la ven solo vos y los admins.
+                        lugar, la ven solo vos y el superadmin.
                     </DialogDescription>
                     <DialogDescription v-else-if="carpeta">
                         Va adentro de «{{ carpeta.nombre }}» y se ve donde se ve
@@ -94,7 +94,7 @@ const crear = () => {
                             Canciones.
                         </template>
                         Hasta que un admin la habilite en un lugar, la ven solo
-                        vos y los admins.
+                        vos y el superadmin.
                     </DialogDescription>
                 </DialogHeader>
 

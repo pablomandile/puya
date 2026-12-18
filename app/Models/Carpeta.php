@@ -78,7 +78,7 @@ class Carpeta extends Model
         }
 
         return $user->id === $this->user_id
-            || $user->esAdmin()
+            || $user->esSuperadmin()
             || ($user->esEditor() && $this->esVisiblePara($user));
     }
 }

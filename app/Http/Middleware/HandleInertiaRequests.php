@@ -91,9 +91,15 @@ class HandleInertiaRequests extends Middleware
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
                     'avatar' => $request->user()->avatar_url,
-                    'rol' => $request->user()->rol,
+                    // El rol y los permisos son los del lugar donde está (ver LugarActual).
+                    'rol' => $request->user()->rolActual,
+                    'esSuperadmin' => $request->user()->esSuperadmin(),
                     'esAdmin' => $request->user()->esAdmin(),
                     'esEditor' => $request->user()->esEditor(),
+                    'puedeGuardarSinConexion' => $request->user()->puedeGuardarSinConexion(),
+                    'lugarActual' => $request->user()->lugarActual?->paraLaVista(),
+                    'variosLugares' => $request->user()->estaAprobado() && ! $request->user()->esSuperadmin()
+                        && $request->user()->lugares()->count() > 1,
                 ] : null,
             ],
             /*

@@ -114,11 +114,11 @@ class ManualSeeder extends Seeder
         File::cleanDirectory(Storage::disk('local')->path(''));
 
         // Personas
-        $ana = $this->persona('Ana Admin', 'admin', User::ROL_ADMIN, $clave);
-        $lucia = $this->persona('Lucía Editora', 'editor', User::ROL_EDITOR, $clave);
-        $marcos = $this->persona('Marcos Coordinador', 'coordinador', User::ROL_COORDINADOR, $clave);
-        $julian = $this->persona('Julián Pendiente', 'pendiente', User::ROL_COORDINADOR, $clave, estado: User::ESTADO_PENDIENTE);
-        $this->persona('Sofía Nueva', 'sin-confirmar', User::ROL_COORDINADOR, $clave, estado: User::ESTADO_PENDIENTE, confirmada: false);
+        $ana = $this->persona('Ana Admin', 'admin', $clave, superadmin: true);
+        $lucia = $this->persona('Lucía Editora', 'editor', $clave);
+        $marcos = $this->persona('Marcos Coordinador', 'coordinador', $clave);
+        $julian = $this->persona('Julián Pendiente', 'pendiente', $clave, estado: User::ESTADO_PENDIENTE);
+        $this->persona('Sofía Nueva', 'sin-confirmar', $clave, estado: User::ESTADO_PENDIENTE, confirmada: false);
 
         // Lugares
         $centro = Lugar::query()->create(['nombre' => 'Centro Ejemplo', 'tipo' => Lugar::TIPO_CENTRO]);
@@ -129,7 +129,8 @@ class ManualSeeder extends Seeder
         $this->logo($centro, 'CE', [155, 61, 104]);
         $this->logo($norte, 'AN', [52, 98, 140]);
 
-        $lucia->lugares()->sync([$centro->id, $norte->id]);
+        // El rol es de cada lugar: Lucía edita en el Centro; en el Anexo es coordinadora.
+        $lucia->lugares()->sync([$centro->id => ['rol' => User::ROL_EDITOR], $norte->id]);
         $marcos->lugares()->sync([$centro->id]);
         $julian->lugares()->sync([$sur->id]);
 
@@ -230,16 +231,15 @@ class ManualSeeder extends Seeder
         $marcos->desmarcados()->attach($ceremonia->items()->where('posicion', 4)->value('id'), ['created_at' => now()]);
     }
 
-    private function persona(string $nombre, string $apodo, string $rol, string $clave, string $estado = User::ESTADO_APROBADO, bool $confirmada = true): User
+    private function persona(string $nombre, string $apodo, string $clave, string $estado = User::ESTADO_APROBADO, bool $confirmada = true, bool $superadmin = false): User
     {
         $usuario = User::query()->create([
             'name' => $nombre,
             'email' => self::CUENTAS[$apodo],
             'password' => Hash::make($clave),
-            'rol' => $rol,
             'estado' => $estado,
         ]);
-        $usuario->forceFill(['email_verified_at' => $confirmada ? now() : null])->save();
+        $usuario->forceFill(['email_verified_at' => $confirmada ? now() : null, 'superadmin' => $superadmin])->save();
 
         return $usuario;
     }

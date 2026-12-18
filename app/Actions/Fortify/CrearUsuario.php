@@ -48,7 +48,6 @@ class CrearUsuario implements CreatesNewUsers
                 'name' => trim($datos['name']),
                 'email' => mb_strtolower($datos['email']),
                 'password' => $datos['password'],
-                'rol' => User::ROL_COORDINADOR,
                 'estado' => User::ESTADO_PENDIENTE,
             ]);
 

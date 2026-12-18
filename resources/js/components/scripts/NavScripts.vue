@@ -92,7 +92,7 @@ const alSoltar = (e: DragEvent, id: number) => {
                         <Lock
                             v-if="s.privado"
                             class="ml-auto size-3! shrink-0 opacity-60"
-                            aria-label="Solo su dueño y los admins"
+                            aria-label="Solo su dueño y el superadmin"
                         />
                     </Link>
                 </SidebarMenuButton>

@@ -93,8 +93,16 @@ const cuenta = (n: number, uno: string, varios: string) =>
                     class="flex items-center gap-4 py-[3px] pr-4 pl-3 hover:bg-accent"
                     :data-test="`lugar-fila-${l.id}`"
                 >
-                    <!-- El logo llena la fila: queda a 3 px del borde de arriba y del de abajo. -->
-                    <LogoDeLugar :lugar="l" class="size-12 rounded-md" />
+                    <!--
+                        El logo llena el alto de la fila (a 3 px del borde de
+                        arriba y del de abajo) y toma su forma, hasta 160 px de ancho.
+                    -->
+                    <LogoDeLugar
+                        :lugar="l"
+                        :alto="48"
+                        :ancho="160"
+                        class="rounded-md"
+                    />
                     <div
                         class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1"
                     >

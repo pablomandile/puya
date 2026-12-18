@@ -238,7 +238,8 @@ const borrar = () => {
                 <LogoDeLugar
                     v-if="!lugar.logo"
                     :lugar="lugar"
-                    class="size-14 rounded-md"
+                    :alto="56"
+                    class="rounded-md"
                 />
                 <div class="min-w-0">
                     <h1
@@ -278,11 +279,16 @@ const borrar = () => {
             </div>
         </div>
 
-        <!-- Cuatro veces el de al lado del título (56 px → 224 px). -->
+        <!--
+            Grande, con la forma del logo: hasta 224 px de alto (cuatro veces el
+            que iba al lado del título) y 448 de ancho.
+        -->
         <LogoDeLugar
             v-if="lugar.logo"
             :lugar="lugar"
-            class="size-56 max-w-full rounded-lg"
+            :alto="224"
+            :ancho="448"
+            class="rounded-lg"
             data-test="logo-grande"
         />
 
@@ -409,11 +415,11 @@ const borrar = () => {
                     Anexo.</DialogDescription
                 >
             </DialogHeader>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <div
-                    class="flex size-24 shrink-0 items-center justify-center rounded-md border bg-muted/40 p-1"
+                    class="flex min-h-24 min-w-24 shrink-0 items-center justify-center rounded-md border bg-muted/40 p-1"
                 >
-                    <LogoDeLugar :lugar="lugar" class="size-full" />
+                    <LogoDeLugar :lugar="lugar" :alto="88" :ancho="240" />
                 </div>
                 <div class="space-y-1">
                     <div class="flex flex-wrap gap-2">
@@ -444,8 +450,8 @@ const borrar = () => {
                         >
                     </div>
                     <p class="text-xs text-muted-foreground">
-                        JPG, PNG o WebP, hasta 4 MB. Mejor cuadrado y con fondo
-                        transparente.
+                        JPG, PNG o WebP, hasta 4 MB. Puede ser cuadrado o
+                        apaisado; con fondo transparente queda mejor.
                     </p>
                     <InputError :message="errorDeLogo" />
                     <input

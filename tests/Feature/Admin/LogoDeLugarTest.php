@@ -11,14 +11,14 @@ beforeEach(function () {
     $this->lugar = Lugar::factory()->create(['nombre' => 'Centro Palermo']);
 });
 
-/** Un PNG de 600×300 con el fondo transparente y un cuadrado rojo en el medio. */
+/** Un PNG de 2400×1200 con el fondo transparente y un cuadrado rojo en el medio. */
 function pngTransparente(): UploadedFile
 {
-    $img = imagecreatetruecolor(600, 300);
+    $img = imagecreatetruecolor(2400, 1200);
     imagealphablending($img, false);
     imagesavealpha($img, true);
     imagefill($img, 0, 0, (int) imagecolorallocatealpha($img, 0, 0, 0, 127));
-    imagefilledrectangle($img, 250, 100, 350, 200, (int) imagecolorallocate($img, 220, 0, 0));
+    imagefilledrectangle($img, 1000, 400, 1400, 800, (int) imagecolorallocate($img, 220, 0, 0));
     ob_start();
     imagepng($img);
 
@@ -35,8 +35,8 @@ test('el admin sube un logo: queda como PNG chico, con su transparencia', functi
     expect($lugar->logo)->toBe("lugares/lugar-{$lugar->id}.png");
 
     $png = imagecreatefromstring(Storage::disk('local')->get($lugar->logo));
-    // Achicado a 256 de lado, sin deformar.
-    expect([imagesx($png), imagesy($png)])->toBe([256, 128]);
+    // Achicado a 1024 de lado, sin deformar.
+    expect([imagesx($png), imagesy($png)])->toBe([1024, 512]);
     // La esquina sigue transparente (en un JPG sería negra).
     expect((imagecolorat($png, 0, 0) >> 24) & 0x7F)->toBe(127);
 });

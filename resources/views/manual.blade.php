@@ -789,7 +789,7 @@
                 <li>
                     <span class="boton-ui">Editar</span>, dentro del lugar, cambia el nombre y el tipo, y le pone un
                     <strong>logo</strong> para reconocerlo de un vistazo: aparece en la lista de lugares y en las casillas
-                    para elegirlos (también en el registro). Conviene una imagen cuadrada con fondo transparente. Sin logo,
+                    para elegirlos (también en el registro). Puede ser cuadrado o apaisado: se muestra con su forma, sin recortarlo. Conviene que tenga fondo transparente. Sin logo,
                     se muestra un pin.
                 </li>
                 <li>

@@ -16,8 +16,11 @@ use Throwable;
  */
 class NormalizarLogo
 {
-    /** El lado más largo. Se muestra de 20 a 64 px: con 256 alcanza para pantallas con mucha densidad. */
-    private const LADO_MAXIMO = 256;
+    /**
+     * El lado más largo. En la página del lugar se muestra hasta 448 px de
+     * ancho: con 1024 se ve nítido también en pantallas con mucha densidad.
+     */
+    private const LADO_MAXIMO = 1024;
 
     public function __invoke(string $bytes): ?string
     {

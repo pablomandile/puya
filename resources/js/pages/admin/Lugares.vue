@@ -89,10 +89,10 @@ const cuenta = (n: number, uno: string, varios: string) =>
             <li v-for="l in lugares" :key="l.id">
                 <Link
                     :href="LugaresController.show(l.id)"
-                    class="flex items-center gap-4 py-2 pr-4 pl-3 hover:bg-accent"
+                    class="flex items-center gap-4 py-[3px] pr-4 pl-3 hover:bg-accent"
                     :data-test="`lugar-fila-${l.id}`"
                 >
-                    <!-- El logo ocupa todo el alto de la fila, también cuando en el celular baja a dos renglones. -->
+                    <!-- El logo llena la fila: queda a 3 px del borde de arriba y del de abajo. -->
                     <LogoDeLugar :lugar="l" class="size-12 rounded-md" />
                     <div
                         class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1"

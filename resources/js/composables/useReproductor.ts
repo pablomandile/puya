@@ -23,6 +23,10 @@ import type { EnLaCola, FilaCancion } from '@/types/catalogo';
  * bucle, y la cuenta se lleva con el reloj. Un setTimeout no serviría: con la
  * pantalla bloqueada el celular congela los timers y no deja arrancar audio
  * sin un toque; con el <audio> sonando, nada se corta.
+ *
+ * Un tema dividido en partes suena sólo en su tramo (desde/hasta de la fila):
+ * se salta al inicio al cargar, se pasa al siguiente al llegar al fin, y la
+ * barra muestra el tramo, de 0 a lo que dura.
  */
 
 export type ModoRepetir = 'no' | 'lista' | 'tema';
@@ -67,6 +71,11 @@ let saltear: (p: EnLaCola) => boolean = () => false;
  * cuándo (performance.now) corre ahora; null si está en pausa.
  */
 let cuenta: { acumulado: number; desde: number | null } | null = null;
+/** El tramo del archivo que suena, en segundos (fin null: hasta el final). */
+let inicio = 0;
+let fin: number | null = null;
+/** Ya se llegó al fin del tramo: que no se pase al siguiente dos veces. */
+let terminoElTramo = false;
 
 const { traer } = useTraerDeLaNube();
 const { estaGuardada } = useOffline();
@@ -141,12 +150,20 @@ function elAudio(): HTMLAudioElement {
             return;
         }
 
-        transcurrido.value = audio!.currentTime;
+        const t = audio!.currentTime;
+        transcurrido.value = Math.max(0, t - inicio);
+
+        if (fin === null || t < fin) {
+            terminoElTramo = false;
+        } else if (!terminoElTramo) {
+            terminoElTramo = true;
+            alTerminar();
+        }
     });
     audio.addEventListener('durationchange', () => {
         // El silencio dura un segundo: la duración de la pausa es otra.
         if (!cuenta && isFinite(audio!.duration)) {
-            duracion.value = audio!.duration;
+            duracion.value = largoDelTramo(audio!.duration);
             posicionEnElSistema();
         }
     });
@@ -193,6 +210,9 @@ async function cargar(i: number): Promise<void> {
     duracion.value = pista.duracion;
     reanudarEn = null;
     trayendo.value = false;
+    inicio = 0;
+    fin = null;
+    terminoElTramo = false;
 
     if (esPausa(pista)) {
         cuenta = { acumulado: 0, desde: null };
@@ -206,6 +226,10 @@ async function cargar(i: number): Promise<void> {
 
     cuenta = null;
     a.loop = false;
+    inicio = pista.desde ?? 0;
+    fin = pista.hasta ?? null;
+    // Una parte arranca en su inicio: se salta ahí apenas se sabe la duración.
+    reanudarEn = inicio > 0 ? inicio : null;
     metadatosEnElSistema(pista);
 
     /*
@@ -267,7 +291,10 @@ async function alFallar(): Promise<void> {
 
         if (ok) {
             traidas.add(pista.id);
-            reanudarEn = transcurrido.value > 0 ? transcurrido.value : null;
+            reanudarEn =
+                inicio + transcurrido.value > 0
+                    ? inicio + transcurrido.value
+                    : null;
             audio.load();
             await darPlay();
 
@@ -289,9 +316,14 @@ function fallo(pista: FilaCancion): void {
     }
 }
 
+/** Lo que dura el tramo que suena, sabiendo lo que dura el archivo. */
+function largoDelTramo(delArchivo: number): number {
+    return Math.max(0, (fin ?? delArchivo) - inicio);
+}
+
 function alTerminar(): void {
     if (repetir.value === 'tema') {
-        elAudio().currentTime = 0;
+        elAudio().currentTime = inicio;
         void darPlay();
 
         return;
@@ -407,7 +439,7 @@ function siguiente(automatico = false): void {
             }
 
             elAudio().pause();
-            elAudio().currentTime = 0;
+            elAudio().currentTime = inicio;
         }
 
         return;
@@ -442,7 +474,7 @@ function volverAlPrincipio(): void {
     if (cuenta) {
         moverLaPausa(0);
     } else {
-        elAudio().currentTime = 0;
+        elAudio().currentTime = inicio;
     }
 }
 
@@ -469,12 +501,12 @@ function adelantar(segundos: number): void {
         return;
     }
 
-    const tope = duracion.value ?? audio.duration;
-    audio.currentTime = Math.max(
-        0,
-        Math.min(segundos, isFinite(tope) ? tope : segundos),
-    );
-    transcurrido.value = audio.currentTime;
+    // La barra va de 0 a lo que dura el tramo: no se sale de él.
+    const tope = duracion.value ?? largoDelTramo(audio.duration);
+    audio.currentTime =
+        inicio +
+        Math.max(0, Math.min(segundos, isFinite(tope) ? tope : segundos));
+    transcurrido.value = audio.currentTime - inicio;
 }
 
 function cambiarRepetir(): void {
@@ -540,7 +572,7 @@ function metadatosEnElSistema(p: FilaCancion): void {
         : new URL('/icons/icon-512.png?v=2', window.location.origin).href;
 
     navigator.mediaSession.metadata = new MediaMetadata({
-        title: p.titulo,
+        title: p.parte ? `${p.titulo} · Parte ${p.parte}` : p.titulo,
         artist: p.interprete ?? '',
         album: p.album.titulo,
         artwork: [{ src: portada }],
@@ -591,10 +623,12 @@ function posicionEnElSistema(): void {
         return;
     }
 
+    const largo = largoDelTramo(audio.duration);
+
     try {
         navigator.mediaSession.setPositionState({
-            duration: audio.duration,
-            position: Math.min(audio.currentTime, audio.duration),
+            duration: largo,
+            position: Math.min(Math.max(0, audio.currentTime - inicio), largo),
             playbackRate: audio.playbackRate,
         });
     } catch {

@@ -17,6 +17,7 @@ import {
     Pencil,
     Play,
     Plus,
+    Scissors,
     Trash2,
     X,
 } from '@lucide/vue';
@@ -31,6 +32,7 @@ import InputError from '@/components/InputError.vue';
 import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
 import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
 import EditorDePausa from '@/components/playlists/EditorDePausa.vue';
+import EditorDeTramo from '@/components/playlists/EditorDeTramo.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -65,6 +67,7 @@ import type {
     FilaDePausa,
     FilaDePlaylist,
     PlaylistDetalle,
+    TemaDePlaylist,
 } from '@/types/catalogo';
 import type { LugaresDeItem } from '@/types/lugares';
 
@@ -306,6 +309,55 @@ const cambiarPausa = (
         },
     );
 };
+
+/* ---------- Dividir un tema en partes ---------- */
+
+const urlDelItem = (f: TemaDePlaylist) => ({
+    playlist: props.playlist.id,
+    item: f.item,
+});
+
+/** Corta el tema en el segundo `en` del archivo: quedan dos partes seguidas. */
+const dividir = (f: TemaDePlaylist, en: number) =>
+    router.post(
+        PlaylistController.dividir.url(urlDelItem(f)),
+        { en },
+        {
+            ...visitaQuieta,
+            onSuccess: () =>
+                toast.success(
+                    'Listo: quedó en dos partes. Si querés, poné una pausa entre las dos.',
+                ),
+            onError: (e) => toast.error(e.en ?? 'No se pudo dividir el tema.'),
+        },
+    );
+
+const ajustarTramo = (f: TemaDePlaylist, desde: number, hasta: number) =>
+    router.patch(
+        PlaylistController.cambiarTramo.url(urlDelItem(f)),
+        { desde, hasta },
+        {
+            ...visitaQuieta,
+            onError: (e) =>
+                toast.error(
+                    e.desde ?? e.hasta ?? 'No se pudo cambiar la parte.',
+                ),
+        },
+    );
+
+const unirPartes = (f: TemaDePlaylist) =>
+    router.post(
+        PlaylistController.unir.url(urlDelItem(f)),
+        {},
+        {
+            ...visitaQuieta,
+            onError: () => toast.error('No se pudieron unir las partes.'),
+        },
+    );
+
+/** «0:00–12:30»: el tramo de una parte, en el tiempo del tema entero. */
+const tramo = (f: TemaDePlaylist) =>
+    `${duracion(f.desde ?? 0)}–${duracion(f.hasta ?? f.duracionTema)}`;
 
 const quitar = (f: FilaDePlaylist) => {
     filas.value = filas.value.filter((x) => x.item !== f.item);
@@ -761,8 +813,8 @@ const alSoltarTemas = (e: DragEvent) => {
                         <th scope="col" class="w-16 px-3 text-right">
                             Duración
                         </th>
-                        <th v-if="playlist.editable" scope="col" class="w-10">
-                            <span class="sr-only">Quitar</span>
+                        <th v-if="playlist.editable" scope="col" class="w-16">
+                            <span class="sr-only">Dividir y quitar</span>
                         </th>
                     </tr>
                 </thead>
@@ -981,7 +1033,9 @@ const alSoltarTemas = (e: DragEvent) => {
                                 </button>
                             </td>
                             <td class="px-3 py-1.5">
-                                <div class="flex min-w-0 items-center gap-2">
+                                <div
+                                    class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                                >
                                     <span
                                         class="truncate"
                                         :class="{
@@ -1001,6 +1055,34 @@ const alSoltarTemas = (e: DragEvent) => {
                                         class="size-3.5 shrink-0 text-muted-foreground/60"
                                         aria-label="Está en la nube: se trae al escucharla"
                                     />
+                                    <!-- Una parte de un tema dividido: cuál y qué tramo. -->
+                                    <EditorDeTramo
+                                        v-if="f.parte && playlist.editable"
+                                        :tema="f"
+                                        modo="ajustar"
+                                        align="start"
+                                        @ajustar="
+                                            (d, h) => ajustarTramo(f, d, h)
+                                        "
+                                        @unir="unirPartes(f)"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="shrink-0 rounded-full border px-2 py-px text-[11px] whitespace-nowrap text-muted-foreground tabular-nums hover:bg-foreground/5 hover:text-foreground"
+                                            :title="`Cambiar dónde empieza y termina la parte ${f.parte}`"
+                                            :data-test="`parte-${f.item}`"
+                                        >
+                                            Parte {{ f.parte }} ·
+                                            {{ tramo(f) }}
+                                        </button>
+                                    </EditorDeTramo>
+                                    <span
+                                        v-else-if="f.parte"
+                                        class="shrink-0 rounded-full border px-2 py-px text-[11px] whitespace-nowrap text-muted-foreground tabular-nums"
+                                        :data-test="`parte-${f.item}`"
+                                    >
+                                        Parte {{ f.parte }} · {{ tramo(f) }}
+                                    </span>
                                 </div>
                                 <p
                                     class="truncate text-xs opacity-70 md:hidden"
@@ -1040,15 +1122,33 @@ const alSoltarTemas = (e: DragEvent) => {
                                 v-if="playlist.editable"
                                 class="py-1 text-center"
                             >
-                                <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                                    :aria-label="`Quitar ${f.titulo} de la playlist`"
-                                    @click="quitar(f)"
-                                >
-                                    <X class="size-4" />
-                                </Button>
+                                <div class="flex items-center justify-center">
+                                    <EditorDeTramo
+                                        :tema="f"
+                                        modo="dividir"
+                                        @dividir="(en) => dividir(f, en)"
+                                    >
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                                            :aria-label="`Dividir ${f.titulo} en partes`"
+                                            title="Dividir en partes"
+                                            :data-test="`dividir-${f.item}`"
+                                        >
+                                            <Scissors class="size-4" />
+                                        </Button>
+                                    </EditorDeTramo>
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        class="size-7 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                        :aria-label="`Quitar ${f.titulo} de la playlist`"
+                                        @click="quitar(f)"
+                                    >
+                                        <X class="size-4" />
+                                    </Button>
+                                </div>
 
                                 <!--
                                 «+ Pausa», en el borde de abajo de la fila: una
@@ -1085,7 +1185,9 @@ const alSoltarTemas = (e: DragEvent) => {
                 demás no les cambia nada.
                 <template v-if="playlist.editable">
                     Arrastrá la manija para cambiar el orden. Para dejar un
-                    silencio entre dos temas, agregá una pausa.
+                    silencio entre dos temas, agregá una pausa. Para cortar un
+                    tema en partes (y poner una pausa en el medio), usá la
+                    tijera.
                 </template>
             </p>
         </div>

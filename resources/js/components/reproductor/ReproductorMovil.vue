@@ -149,9 +149,12 @@ watch(actual, (a) => !a && (expandido.value = false));
                     >
                 </span>
                 <span v-else-if="cancion" class="min-w-0">
-                    <span class="block truncate text-sm font-medium">{{
-                        cancion.titulo
-                    }}</span>
+                    <span class="block truncate text-sm font-medium"
+                        >{{ cancion.titulo
+                        }}<template v-if="cancion.parte">
+                            · Parte {{ cancion.parte }}</template
+                        ></span
+                    >
                     <span class="block truncate text-xs text-muted-foreground">
                         <template v-if="trayendo"
                             >Trayendo de la nube…</template
@@ -270,6 +273,11 @@ watch(actual, (a) => !a && (expandido.value = false));
                         data-test="titulo-expandido"
                     >
                         {{ cancion.titulo }}
+                        <span
+                            v-if="cancion.parte"
+                            class="font-normal text-muted-foreground"
+                            >· Parte {{ cancion.parte }}</span
+                        >
                     </p>
                     <p class="wrap-anywhere text-muted-foreground">
                         {{ cancion.interprete ?? 'Intérprete desconocido' }}

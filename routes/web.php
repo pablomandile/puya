@@ -79,6 +79,10 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
         Route::delete('playlists/{playlist}/items/{item}', [PlaylistController::class, 'quitar'])->name('playlists.quitar');
         Route::put('playlists/{playlist}/items/{item}/marca', [PlaylistController::class, 'marcar'])->name('playlists.marcar');
         Route::patch('playlists/{playlist}/pausas/{item}', [PlaylistController::class, 'cambiarPausa'])->name('playlists.cambiarPausa');
+        // Un tema dividido en partes (un tramo del archivo cada una).
+        Route::post('playlists/{playlist}/items/{item}/dividir', [PlaylistController::class, 'dividir'])->name('playlists.dividir');
+        Route::patch('playlists/{playlist}/items/{item}/tramo', [PlaylistController::class, 'cambiarTramo'])->name('playlists.cambiarTramo');
+        Route::post('playlists/{playlist}/items/{item}/unir', [PlaylistController::class, 'unir'])->name('playlists.unir');
     });
 
     // Scripts: como las playlists, los arma cualquiera y se ven según ScriptPolicy.

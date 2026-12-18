@@ -64,7 +64,9 @@ class ScriptEnTexto
     {
         $quien = collect([$linea->interprete, $linea->album])->filter()->implode(' · ');
 
-        return sprintf('%3d. %s%s  [%s]', $numero, $linea->titulo, $quien !== '' ? ' — '.$quien : '', self::duracion($linea->duracion_seg));
+        $tramo = $linea->tramo();
+
+        return sprintf('%3d. %s%s%s  [%s]', $numero, $linea->titulo, $tramo !== null ? " ({$tramo})" : '', $quien !== '' ? ' — '.$quien : '', self::duracion($linea->duracion_seg));
     }
 
     /** 205 → «3:25»; 3725 → «1:02:05». */

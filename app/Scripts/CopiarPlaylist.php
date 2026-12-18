@@ -40,6 +40,8 @@ class CopiarPlaylist
                 ...($item->pista === null ? [
                     // Una pausa: un silencio, sin tema.
                     'pista_id' => null,
+                    'desde_seg' => null,
+                    'hasta_seg' => null,
                     'es_pausa' => true,
                     'titulo' => 'Pausa',
                     'interprete' => null,
@@ -49,12 +51,15 @@ class CopiarPlaylist
                     'comentario' => $item->pausa_nota,
                 ] : [
                     'pista_id' => $item->pista->id,
+                    // Si es una parte de un tema dividido, el mismo tramo.
+                    'desde_seg' => $item->desde_seg,
+                    'hasta_seg' => $item->hasta_seg,
                     'es_pausa' => false,
                     'titulo' => $item->pista->titulo,
                     // Si el tema no tiene intérprete propio, el del álbum (como en las listas).
                     'interprete' => $item->pista->interprete ?? $item->pista->album->interprete,
                     'album' => $item->pista->album->titulo,
-                    'duracion_seg' => $item->pista->duracion_seg,
+                    'duracion_seg' => $item->esParte() ? $item->duracion() : $item->pista->duracion_seg,
                     'comentario' => null,
                 ]),
             ])->all());

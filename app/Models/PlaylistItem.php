@@ -13,21 +13,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Es un tema (pista_id) o una pausa (pausa_seg): un silencio de la duración
  * que se eligió, sin archivo de audio, con una nota opcional (pausa_nota).
  *
+ * Un tema puede ser sólo un tramo del archivo (desde_seg / hasta_seg): una
+ * parte de un tema que se dividió para meter una pausa en el medio. Null es
+ * «desde el principio» o «hasta el final».
+ *
  * @property int $id
  * @property int $playlist_id
  * @property int|null $pista_id
+ * @property int|null $desde_seg
+ * @property int|null $hasta_seg
  * @property int|null $pausa_seg
  * @property string|null $pausa_nota
  * @property int $posicion
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['playlist_id', 'pista_id', 'pausa_seg', 'pausa_nota', 'posicion'])]
+#[Fillable(['playlist_id', 'pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion'])]
 class PlaylistItem extends Model
 {
     protected function casts(): array
     {
-        return ['posicion' => 'integer', 'pausa_seg' => 'integer'];
+        return ['posicion' => 'integer', 'pausa_seg' => 'integer', 'desde_seg' => 'integer', 'hasta_seg' => 'integer'];
     }
 
     /** @return BelongsTo<Playlist, $this> */
@@ -41,10 +47,28 @@ class PlaylistItem extends Model
         return $this->pista_id === null;
     }
 
-    /** Lo que dura: el tema o la pausa. */
+    /** Es una parte de un tema (un tramo), no el tema entero. */
+    public function esParte(): bool
+    {
+        return $this->desde_seg !== null || $this->hasta_seg !== null;
+    }
+
+    /** Dónde arranca, en el archivo. */
+    public function inicio(): int
+    {
+        return (int) $this->desde_seg;
+    }
+
+    /** Dónde termina, en el archivo. */
+    public function fin(): int
+    {
+        return (int) ($this->hasta_seg ?? $this->pista?->duracion_seg);
+    }
+
+    /** Lo que dura: la pausa, o el tramo del tema que suena. */
     public function duracion(): int
     {
-        return (int) ($this->esPausa() ? $this->pausa_seg : $this->pista?->duracion_seg);
+        return $this->esPausa() ? (int) $this->pausa_seg : max(0, $this->fin() - $this->inicio());
     }
 
     /** @return BelongsTo<Pista, $this> */

@@ -70,6 +70,15 @@ export type FilaCancion = {
      * ítem (no la pista) lo que se desmarca y lo que suena.
      */
     item?: number;
+    /**
+     * Una parte de un tema dividido suena sólo en un tramo del archivo, en
+     * segundos: desde (null o ausente: el principio) hasta (null: el final).
+     * `duracion` es entonces lo que dura el tramo.
+     */
+    desde?: number | null;
+    hasta?: number | null;
+    /** Parte 1, Parte 2…: el número en el orden del archivo. */
+    parte?: number | null;
     album: {
         id: number;
         titulo: string;
@@ -99,6 +108,10 @@ export type TemaDePlaylist = FilaCancion & {
     marcada: boolean;
     /** Su álbum está habilitado para quien mira. Si no, aparece en gris y no suena. */
     escuchable: boolean;
+    /** Lo que dura el tema entero (el tope para cortar o ajustar una parte). */
+    duracionTema: number | null;
+    /** Hay otra parte que arranca donde termina esta: se pueden unir. */
+    continua: boolean;
 };
 
 /**
@@ -192,6 +205,8 @@ export type LineaDeScript = {
     interprete: string | null;
     album: string | null;
     duracion: number | null;
+    /** Si es una parte de un tema: «12:30–20:40». */
+    tramo: string | null;
     comentario: string | null;
     /** Para escucharla, si el tema sigue en el catálogo. */
     fila: FilaCancion | null;

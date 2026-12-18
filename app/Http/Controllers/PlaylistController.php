@@ -69,6 +69,24 @@ class PlaylistController extends Controller
             ->pluck('playlist_items.id')
             ->flip();
 
+        /*
+         * Las partes de un tema dividido, numeradas en el orden del archivo
+         * (Parte 1, Parte 2…), y cuáles tienen otra que las continúa.
+         */
+        $partes = $playlist->items->filter(fn (PlaylistItem $i) => $i->pista !== null && $i->esParte());
+        $numeroDeParte = [];
+
+        foreach ($partes->groupBy('pista_id') as $grupo) {
+            foreach ($grupo->sortBy(fn (PlaylistItem $i) => $i->inicio())->values() as $n => $parte) {
+                $numeroDeParte[$parte->id] = $n + 1;
+            }
+        }
+        $continuan = $partes->mapWithKeys(fn (PlaylistItem $i) => [
+            $i->id => $i->hasta_seg !== null && $partes->contains(
+                fn (PlaylistItem $otra) => $otra->pista_id === $i->pista_id && $otra->desde_seg === $i->hasta_seg && $otra->id !== $i->id,
+            ),
+        ]);
+
         // Un tema o una pausa (un silencio sin archivo, de la duración que se eligió).
         $items = $playlist->items->map(fn (PlaylistItem $i) => $i->pista === null ? [
             'tipo' => 'pausa',
@@ -82,6 +100,13 @@ class PlaylistController extends Controller
             'marcada' => ! isset($desmarcados[$i->id]),
             'escuchable' => isset($escuchables[$i->pista->album_id]),
             ...FilaDePista::de($i->pista),
+            // Si es una parte: el tramo del archivo que suena, y lo que dura.
+            'desde' => $i->desde_seg,
+            'hasta' => $i->hasta_seg,
+            'duracion' => $i->duracion(),
+            'duracionTema' => $i->pista->duracion_seg,
+            'parte' => $numeroDeParte[$i->id] ?? null,
+            'continua' => $continuan[$i->id] ?? false,
         ]);
 
         return Inertia::render('playlists/Show', [
@@ -337,6 +362,67 @@ class PlaylistController extends Controller
         $nota = trim((string) ($datos['nota'] ?? ''));
 
         return $nota === '' ? null : $nota;
+    }
+
+    /**
+     * Corta un tema en dos en el segundo `en` del archivo, para poder meter una
+     * pausa en el medio. Cada parte dura por lo menos un segundo.
+     */
+    public function dividir(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+        $item->loadMissing('pista');
+        abort_if($item->esPausa() || $item->pista === null, 404);
+
+        $en = (int) $request->validate([
+            'en' => ['required', 'integer', 'min:'.($item->inicio() + 1), 'max:'.max(0, $item->fin() - 1)],
+        ], [
+            'en.min' => 'El corte tiene que caer adentro del tema (o de la parte).',
+            'en.max' => 'El corte tiene que caer adentro del tema (o de la parte).',
+        ])['en'];
+
+        $playlist->dividir($item, $en);
+
+        return back();
+    }
+
+    /** Dónde empieza y dónde termina una parte, en segundos del archivo. */
+    public function cambiarTramo(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+        $item->loadMissing('pista');
+        abort_if($item->esPausa() || $item->pista === null, 404);
+
+        $total = (int) $item->pista->duracion_seg;
+        $datos = $request->validate([
+            'desde' => ['required', 'integer', 'min:0', 'lt:hasta'],
+            'hasta' => ['required', 'integer', 'min:1', 'max:'.$total],
+        ], [
+            'desde.lt' => 'El inicio tiene que ser antes que el fin.',
+            'hasta.max' => 'El tema dura '.intdiv($total, 60).':'.str_pad((string) ($total % 60), 2, '0', STR_PAD_LEFT).': el fin no puede pasarse.',
+        ]);
+
+        $item->update([
+            'desde_seg' => (int) $datos['desde'] === 0 ? null : (int) $datos['desde'],
+            'hasta_seg' => (int) $datos['hasta'] === $total ? null : (int) $datos['hasta'],
+        ]);
+        $playlist->touch();
+
+        return back();
+    }
+
+    /** Une una parte con la que la continúa en el archivo. */
+    public function unir(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+        abort_if($item->esPausa(), 404);
+
+        $continuacion = $playlist->continuacionDe($item);
+        abort_if($continuacion === null, 422, 'Esta parte no tiene otra que la continúe.');
+
+        $playlist->unir($item, $continuacion);
+
+        return back();
     }
 
     public function quitar(Request $request, Playlist $playlist, PlaylistItem $item): RedirectResponse

@@ -171,6 +171,10 @@ class ManualSeeder extends Seeder
             $this->tema($mantras, 2),
             $this->tema($amanecer, 5),
         ]);
+        // Un tema cortado en dos, con una pausa en el medio.
+        $cortado = $ceremonia->items()->where('pista_id', $this->tema($oraciones, 2)->id)->firstOrFail();
+        $ceremonia->dividir($cortado, intdiv((int) $cortado->pista?->duracion_seg, 2));
+        $ceremonia->agregarPausa(20, $cortado, 'Respiración en silencio');
         $habilitar->playlist($ceremonia, [$centro->id]);
 
         // Una playlist privada de Marcos: sólo la ven él y los admins.

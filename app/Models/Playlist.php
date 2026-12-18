@@ -136,17 +136,85 @@ class Playlist extends Model
         return DB::transaction(function () use ($segundos, $despuesDe, $nota) {
             $pausa = $this->items()->create(['pausa_seg' => $segundos, 'pausa_nota' => $nota, 'posicion' => 0]);
 
-            $orden = $this->items()->whereKeyNot($pausa->id)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
-            $donde = $despuesDe === null ? false : array_search($despuesDe->id, $orden, true);
-            array_splice($orden, $donde === false ? count($orden) : $donde + 1, 0, [$pausa->id]);
-
-            foreach ($orden as $i => $id) {
-                PlaylistItem::query()->whereKey($id)->update(['posicion' => $i + 1]);
-            }
-
-            $this->touch();
-
-            return $pausa->refresh();
+            return $this->ponerDespues($pausa, $despuesDe);
         });
+    }
+
+    /**
+     * Corta un tema en dos en el segundo `$en` del archivo: el ítem queda como
+     * la primera parte y la segunda entra justo después. Quien tenía desmarcado
+     * el tema, tiene desmarcadas las dos partes.
+     */
+    public function dividir(PlaylistItem $item, int $en): PlaylistItem
+    {
+        return DB::transaction(function () use ($item, $en) {
+            $segunda = $this->items()->create([
+                'pista_id' => $item->pista_id,
+                'desde_seg' => $en,
+                'hasta_seg' => $item->hasta_seg,
+                'posicion' => 0,
+            ]);
+
+            $item->update(['hasta_seg' => $en]);
+
+            DB::table('items_desmarcados')->insertUsing(
+                ['user_id', 'playlist_item_id', 'created_at'],
+                DB::table('items_desmarcados')
+                    ->where('playlist_item_id', $item->id)
+                    ->select('user_id', DB::raw((int) $segunda->id), 'created_at'),
+            );
+
+            return $this->ponerDespues($segunda, $item);
+        });
+    }
+
+    /**
+     * La parte que sigue a `$item` en el archivo (la misma pista, arrancando
+     * donde ella termina), si está en la playlist.
+     */
+    public function continuacionDe(PlaylistItem $item): ?PlaylistItem
+    {
+        if ($item->esPausa() || $item->hasta_seg === null) {
+            return null;
+        }
+
+        return $this->items()
+            ->where('pista_id', $item->pista_id)
+            ->where('desde_seg', $item->hasta_seg)
+            ->whereKeyNot($item->id)
+            ->first();
+    }
+
+    /**
+     * Une una parte con la que la continúa: queda una sola, con el tramo de las
+     * dos. Si eran las únicas partes, el tema vuelve a estar entero.
+     */
+    public function unir(PlaylistItem $item, PlaylistItem $continuacion): void
+    {
+        DB::transaction(function () use ($item, $continuacion) {
+            $item->update(['hasta_seg' => $continuacion->hasta_seg]);
+            $continuacion->delete();
+            $this->touch();
+        });
+    }
+
+    /**
+     * Pone `$nuevo` después de `$despuesDe` (o al final) y vuelve a numerar todas
+     * las posiciones, así el orden queda limpio aunque hubiera huecos de ítems
+     * quitados.
+     */
+    private function ponerDespues(PlaylistItem $nuevo, ?PlaylistItem $despuesDe): PlaylistItem
+    {
+        $orden = $this->items()->whereKeyNot($nuevo->id)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $donde = $despuesDe === null ? false : array_search($despuesDe->id, $orden, true);
+        array_splice($orden, $donde === false ? count($orden) : $donde + 1, 0, [$nuevo->id]);
+
+        foreach ($orden as $i => $id) {
+            PlaylistItem::query()->whereKey($id)->update(['posicion' => $i + 1]);
+        }
+
+        $this->touch();
+
+        return $nuevo->refresh();
     }
 }

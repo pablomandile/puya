@@ -564,6 +564,13 @@ const actualizado = computed(() =>
                         <span class="min-w-0 flex-1">
                             <span class="wrap-anywhere">{{ l.titulo }}</span>
                             <span
+                                v-if="l.tramo"
+                                class="text-muted-foreground tabular-nums"
+                                :data-test="`tramo-${l.id}`"
+                            >
+                                ({{ l.tramo }})</span
+                            >
+                            <span
                                 v-if="l.interprete || l.album"
                                 class="wrap-anywhere text-muted-foreground"
                             >

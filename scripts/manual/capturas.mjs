@@ -255,6 +255,15 @@ await conServidor(async () => {
         await ana.keyboard.press('Escape');
         await esperar(ana, 300);
 
+        // Un tema dividido en dos (con la pausa del medio) y la tijera abierta en otro.
+        const ultimo = ana.locator('tr[data-test^="item-"]').last();
+        await ultimo.hover();
+        await ultimo.locator('[data-test^="dividir-"]').click();
+        await esperar(ana, 400);
+        await guardar(ana, 'dividir-tema');
+        await ana.keyboard.press('Escape');
+        await esperar(ana, 300);
+
         // ¿Dónde se ve? Con el aviso de los álbumes que faltan.
         await ana.click('[data-test="boton-lugares"]');
         await esperar(ana, 500);

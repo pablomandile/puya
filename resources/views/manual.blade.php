@@ -30,6 +30,7 @@
             ['playlist-varios', 'Elegir varios temas'],
             ['playlist-ordenar', 'Ordenar y quitar'],
             ['pausas', 'Pausas y notas'],
+            ['dividir', 'Dividir un tema en partes'],
             ['tilde', 'Tu tilde'],
             ['gris', 'Temas en gris'],
             ['quien-ve', 'Quién ve una playlist'],
@@ -486,7 +487,7 @@
         <div class="capitulo">
             <h2 id="playlists">Playlists</h2>
             <p>Una playlist es una lista de temas en el orden que vos elijas, con pausas si hacen falta. Cualquiera puede armar las suyas.</p>
-            <x-manual-figura archivo="playlist-ceremonia" pie="Una playlist con dos pausas, cada una con su nota." />
+            <x-manual-figura archivo="playlist-ceremonia" pie="Una playlist con pausas, cada una con su nota, y un tema dividido en dos partes." />
 
             <h3 id="playlist-crear">Crear una playlist</h3>
             <p>
@@ -539,6 +540,23 @@
                 <li>La pausa sigue corriendo aunque el celular tenga la pantalla apagada.</li>
             </ul>
             <x-manual-figura archivo="pausa-editor" pie="La duración y la nota de una pausa." />
+
+            <h3 id="dividir">Dividir un tema en partes</h3>
+            <p>
+                A veces hace falta un silencio <strong>en el medio</strong> de un tema, por ejemplo en una meditación guiada larga.
+                Para eso, el tema se corta en partes y entre las partes se pone una pausa. El archivo no se toca: en el álbum y en
+                las otras playlists el tema sigue entero.
+            </p>
+            <ul>
+                <li>Pasá el mouse por el tema y tocá la <strong>tijera</strong> (en el celular está siempre a la vista).</li>
+                <li>Escribí dónde cortar, en minutos y segundos (por ejemplo 12:30), o, si el tema está sonando, tocá <span class="boton-ui">Usar el momento que está sonando</span>. Después, <span class="boton-ui">Dividir</span>.</li>
+                <li>Quedan dos filas, «Parte 1» y «Parte 2», cada una con su tramo. Entre las dos, agregá la pausa con el <span class="boton-ui">+</span> de siempre.</li>
+                <li>Una parte se puede volver a dividir, en tres partes o más.</li>
+                <li>Tocá la píldora de una parte para cambiar <strong>dónde empieza y dónde termina</strong>, en el tiempo del tema entero. Desde ahí también se pueden <strong>unir</strong> dos partes seguidas.</li>
+                <li>Mientras suena una parte, la barra del reproductor muestra solo ese tramo, y al llegar al final pasa a lo que sigue.</li>
+                <li>Al copiar la playlist a un script, las partes se copian con su tramo.</li>
+            </ul>
+            <x-manual-figura archivo="dividir-tema" pie="Un tema en dos partes, con una pausa en el medio, y la tijera para cortar otro." />
 
             <h3 id="tilde">Tu tilde</h3>
             <p>
@@ -876,6 +894,7 @@
                     <tr><td>No me deja entrar.</td><td>Revisá el email y la contraseña, o usá «¿Te la olvidaste?». Después de varios intentos fallidos, esperá un minuto. Si tu cuenta está en revisión, esperá a que un admin la apruebe.</td></tr>
                     <tr><td>Un tema tarda en empezar.</td><td>Está en la nube y Puya lo está trayendo («Trayendo de la nube…»). Para una ceremonia, un admin puede traer el álbum al servidor antes.</td></tr>
                     <tr><td>La pantalla se apaga durante la ceremonia.</td><td>Bloqueala con el candado: mientras está bloqueada no se apaga sola.</td></tr>
+                    <tr><td>Una parte no arranca o no termina donde quería.</td><td>Tocá su píldora («Parte 1 · 0:00–12:30») y corregí el desde y el hasta: son tiempos del tema entero, no de la parte.</td></tr>
                     <tr><td>Toqué algo sin querer y se cortó.</td><td>Para la próxima, usá el <a href="#bloqueo">bloqueo de pantalla</a>.</td></tr>
                 </tbody>
             </table>

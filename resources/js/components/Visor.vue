@@ -89,7 +89,13 @@ const { cancion, pausa, despues, trayendo, transcurrido } = useReproductor();
                     :title="cancion.titulo"
                     data-test="visor-titulo"
                 >
-                    {{ cancion.titulo }}
+                    {{ cancion.titulo
+                    }}<span
+                        v-if="cancion.parte"
+                        class="font-normal text-muted-foreground"
+                    >
+                        · Parte {{ cancion.parte }}</span
+                    >
                 </p>
                 <p
                     class="truncate text-center text-xs leading-tight text-muted-foreground"

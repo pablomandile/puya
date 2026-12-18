@@ -63,9 +63,19 @@ class ScriptController extends Controller
                 'interprete' => $l->interprete,
                 'album' => $l->album,
                 'duracion' => $l->duracion_seg,
+                // Si es una parte de un tema: «12:30–20:40».
+                'tramo' => $l->tramo(),
                 'comentario' => $l->comentario,
-                // Para escucharla desde el script, si sigue en el catálogo.
-                'fila' => $l->pista && isset($escuchables[$l->pista->album_id]) ? FilaDePista::de($l->pista) : null,
+                // Para escucharla desde el script, si sigue en el catálogo. Una
+                // parte suena sólo en su tramo.
+                'fila' => $l->pista && isset($escuchables[$l->pista->album_id]) ? [
+                    ...FilaDePista::de($l->pista),
+                    ...($l->tramo() === null ? [] : [
+                        'desde' => $l->desde_seg,
+                        'hasta' => $l->hasta_seg,
+                        'duracion' => $l->duracion_seg,
+                    ]),
+                ] : null,
             ]),
         ]);
 

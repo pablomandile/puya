@@ -12,6 +12,27 @@ export function duracion(segundos: number | null | undefined): string {
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
+/**
+ * Lo que alguien escribe como tiempo, en segundos: "12:30" → 750,
+ * "1:02:30" → 3750, "45" → 45. Null si no se entiende.
+ */
+export function leerTiempo(texto: string): number | null {
+    const partes = texto.trim().replace(/[.,]/g, ':').split(':');
+
+    if (partes.length > 3 || partes.some((p) => !/^\d+$/.test(p))) {
+        return null;
+    }
+
+    const numeros = partes.map(Number);
+
+    // Los minutos y segundos que no van primeros no pasan de 59.
+    if (numeros.slice(1).some((n) => n > 59)) {
+        return null;
+    }
+
+    return numeros.reduce((total, n) => total * 60 + n, 0);
+}
+
 /** 3725 → "1 h 2 min"; 2700 → "45 min". Para totales de un álbum o una lista. */
 export function duracionLarga(segundos: number): string {
     const minutos = Math.round(segundos / 60);

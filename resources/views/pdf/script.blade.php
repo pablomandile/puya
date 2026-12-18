@@ -94,6 +94,9 @@
                         <td class="num">{{ $numeros[$linea->id] }}</td>
                         <td>
                             <strong>{{ $linea->titulo }}</strong>
+                            @if ($linea->tramo())
+                                <span class="quien">({{ $linea->tramo() }})</span>
+                            @endif
                             @if ($linea->interprete || $linea->album)
                                 <div class="quien">{{ collect([$linea->interprete, $linea->album])->filter()->implode(' · ') }}</div>
                             @endif

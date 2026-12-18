@@ -715,6 +715,12 @@
             <ul>
                 <li><span class="boton-ui">Nuevo lugar</span> crea uno, con su nombre y su tipo.</li>
                 <li>
+                    <span class="boton-ui">Editar</span>, dentro del lugar, cambia el nombre y el tipo, y le pone un
+                    <strong>logo</strong> para reconocerlo de un vistazo: aparece en la lista de lugares y en las casillas
+                    para elegirlos (también en el registro). Conviene una imagen cuadrada con fondo transparente. Sin logo,
+                    se muestra un pin.
+                </li>
+                <li>
                     Al abrir un lugar hay pestañas para <strong>Álbumes</strong>, <strong>Playlists</strong>, <strong>Scripts</strong>
                     y <strong>Personas</strong>. Tildá lo que tiene que verse ahí (con el buscador y <span class="boton-ui">Todas</span>
                     / <span class="boton-ui">Ninguna</span> para ir más rápido) y guardá.
@@ -727,6 +733,7 @@
             </ul>
             <x-manual-figura archivo="lugares" pie="La lista de lugares, con cuántas personas, álbumes, playlists y scripts tiene cada uno." />
             <x-manual-figura archivo="lugar-detalle" pie="Lo que se ve en un lugar, por pestañas." />
+            <x-manual-figura archivo="editar-lugar" pie="Editar un lugar: el logo, el nombre y el tipo." />
 
             <h3 id="admin-habilitar">Habilitar desde cada álbum, playlist o script</h3>
             <p>

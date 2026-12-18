@@ -4,6 +4,8 @@ export type Lugar = {
     id: number;
     nombre: string;
     tipo: TipoDeLugar;
+    /** La URL del logo, o null si no tiene. */
+    logo: string | null;
 };
 
 /** Lo que manda el servidor sobre los lugares de un álbum, una playlist o un script. */

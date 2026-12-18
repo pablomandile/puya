@@ -133,7 +133,8 @@ await conServidor(async () => {
 
         const julian = await pestania(navegador);
         await entrar(julian, 'pendiente');
-        await guardar(julian, 'espera', { fullPage: true });
+        // Entrar redirige a la espera: se vuelve a cargar para esperar los logos.
+        await pantalla(julian, '/espera', 'espera', { fullPage: true });
 
         // ---------- Lo de todos, como coordinador ----------
         const marcos = await pestania(navegador);
@@ -334,6 +335,10 @@ await conServidor(async () => {
             `/admin/lugares/${id.lugares['Centro Ejemplo']}`,
             'lugar-detalle',
         );
+        await ana.click('[data-test="editar-lugar"]');
+        await ana.waitForSelector('[data-test="subir-logo"]');
+        await ana.waitForTimeout(300);
+        await guardar(ana, 'editar-lugar');
     } finally {
         await navegador.close();
     }

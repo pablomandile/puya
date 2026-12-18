@@ -10,6 +10,7 @@ use App\Http\Controllers\AudioController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\LogoDeLugarController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\PistaController;
 use App\Http\Controllers\PlaylistController;
@@ -26,6 +27,9 @@ Route::view('sin-conexion', 'sin-conexion')->name('sin-conexion');
 
 // El manual de uso: público, para que se pueda leer antes de tener cuenta.
 Route::get('manual', ManualController::class)->name('manual');
+
+// El logo de cada lugar: público, porque el registro los muestra.
+Route::get('lugares/{lugar}/logo', LogoDeLugarController::class)->name('lugares.logo');
 
 Route::middleware('guest')->group(function () {
     Route::get('auth/google/redirect', [GoogleController::class, 'redirigir'])
@@ -142,6 +146,8 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
         Route::get('lugares/{lugar}', [LugaresController::class, 'show'])->name('lugares.show');
         Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');
         Route::delete('lugares/{lugar}', [LugaresController::class, 'destroy'])->name('lugares.destroy');
+        Route::post('lugares/{lugar}/logo', [LugaresController::class, 'subirLogo'])->name('lugares.logo.subir');
+        Route::delete('lugares/{lugar}/logo', [LugaresController::class, 'quitarLogo'])->name('lugares.logo.quitar');
         Route::put('lugares/{lugar}/{tipo}', [LugaresController::class, 'habilitar'])
             ->whereIn('tipo', ['albums', 'playlists', 'scripts', 'personas'])
             ->name('lugares.habilitar');

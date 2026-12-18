@@ -4,6 +4,7 @@ import { Pencil, Search, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import LugaresController from '@/actions/App/Http/Controllers/Admin/LugaresController';
 import InputError from '@/components/InputError.vue';
+import LogoDeLugar from '@/components/lugares/LogoDeLugar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,7 +24,12 @@ type Opcion = { id: number; nombre: string; detalle: string | null };
 type Pestania = 'albums' | 'playlists' | 'scripts' | 'personas';
 
 const props = defineProps<{
-    lugar: { id: number; nombre: string; tipo: TipoDeLugar };
+    lugar: {
+        id: number;
+        nombre: string;
+        tipo: TipoDeLugar;
+        logo: string | null;
+    };
     albums: Opcion[];
     playlists: Opcion[];
     scripts: Opcion[];
@@ -160,8 +166,47 @@ const abrirEdicion = () => {
     form.defaults({ nombre: props.lugar.nombre, tipo: props.lugar.tipo });
     form.reset();
     form.clearErrors();
+    errorDeLogo.value = '';
     editando.value = true;
 };
+
+// El logo se sube o se quita al momento, como la carátula de un álbum.
+const inputLogo = ref<HTMLInputElement | null>(null);
+const subiendoLogo = ref(false);
+const errorDeLogo = ref('');
+
+const subirLogo = (e: Event) => {
+    const archivo = (e.target as HTMLInputElement).files?.[0];
+
+    if (!archivo) {
+        return;
+    }
+
+    errorDeLogo.value = '';
+    router.post(
+        LugaresController.subirLogo.url(props.lugar.id),
+        { logo: archivo },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (subiendoLogo.value = true),
+            onFinish: () => {
+                subiendoLogo.value = false;
+                if (inputLogo.value) {
+                    inputLogo.value.value = '';
+                }
+            },
+            onError: (errores) => (errorDeLogo.value = errores.logo ?? ''),
+        },
+    );
+};
+
+const quitarLogo = () =>
+    router.delete(LugaresController.quitarLogo.url(props.lugar.id), {
+        preserveScroll: true,
+        preserveState: true,
+    });
 
 const guardarLugar = () =>
     form.patch(LugaresController.update.url(props.lugar.id), {
@@ -188,6 +233,7 @@ const borrar = () => {
                 <h1
                     class="flex flex-wrap items-center gap-2 text-xl font-semibold"
                 >
+                    <LogoDeLugar :lugar="lugar" class="size-10" />
                     <span class="min-w-0 break-words">{{ lugar.nombre }}</span>
                     <Badge variant="outline">{{
                         NOMBRE_DEL_TIPO[lugar.tipo]
@@ -338,9 +384,59 @@ const borrar = () => {
             <DialogHeader>
                 <DialogTitle>Editar lugar</DialogTitle>
                 <DialogDescription
-                    >El nombre y si es Centro o Anexo.</DialogDescription
+                    >El logo, el nombre y si es Centro o
+                    Anexo.</DialogDescription
                 >
             </DialogHeader>
+            <div class="flex items-center gap-4">
+                <div
+                    class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted/40"
+                >
+                    <LogoDeLugar :lugar="lugar" class="size-12" />
+                </div>
+                <div class="space-y-1">
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="subiendoLogo"
+                            data-test="subir-logo"
+                            @click="inputLogo?.click()"
+                        >
+                            {{
+                                subiendoLogo
+                                    ? 'Subiendo…'
+                                    : lugar.logo
+                                      ? 'Cambiar logo'
+                                      : 'Subir logo'
+                            }}
+                        </Button>
+                        <Button
+                            v-if="lugar.logo"
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            data-test="quitar-logo"
+                            @click="quitarLogo"
+                            >Quitar</Button
+                        >
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        JPG, PNG o WebP, hasta 4 MB. Mejor cuadrado y con fondo
+                        transparente.
+                    </p>
+                    <InputError :message="errorDeLogo" />
+                    <input
+                        ref="inputLogo"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        class="hidden"
+                        data-test="input-logo"
+                        @change="subirLogo"
+                    />
+                </div>
+            </div>
             <form
                 id="form-editar-lugar"
                 class="space-y-4"

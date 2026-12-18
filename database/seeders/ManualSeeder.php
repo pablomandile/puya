@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Catalogo\AgregarPista;
 use App\Lugares\Habilitar;
+use App\Lugares\NormalizarLogo;
 use App\Models\Album;
 use App\Models\Fuente;
 use App\Models\Lugar;
@@ -122,6 +123,10 @@ class ManualSeeder extends Seeder
         $centro = Lugar::query()->create(['nombre' => 'Centro Ejemplo', 'tipo' => Lugar::TIPO_CENTRO]);
         $norte = Lugar::query()->create(['nombre' => 'Anexo Norte', 'tipo' => Lugar::TIPO_ANEXO]);
         $sur = Lugar::query()->create(['nombre' => 'Anexo Sur', 'tipo' => Lugar::TIPO_ANEXO]);
+
+        // Dos con logo y uno sin: así el manual muestra también el pin de siempre.
+        $this->logo($centro, 'CE', [155, 61, 104]);
+        $this->logo($norte, 'AN', [52, 98, 140]);
 
         $lucia->lugares()->sync([$centro->id, $norte->id]);
         $marcos->lugares()->sync([$centro->id]);
@@ -361,6 +366,41 @@ class ManualSeeder extends Seeder
         $caja = imagettfbbox($tamanio, 0, $fuente, $texto) ?: [0, 0, 0, 0, 0, 0, 0, 0];
         $ancho = $caja[2] - $caja[0];
         imagettftext($img, $tamanio, 0, (int) ((600 - $ancho) / 2), $y, $color, $fuente, $texto);
+    }
+
+    /**
+     * Un logo inventado: un círculo de color con las iniciales, sobre fondo
+     * transparente. Pasa por NormalizarLogo, como uno subido a mano.
+     *
+     * @param  array{int<0, 255>, int<0, 255>, int<0, 255>}  $color
+     */
+    private function logo(Lugar $lugar, string $iniciales, array $color): void
+    {
+        $img = imagecreatetruecolor(512, 512);
+        imagealphablending($img, false);
+        imagesavealpha($img, true);
+        imagefill($img, 0, 0, (int) imagecolorallocatealpha($img, 0, 0, 0, 127));
+        imagealphablending($img, true);
+        imagefilledellipse($img, 256, 256, 500, 500, (int) imagecolorallocate($img, ...$color));
+
+        $blanco = (int) imagecolorallocate($img, 255, 255, 255);
+        $fuente = $this->fuente();
+
+        if ($fuente !== null) {
+            $caja = imagettfbbox(190, 0, $fuente, $iniciales) ?: [0, 0, 0, 0, 0, 0, 0, 0];
+            imagettftext($img, 190, 0, (int) ((512 - ($caja[2] - $caja[0])) / 2), 352, $blanco, $fuente, $iniciales);
+        } else {
+            imagestring($img, 5, 240, 248, $iniciales, $blanco);
+        }
+
+        ob_start();
+        imagepng($img);
+        $png = app(NormalizarLogo::class)((string) ob_get_clean());
+
+        if ($png !== null) {
+            Storage::disk('local')->put("lugares/lugar-{$lugar->id}.png", $png);
+            $lugar->forceFill(['logo' => "lugares/lugar-{$lugar->id}.png"])->save();
+        }
     }
 
     /** Una tipografía del sistema para las carátulas; si no hay, se escribe con la de GD. */

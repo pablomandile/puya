@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { MapPin, Plus } from '@lucide/vue';
+import { Plus } from '@lucide/vue';
 import { ref } from 'vue';
 import LugaresController from '@/actions/App/Http/Controllers/Admin/LugaresController';
 import InputError from '@/components/InputError.vue';
+import LogoDeLugar from '@/components/lugares/LogoDeLugar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,7 @@ type FilaDeLugar = {
     id: number;
     nombre: string;
     tipo: TipoDeLugar;
+    logo: string | null;
     personas: number;
     albums: number;
     playlists: number;
@@ -90,7 +92,7 @@ const cuenta = (n: number, uno: string, varios: string) =>
                     class="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-accent"
                     :data-test="`lugar-fila-${l.id}`"
                 >
-                    <MapPin class="size-4 shrink-0 text-muted-foreground" />
+                    <LogoDeLugar :lugar="l" class="size-8" />
                     <span class="min-w-0 flex-1 truncate font-medium">{{
                         l.nombre
                     }}</span>

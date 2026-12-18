@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import LogoDeLugar from '@/components/lugares/LogoDeLugar.vue';
 import type { Lugar } from '@/types/lugares';
 
 /**
@@ -60,6 +61,7 @@ const alternar = (id: number, si: boolean) => {
                         )
                     "
                 />
+                <LogoDeLugar :lugar="l" />
                 <span class="min-w-0 truncate">{{ l.nombre }}</span>
             </label>
         </fieldset>

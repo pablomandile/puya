@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Lugares\Habilitar;
+use App\Lugares\NormalizarLogo;
 use App\Models\Album;
 use App\Models\Lugar;
 use App\Models\Playlist;
@@ -11,6 +12,8 @@ use App\Models\Script;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,9 +32,7 @@ class LugaresController extends Controller
                 ->orderBy('nombre')
                 ->get()
                 ->map(fn (Lugar $l) => [
-                    'id' => $l->id,
-                    'nombre' => $l->nombre,
-                    'tipo' => $l->tipo,
+                    ...$l->paraLaVista(),
                     'personas' => $l->users_count,
                     'albums' => $l->albums_count,
                     'playlists' => $l->playlists_count,
@@ -67,10 +68,56 @@ class LugaresController extends Controller
         return redirect()->route('admin.lugares');
     }
 
+    /**
+     * Subir o cambiar el logo. Se guarda como PNG chico, con su transparencia.
+     */
+    public function subirLogo(Request $request, Lugar $lugar, NormalizarLogo $normalizar): RedirectResponse
+    {
+        $request->validate([
+            'logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [
+            'logo.image' => 'El archivo tiene que ser una imagen.',
+            'logo.mimes' => 'Tiene que ser un jpg, un png o un webp.',
+            'logo.max' => 'El logo no puede pesar más de 4 MB.',
+        ]);
+
+        $archivo = $request->file('logo');
+        $png = $archivo instanceof UploadedFile
+            ? $normalizar((string) file_get_contents((string) $archivo->getRealPath()))
+            : null;
+
+        if ($png === null) {
+            return back()->withErrors(['logo' => 'No pude leer esa imagen. Probá con otra.']);
+        }
+
+        $ruta = "lugares/lugar-{$lugar->id}.png";
+        Storage::disk('local')->put($ruta, $png);
+
+        $lugar->forceFill(['logo' => $ruta]);
+        // Aunque la ruta sea la misma, la fecha cambia el ?v= de la URL.
+        $lugar->touch();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Logo actualizado.']);
+
+        return back();
+    }
+
+    public function quitarLogo(Lugar $lugar): RedirectResponse
+    {
+        if ($lugar->logo) {
+            Storage::disk('local')->delete($lugar->logo);
+            $lugar->forceFill(['logo' => null])->save();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Se quitó el logo.']);
+
+        return back();
+    }
+
     public function show(Lugar $lugar): Response
     {
         return Inertia::render('admin/Lugar', [
-            'lugar' => ['id' => $lugar->id, 'nombre' => $lugar->nombre, 'tipo' => $lugar->tipo],
+            'lugar' => $lugar->paraLaVista(),
             'albums' => Album::query()
                 ->orderByRaw('interprete is null')->orderBy('interprete')->orderBy('titulo')
                 ->get(['id', 'titulo', 'interprete'])

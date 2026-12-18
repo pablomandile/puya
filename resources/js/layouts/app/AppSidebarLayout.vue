@@ -4,6 +4,7 @@ import { WifiOff } from '@lucide/vue';
 import { useMediaQuery, useOnline } from '@vueuse/core';
 import AppSidebar from '@/components/AppSidebar.vue';
 import BarraSuperior from '@/components/BarraSuperior.vue';
+import BloqueoDePantalla from '@/components/BloqueoDePantalla.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
 import AvisoInstalar from '@/components/pwa/AvisoInstalar.vue';
@@ -87,6 +88,7 @@ const esCompu = useMediaQuery('(min-width: 768px)');
         <NuevoScript />
         <ConfirmarAgregar />
         <AyudaInstalar />
+        <BloqueoDePantalla />
         <Toaster
             :position="esCompu ? 'bottom-right' : 'top-center'"
             close-button

@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import {
     Loader2,
+    Lock,
     Pause,
     Play,
     Repeat,
@@ -19,6 +20,7 @@ import Buscador from '@/components/Buscador.vue';
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import Visor from '@/components/Visor.vue';
+import { useBloqueo } from '@/composables/useBloqueo';
 import { useReproductor } from '@/composables/useReproductor';
 import { buscar, inicio } from '@/routes';
 
@@ -41,6 +43,7 @@ const {
     anterior,
     cambiarRepetir,
 } = useReproductor();
+const { bloquear } = useBloqueo();
 
 const textoRepetir = computed(
     () =>
@@ -174,6 +177,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
         >
             <Repeat1 v-if="repetir === 'tema'" class="size-4" />
             <Repeat v-else class="size-4" />
+        </Button>
+
+        <Button
+            size="icon"
+            variant="ghost"
+            class="size-10 shrink-0 md:size-9"
+            aria-label="Bloquear la pantalla"
+            title="Bloquear la pantalla (contra toques accidentales)"
+            data-test="bloquear"
+            @click="bloquear()"
+        >
+            <Lock class="size-4" />
         </Button>
 
         <Buscador con-atajo class="hidden w-44 shrink-0 lg:block xl:w-56" />

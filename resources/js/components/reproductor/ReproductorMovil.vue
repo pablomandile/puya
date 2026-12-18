@@ -4,6 +4,7 @@ import {
     ChevronDown,
     Hourglass,
     Loader2,
+    Lock,
     Pause,
     Play,
     Repeat,
@@ -14,6 +15,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import BarraDeTiempo from '@/components/reproductor/BarraDeTiempo.vue';
+import { useBloqueo } from '@/composables/useBloqueo';
 import { useReproductor } from '@/composables/useReproductor';
 import { duracion as formatear } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
@@ -42,6 +44,7 @@ const {
     anterior,
     cambiarRepetir,
 } = useReproductor();
+const { bloquear } = useBloqueo();
 
 const expandido = ref(false);
 
@@ -212,7 +215,15 @@ watch(actual, (a) => !a && (expandido.value = false));
                 >
                     Reproduciendo
                 </p>
-                <span class="size-11" />
+                <button
+                    type="button"
+                    class="-mr-2 flex size-11 items-center justify-center rounded-full"
+                    aria-label="Bloquear la pantalla"
+                    data-test="bloquear-movil"
+                    @click="bloquear()"
+                >
+                    <Lock class="size-5" />
+                </button>
             </div>
 
             <div class="mx-auto my-6 w-full max-w-sm flex-1 content-center">

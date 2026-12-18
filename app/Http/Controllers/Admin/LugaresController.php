@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Lugares\Habilitar;
 use App\Lugares\NormalizarLogo;
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Lugar;
 use App\Models\Playlist;
 use App\Models\Script;
@@ -27,7 +28,7 @@ class LugaresController extends Controller
     {
         return Inertia::render('admin/Lugares', [
             'lugares' => Lugar::query()
-                ->withCount(['users', 'albums', 'playlists', 'scripts'])
+                ->withCount(['users', 'albums', 'carpetas', 'playlists', 'scripts'])
                 ->orderByRaw('tipo = ? desc', [Lugar::TIPO_CENTRO])
                 ->orderBy('nombre')
                 ->get()
@@ -35,6 +36,7 @@ class LugaresController extends Controller
                     ...$l->paraLaVista(),
                     'personas' => $l->users_count,
                     'albums' => $l->albums_count,
+                    'carpetas' => $l->carpetas_count,
                     'playlists' => $l->playlists_count,
                     'scripts' => $l->scripts_count,
                 ]),
@@ -118,18 +120,30 @@ class LugaresController extends Controller
     {
         return Inertia::render('admin/Lugar', [
             'lugar' => $lugar->paraLaVista(),
-            'albums' => Album::query()
-                ->orderByRaw('interprete is null')->orderBy('interprete')->orderBy('titulo')
-                ->get(['id', 'titulo', 'interprete'])
-                ->map(fn (Album $a) => ['id' => $a->id, 'nombre' => $a->titulo, 'detalle' => $a->interprete]),
-            'playlists' => Playlist::query()->with('user:id,name')->orderBy('nombre')->get()
-                ->map(fn (Playlist $p) => ['id' => $p->id, 'nombre' => $p->nombre, 'detalle' => $p->user->name]),
-            'scripts' => Script::query()->with('user:id,name')->orderBy('nombre')->get()
-                ->map(fn (Script $s) => ['id' => $s->id, 'nombre' => $s->nombre, 'detalle' => $s->user->name]),
-            'personas' => User::query()->orderBy('name')->get()
-                ->map(fn (User $u) => ['id' => $u->id, 'nombre' => $u->name, 'detalle' => $u->email]),
+            // Bajo «opciones»: «playlists», «carpetas» y «scripts» sueltos pisarían
+            // los props compartidos de la barra lateral.
+            'opciones' => [
+                'albums' => Album::query()
+                    ->orderByRaw('interprete is null')->orderBy('interprete')->orderBy('titulo')
+                    ->get(['id', 'titulo', 'interprete'])
+                    ->map(fn (Album $a) => ['id' => $a->id, 'nombre' => $a->titulo, 'detalle' => $a->interprete]),
+                'carpetas' => Carpeta::query()->with('user:id,name')->withCount('playlists')->orderBy('nombre')->get()
+                    ->map(fn (Carpeta $c) => [
+                        'id' => $c->id,
+                        'nombre' => $c->nombre,
+                        'detalle' => $c->user->name.' · '.$c->playlists_count.' '.($c->playlists_count === 1 ? 'playlist' : 'playlists'),
+                    ]),
+                // Sólo las sueltas: las de una carpeta se ven por la carpeta.
+                'playlists' => Playlist::query()->whereNull('carpeta_id')->with('user:id,name')->orderBy('nombre')->get()
+                    ->map(fn (Playlist $p) => ['id' => $p->id, 'nombre' => $p->nombre, 'detalle' => $p->user->name]),
+                'scripts' => Script::query()->with('user:id,name')->orderBy('nombre')->get()
+                    ->map(fn (Script $s) => ['id' => $s->id, 'nombre' => $s->nombre, 'detalle' => $s->user->name]),
+                'personas' => User::query()->orderBy('name')->get()
+                    ->map(fn (User $u) => ['id' => $u->id, 'nombre' => $u->name, 'detalle' => $u->email]),
+            ],
             'elegidos' => [
                 'albums' => $lugar->albums()->pluck('albums.id'),
+                'carpetas' => $lugar->carpetas()->pluck('carpetas.id'),
                 'playlists' => $lugar->playlists()->pluck('playlists.id'),
                 'scripts' => $lugar->scripts()->pluck('scripts.id'),
                 'personas' => $lugar->users()->pluck('users.id'),
@@ -142,7 +156,7 @@ class LugaresController extends Controller
      */
     public function habilitar(Request $request, Lugar $lugar, string $tipo, Habilitar $habilitar): RedirectResponse
     {
-        $tablas = ['albums' => 'albums', 'playlists' => 'playlists', 'scripts' => 'scripts', 'personas' => 'users'];
+        $tablas = ['albums' => 'albums', 'carpetas' => 'carpetas', 'playlists' => 'playlists', 'scripts' => 'scripts', 'personas' => 'users'];
         abort_unless(isset($tablas[$tipo]), 404);
         $tabla = $tablas[$tipo];
 
@@ -154,7 +168,9 @@ class LugaresController extends Controller
         $ids = array_values(array_unique(array_map(intval(...), $datos['ids'])));
         $sumados = 0;
 
-        if ($tipo === 'playlists') {
+        if ($tipo === 'carpetas') {
+            $sumados = $habilitar->carpetasDeLugar($lugar, $ids);
+        } elseif ($tipo === 'playlists') {
             $sumados = $habilitar->playlistsDeLugar($lugar, $ids);
         } elseif ($tipo === 'scripts') {
             $sumados = $habilitar->scriptsDeLugar($lugar, $ids);

@@ -139,6 +139,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Playlist::class);
     }
 
+    /** @return HasMany<Carpeta, $this> */
+    public function carpetas(): HasMany
+    {
+        return $this->hasMany(Carpeta::class);
+    }
+
     /**
      * Los temas de playlists que este oyente desmarcó para sí.
      *

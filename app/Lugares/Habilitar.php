@@ -3,6 +3,7 @@
 namespace App\Lugares;
 
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Lugar;
 use App\Models\Pista;
 use App\Models\Playlist;
@@ -62,6 +63,61 @@ class Habilitar
     }
 
     /**
+     * @param  list<int>  $lugares
+     * @return int cuántos álbumes se sumaron a algún lugar
+     */
+    public function carpeta(Carpeta $carpeta, array $lugares): int
+    {
+        return DB::transaction(function () use ($carpeta, $lugares) {
+            $nuevos = $this->agregados($carpeta->lugares()->sync($lugares));
+
+            return $this->sumarAlbumes($this->albumesDeCarpeta($carpeta), $nuevos);
+        });
+    }
+
+    /**
+     * Desde la página de un lugar: las carpetas que ve, con los álbumes de
+     * todo lo de adentro (sólo de las que se acaban de tildar).
+     *
+     * @param  list<int>  $carpetas
+     */
+    public function carpetasDeLugar(Lugar $lugar, array $carpetas): int
+    {
+        return DB::transaction(function () use ($lugar, $carpetas) {
+            $nuevas = $this->agregados($lugar->carpetas()->sync($carpetas));
+
+            $albumes = [];
+            foreach (Carpeta::query()->whereIn('id', $nuevas)->get() as $carpeta) {
+                $albumes = [...$albumes, ...$this->albumesDeCarpeta($carpeta)];
+            }
+
+            return $this->sumarAlbumes(array_values(array_unique($albumes)), [$lugar->id]);
+        });
+    }
+
+    /**
+     * Mete una playlist en una carpeta. Sus lugares propios se borran: desde
+     * ahora se ve donde se ve la carpeta. Si lo hace un admin y la carpeta ya
+     * está en lugares, los álbumes de la playlist se habilitan ahí (es algo
+     * que se acaba de sumar); si lo hace otro, quedan como faltantes.
+     */
+    public function ponerEnCarpeta(Playlist $playlist, Carpeta $carpeta, bool $cascadear): int
+    {
+        return DB::transaction(function () use ($playlist, $carpeta, $cascadear) {
+            $playlist->lugares()->detach();
+            $playlist->carpeta()->associate($carpeta)->save();
+
+            return $cascadear ? $this->sumarAlbumes($this->albumesDePlaylist($playlist), $this->lugaresDe($carpeta)) : 0;
+        });
+    }
+
+    /** La saca de su carpeta: queda suelta y privada, hasta que un admin la habilite. */
+    public function sacarDeCarpeta(Playlist $playlist): void
+    {
+        $playlist->carpeta()->dissociate()->save();
+    }
+
+    /**
      * Desde la página de un lugar: las playlists que ve, con los álbumes de
      * todas ellas.
      *
@@ -70,7 +126,10 @@ class Habilitar
     public function playlistsDeLugar(Lugar $lugar, array $playlists): int
     {
         return DB::transaction(function () use ($lugar, $playlists) {
-            $nuevas = $this->agregados($lugar->playlists()->sync($playlists));
+            // Las que están en una carpeta se ven por la carpeta, no por sí mismas.
+            $sueltas = array_values(array_map(intval(...), Playlist::query()
+                ->whereKey($playlists)->whereNull('carpeta_id')->pluck('id')->all()));
+            $nuevas = $this->agregados($lugar->playlists()->sync($sueltas));
 
             $albumes = [];
             foreach (Playlist::query()->whereIn('id', $nuevas)->get() as $playlist) {
@@ -102,11 +161,9 @@ class Habilitar
      * Los temas que se sumaron después de habilitarla: sus álbumes, a los
      * lugares donde ya está.
      */
-    public function completar(Playlist|Script $item): int
+    public function completar(Playlist|Script|Carpeta $item): int
     {
-        $albumes = $item instanceof Playlist ? $this->albumesDePlaylist($item) : $this->albumesDeScript($item);
-
-        return $this->sumarAlbumes($albumes, $this->lugaresDe($item));
+        return $this->sumarAlbumes($this->albumesDe($item), $this->lugaresDe($item));
     }
 
     /**
@@ -141,17 +198,44 @@ class Habilitar
      * Cuántos de sus álbumes faltan en alguno de sus lugares: temas que alguien
      * de ahí no puede escuchar.
      */
-    public function faltantes(Playlist|Script $item): int
+    public function faltantes(Playlist|Script|Carpeta $item): int
     {
-        $albumes = $item instanceof Playlist ? $this->albumesDePlaylist($item) : $this->albumesDeScript($item);
-
-        return count($this->paresQueFaltan($albumes, $this->lugaresDe($item)));
+        return count($this->paresQueFaltan($this->albumesDe($item), $this->lugaresDe($item)));
     }
 
     /** @return list<int> */
-    private function lugaresDe(Playlist|Script $item): array
+    private function albumesDe(Playlist|Script|Carpeta $item): array
     {
+        return match (true) {
+            $item instanceof Playlist => $this->albumesDePlaylist($item),
+            $item instanceof Script => $this->albumesDeScript($item),
+            default => $this->albumesDeCarpeta($item),
+        };
+    }
+
+    /**
+     * Dónde se ve. Una playlist que está en una carpeta, donde se ve la carpeta.
+     *
+     * @return list<int>
+     */
+    private function lugaresDe(Playlist|Script|Carpeta $item): array
+    {
+        if ($item instanceof Playlist && $item->carpeta_id !== null && $item->carpeta !== null) {
+            $item = $item->carpeta;
+        }
+
         return array_values(array_map(intval(...), $item->lugares()->pluck('lugares.id')->all()));
+    }
+
+    /** @return list<int> */
+    public function albumesDeCarpeta(Carpeta $carpeta): array
+    {
+        return $this->albumesDePistas(
+            PlaylistItem::query()
+                ->whereIn('playlist_id', $carpeta->playlists()->select('id'))
+                ->whereNotNull('pista_id')
+                ->select('pista_id'),
+        );
     }
 
     /** @return list<int> */

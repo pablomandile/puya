@@ -6,6 +6,7 @@ use App\Catalogo\FilaDePista;
 use App\Lugares\Habilitar;
 use App\Lugares\LugaresDeItem;
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Pista;
 use App\Models\Playlist;
 use App\Models\PlaylistItem;
@@ -51,7 +52,7 @@ class PlaylistController extends Controller
         $usuario = $this->usuario($request);
         $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
 
-        $playlist->load(['user:id,name', 'items.pista.album']);
+        $playlist->load(['user:id,name', 'carpeta:id,nombre', 'items.pista.album']);
 
         /*
          * Un tema de un álbum que no está habilitado en sus lugares (lo sumó
@@ -91,6 +92,8 @@ class PlaylistController extends Controller
                 'autor' => $playlist->user->name,
                 'mia' => $playlist->user_id === $usuario->id,
                 'editable' => $playlist->laPuedeEditar($usuario),
+                // La carpeta donde está («Retiro de enero ›»), si está en una.
+                'carpeta' => $playlist->carpeta ? ['id' => $playlist->carpeta->id, 'nombre' => $playlist->carpeta->nombre] : null,
                 // Las pausas suman: es lo que dura escucharla de punta a punta.
                 'duracionTotal' => (int) $playlist->items->sum(fn (PlaylistItem $i) => $i->duracion()),
                 'pausas' => $playlist->items->filter(fn (PlaylistItem $i) => $i->esPausa())->count(),
@@ -115,18 +118,28 @@ class PlaylistController extends Controller
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'pistas' => ['nullable', 'array', 'max:'.self::MAXIMO_POR_VEZ],
             'pistas.*' => ['integer', 'exists:pistas,id'],
+            // «Nueva playlist adentro», desde la página de una carpeta.
+            'carpeta_id' => ['nullable', 'integer', 'exists:carpetas,id'],
         ]);
 
         $usuario = $this->usuario($request);
         $pistas = $this->soloEscuchables($usuario, array_values(array_map(intval(...), $datos['pistas'] ?? [])));
 
+        $carpeta = null;
+        if (isset($datos['carpeta_id'])) {
+            $carpeta = Carpeta::query()->visiblesPara($usuario)->findOrFail((int) $datos['carpeta_id']);
+            abort_unless($carpeta->laPuedeEditar($usuario), 403);
+        }
+
         $playlist = $usuario->playlists()->create([
             'nombre' => $datos['nombre'],
             'descripcion' => $datos['descripcion'] ?? null,
+            'carpeta_id' => $carpeta?->id,
         ]);
 
         // Nueva, no está en ningún lugar: quien no es admin tiene que saberlo.
-        $privada = $usuario->esAdmin() ? '' : ' '.self::AVISO_PRIVADA;
+        // Adentro de una carpeta, en cambio, se ve donde se ve la carpeta.
+        $privada = $usuario->esAdmin() || $carpeta !== null ? '' : ' '.self::AVISO_PRIVADA;
 
         if ($pistas !== []) {
             $n = $playlist->agregar($pistas);

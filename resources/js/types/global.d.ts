@@ -1,6 +1,10 @@
 import type { Directive } from 'vue';
 import type { Auth } from '@/types/auth';
-import type { ResumenPlaylist, ResumenScript } from '@/types/catalogo';
+import type {
+    ResumenCarpeta,
+    ResumenPlaylist,
+    ResumenScript,
+} from '@/types/catalogo';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -22,6 +26,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             /** Las de la barra lateral: las mías primero. */
             playlists: ResumenPlaylist[];
+            carpetas: ResumenCarpeta[];
             /** Los scripts de la barra lateral: todos los ven. */
             scripts: ResumenScript[];
             sidebarOpen: boolean;

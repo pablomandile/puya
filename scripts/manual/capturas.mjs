@@ -177,6 +177,10 @@ await conServidor(async () => {
         await marcos.mouse.up();
         await esperar(marcos, 400);
 
+        // Una sesión adentro de la carpeta del retiro: la miga y la carpeta abierta en la barra.
+        await ir(marcos, playlist('Sesión 1'));
+        await guardar(marcos, 'carpeta-sesion');
+
         // El script, como lo ve Marcos.
         await pantalla(
             marcos,
@@ -270,6 +274,15 @@ await conServidor(async () => {
             `[data-test="playlist-${id.playlists['Meditación de la tarde']}"]`,
         );
         await guardar(ana, 'arrastrar-confirmar');
+        await ana.keyboard.press('Escape');
+        await esperar(ana, 300);
+
+        // La carpeta del retiro, con sus herramientas, y el menú «+» de Playlists.
+        await ir(ana, `/carpetas/${id.carpetas['Retiro de ejemplo']}`);
+        await guardar(ana, 'carpeta');
+        await ana.click('[data-test="nueva-playlist"]');
+        await esperar(ana, 400);
+        await guardar(ana, 'nueva-carpeta-menu');
         await ana.keyboard.press('Escape');
         await esperar(ana, 300);
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\AudioController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
+use App\Http\Controllers\CarpetaController;
 use App\Http\Controllers\LogoDeLugarController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\PistaController;
@@ -81,6 +82,13 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     });
 
     // Scripts: como las playlists, los arma cualquiera y se ven según ScriptPolicy.
+    Route::post('carpetas', [CarpetaController::class, 'store'])->name('carpetas.store');
+    Route::get('carpetas/{carpeta}', [CarpetaController::class, 'show'])->name('carpetas.show');
+    Route::patch('carpetas/{carpeta}', [CarpetaController::class, 'update'])->name('carpetas.update');
+    Route::delete('carpetas/{carpeta}', [CarpetaController::class, 'destroy'])->name('carpetas.destroy');
+    Route::post('carpetas/{carpeta}/playlists', [CarpetaController::class, 'ponerPlaylist'])->name('carpetas.ponerPlaylist');
+    Route::delete('carpetas/{carpeta}/playlists/{playlist}', [CarpetaController::class, 'sacarPlaylist'])->scopeBindings()->name('carpetas.sacarPlaylist');
+
     Route::get('scripts/{script}', [ScriptController::class, 'show'])->name('scripts.show');
     Route::get('scripts/{script}/pdf', [ScriptController::class, 'pdf'])->name('scripts.pdf');
     Route::get('scripts/{script}/texto', [ScriptController::class, 'texto'])->name('scripts.texto');
@@ -111,6 +119,8 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
 
     // Qué lugares ven cada álbum, playlist y script.
     Route::put('albums/{album}/lugares', [HabilitarController::class, 'album'])->name('albums.lugares');
+    Route::put('carpetas/{carpeta}/lugares', [HabilitarController::class, 'carpeta'])->name('carpetas.lugares');
+    Route::post('carpetas/{carpeta}/lugares/completar', [HabilitarController::class, 'completarCarpeta'])->name('carpetas.lugares.completar');
     Route::put('playlists/{playlist}/lugares', [HabilitarController::class, 'playlist'])->name('playlists.lugares');
     Route::post('playlists/{playlist}/lugares/completar', [HabilitarController::class, 'completarPlaylist'])->name('playlists.lugares.completar');
     Route::put('scripts/{script}/lugares', [HabilitarController::class, 'script'])->name('scripts.lugares');
@@ -149,7 +159,7 @@ Route::middleware(['auth', 'verified', 'aprobado', 'admin'])->group(function () 
         Route::post('lugares/{lugar}/logo', [LugaresController::class, 'subirLogo'])->name('lugares.logo.subir');
         Route::delete('lugares/{lugar}/logo', [LugaresController::class, 'quitarLogo'])->name('lugares.logo.quitar');
         Route::put('lugares/{lugar}/{tipo}', [LugaresController::class, 'habilitar'])
-            ->whereIn('tipo', ['albums', 'playlists', 'scripts', 'personas'])
+            ->whereIn('tipo', ['albums', 'carpetas', 'playlists', 'scripts', 'personas'])
             ->name('lugares.habilitar');
     });
 });

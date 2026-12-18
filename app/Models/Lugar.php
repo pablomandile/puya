@@ -77,6 +77,12 @@ class Lugar extends Model
         return $this->belongsToMany(Playlist::class);
     }
 
+    /** @return BelongsToMany<Carpeta, $this> */
+    public function carpetas(): BelongsToMany
+    {
+        return $this->belongsToMany(Carpeta::class);
+    }
+
     /** @return BelongsToMany<Script, $this> */
     public function scripts(): BelongsToMany
     {

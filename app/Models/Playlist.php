@@ -6,6 +6,7 @@ use App\Models\Concerns\SeHabilitaEnLugares;
 use Carbon\CarbonImmutable;
 use Database\Factories\PlaylistFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,16 +19,64 @@ use Illuminate\Support\Facades\DB;
  *
  * @property int $id
  * @property int $user_id
+ * @property int|null $carpeta_id
  * @property string $nombre
  * @property string|null $descripcion
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['user_id', 'nombre', 'descripcion'])]
+#[Fillable(['user_id', 'carpeta_id', 'nombre', 'descripcion'])]
 class Playlist extends Model
 {
     /** @use HasFactory<PlaylistFactory> */
-    use HasFactory, SeHabilitaEnLugares;
+    use HasFactory, SeHabilitaEnLugares {
+        SeHabilitaEnLugares::esVisiblePara as visiblePorSusLugares;
+    }
+
+    /** @return BelongsTo<Carpeta, $this> */
+    public function carpeta(): BelongsTo
+    {
+        return $this->belongsTo(Carpeta::class);
+    }
+
+    /**
+     * Una playlist suelta se ve en sus lugares; una que está en una carpeta,
+     * donde se ve la carpeta (los lugares propios no cuentan: al entrar se
+     * borran). Su dueño y los admins la ven siempre.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeVisiblesPara(Builder $query, User $usuario): void
+    {
+        if ($usuario->esAdmin()) {
+            return;
+        }
+
+        $lugares = $usuario->idsDeLugares();
+
+        $query->where(function (Builder $w) use ($lugares, $usuario) {
+            $w->where($this->qualifyColumn('user_id'), $usuario->id)
+                ->orWhere(fn (Builder $suelta) => $suelta
+                    ->whereNull($this->qualifyColumn('carpeta_id'))
+                    ->whereHas('lugares', fn (Builder $l) => $l->whereIn('lugares.id', $lugares)))
+                ->orWhereHas('carpeta', fn (Builder $c) => $c
+                    ->where('carpetas.user_id', $usuario->id)
+                    ->orWhereHas('lugares', fn (Builder $l) => $l->whereIn('lugares.id', $lugares)));
+        });
+    }
+
+    public function esVisiblePara(User $usuario): bool
+    {
+        if ($this->carpeta_id === null) {
+            return $this->visiblePorSusLugares($usuario);
+        }
+
+        if ($usuario->esAdmin() || $this->user_id === $usuario->id) {
+            return true;
+        }
+
+        return $this->carpeta !== null && $this->carpeta->esVisiblePara($usuario);
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo

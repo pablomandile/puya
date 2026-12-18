@@ -67,9 +67,9 @@ test('el detalle trae todo para tildar y lo que ya está', function () {
     $this->actingAs($this->admin)->get(route('admin.lugares.show', $lugar))
         ->assertInertia(fn ($p) => $p
             ->component('admin/Lugar')
-            ->has('albums', 2)
+            ->has('opciones.albums', 2)
             ->where('elegidos.albums', [$uno->id])
-            ->has('personas', 1));
+            ->has('opciones.personas', 1));
 });
 
 test('guardar una pestaña deja exactamente lo tildado', function () {

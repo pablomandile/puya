@@ -91,6 +91,7 @@ export function ids() {
         `echo json_encode([
             'albums' => App\\Models\\Album::pluck('id', 'titulo'),
             'playlists' => App\\Models\\Playlist::pluck('id', 'nombre'),
+            'carpetas' => App\\Models\\Carpeta::pluck('id', 'nombre'),
             'scripts' => App\\Models\\Script::pluck('id', 'nombre'),
             'lugares' => App\\Models\\Lugar::pluck('id', 'nombre'),
             'usuarios' => App\\Models\\User::pluck('id', 'email'),

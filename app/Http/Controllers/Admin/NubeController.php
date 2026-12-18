@@ -125,7 +125,8 @@ class NubeController extends Controller
         return Inertia::render('admin/Explorar', [
             'fuente' => ['id' => $fuente->id, 'nombre' => $fuente->nombre],
             'ruta' => $ruta,
-            'carpetas' => array_map(fn (array $c) => [...$c, 'album' => $importados[$c['ruta']] ?? null], $carpetas),
+            // «subcarpetas»: «carpetas» pisaría el prop compartido de la barra lateral.
+            'subcarpetas' => array_map(fn (array $c) => [...$c, 'album' => $importados[$c['ruta']] ?? null], $carpetas),
             'mp3' => $mp3,
             'esteAlbum' => $importados[$ruta] ?? null,
             'error' => $error,

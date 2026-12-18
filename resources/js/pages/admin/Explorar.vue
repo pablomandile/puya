@@ -25,7 +25,7 @@ type Carpeta = {
 const props = defineProps<{
     fuente: { id: number; nombre: string };
     ruta: string;
-    carpetas: Carpeta[];
+    subcarpetas: Carpeta[];
     mp3: number;
     esteAlbum: { id: number; titulo: string } | null;
     error: string | null;
@@ -70,7 +70,7 @@ const alternar = (c: Carpeta, si: boolean | 'indeterminate') => {
         : elegidas.value.filter((r) => r !== c.ruta);
 };
 
-const sinImportar = computed(() => props.carpetas.filter((c) => !c.album));
+const sinImportar = computed(() => props.subcarpetas.filter((c) => !c.album));
 
 const todasElegidas = computed(
     () =>
@@ -92,7 +92,7 @@ const importarEsta = () =>
     ]).then(refrescar);
 
 const importarElegidas = () => {
-    const carpetas = props.carpetas
+    const carpetas = props.subcarpetas
         .filter((c) => elegidas.value.includes(c.ruta))
         .map((c) => ({ ruta: c.ruta, nombre: c.nombre }));
 
@@ -101,7 +101,7 @@ const importarElegidas = () => {
 };
 
 // Al terminar, que las carpetas recién importadas aparezcan marcadas.
-const refrescar = () => router.reload({ only: ['carpetas', 'esteAlbum'] });
+const refrescar = () => router.reload({ only: ['subcarpetas', 'esteAlbum'] });
 
 // Irse en medio de una importación la corta: se avisa.
 const avisarAntesDeSalir = (e: BeforeUnloadEvent) => {
@@ -179,7 +179,7 @@ onBeforeUnmount(() =>
             </Button>
         </section>
 
-        <section v-if="carpetas.length" class="space-y-2">
+        <section v-if="subcarpetas.length" class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <label
                     v-if="sinImportar.length"
@@ -208,7 +208,7 @@ onBeforeUnmount(() =>
 
             <ul class="divide-y rounded-md border">
                 <li
-                    v-for="c in carpetas"
+                    v-for="c in subcarpetas"
                     :key="c.ruta"
                     class="flex items-center gap-3 px-3 py-2"
                 >

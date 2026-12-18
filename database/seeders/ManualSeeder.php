@@ -6,6 +6,7 @@ use App\Catalogo\AgregarPista;
 use App\Lugares\Habilitar;
 use App\Lugares\NormalizarLogo;
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Fuente;
 use App\Models\Lugar;
 use App\Models\Pista;
@@ -180,6 +181,14 @@ class ManualSeeder extends Seeder
         $tarde = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Meditación de la tarde']);
         $this->items($tarde, [$this->tema($mantras, 1), [45, null], $this->tema($mantras, 3), $this->tema($amanecer, 4)]);
         $habilitar->playlist($tarde, [$centro->id, $norte->id]);
+
+        // Una carpeta con sus sesiones: se habilita la carpeta, no cada sesión.
+        $retiro = Carpeta::query()->create(['user_id' => $lucia->id, 'nombre' => 'Retiro de ejemplo']);
+        $sesion1 = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Sesión 1', 'carpeta_id' => $retiro->id]);
+        $this->items($sesion1, [$this->tema($amanecer, 1), [120, 'Respiración'], $this->tema($mantras, 1)]);
+        $sesion2 = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Sesión 2', 'carpeta_id' => $retiro->id]);
+        $this->items($sesion2, [$this->tema($oraciones, 1), $this->tema($amanecer, 3), $this->tema($mantras, 2)]);
+        $habilitar->carpeta($retiro, [$centro->id]);
 
         // El script de la ceremonia, con comentarios y notas.
         $guion = Script::query()->create([

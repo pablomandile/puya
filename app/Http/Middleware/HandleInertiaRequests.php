@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Carpeta;
 use App\Models\Playlist;
 use App\Models\Script;
 use App\Models\User;
@@ -102,6 +103,7 @@ class HandleInertiaRequests extends Middleware
              * pide no la calcula.
              */
             'playlists' => fn () => $this->playlists($request->user()),
+            'carpetas' => fn () => $this->carpetas($request->user()),
             'scripts' => fn () => $this->scripts($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
@@ -109,14 +111,18 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * `privada`: no está en ningún lugar; sólo la ven su dueño y los admins.
+     * `carpeta`: la carpeta donde va en la barra. Si quien mira no ve esa
+     * carpeta (la playlist es suya pero la carpeta no), va suelta.
      *
-     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool}>
+     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool, carpeta: int|null}>
      */
     private function playlists(?User $usuario): array
     {
         if ($usuario === null || ! $usuario->estaAprobado()) {
             return [];
         }
+
+        $carpetas = array_flip(array_column($this->carpetas($usuario), 'id'));
 
         return array_values(Playlist::query()
             ->visiblesPara($usuario)
@@ -125,6 +131,10 @@ class HandleInertiaRequests extends Middleware
             ->orderByRaw('user_id = ? desc', [$usuario->id])
             ->orderBy('nombre')
             ->get()
+            ->sortBy([
+                fn (Playlist $a, Playlist $b) => ($b->user_id === $usuario->id) <=> ($a->user_id === $usuario->id),
+                fn (Playlist $a, Playlist $b) => strnatcasecmp($a->nombre, $b->nombre),
+            ])
             ->map(fn (Playlist $p) => [
                 'id' => $p->id,
                 'nombre' => $p->nombre,
@@ -132,10 +142,46 @@ class HandleInertiaRequests extends Middleware
                 // Ya se sabe que la ve: no hace falta preguntarle a la base otra vez.
                 'editable' => $p->user_id === $usuario->id || $usuario->esEditor(),
                 'autor' => $p->user->name,
-                'privada' => $p->lugares_count === 0,
+                // Adentro de una carpeta, lo privado lo dice la carpeta.
+                'privada' => $p->carpeta_id === null && $p->lugares_count === 0,
+                'carpeta' => $p->carpeta_id !== null && isset($carpetas[$p->carpeta_id]) ? $p->carpeta_id : null,
             ])
             ->all());
     }
+
+    /**
+     * Las carpetas de la barra, como las playlists: las mías primero.
+     *
+     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool}>
+     */
+    private function carpetas(?User $usuario): array
+    {
+        if ($usuario === null || ! $usuario->estaAprobado()) {
+            return [];
+        }
+
+        return $this->carpetasCalculadas ??= array_values(Carpeta::query()
+            ->visiblesPara($usuario)
+            ->withCount('lugares')
+            ->with('user:id,name')
+            ->get()
+            ->sortBy([
+                fn (Carpeta $a, Carpeta $b) => ($b->user_id === $usuario->id) <=> ($a->user_id === $usuario->id),
+                fn (Carpeta $a, Carpeta $b) => strnatcasecmp($a->nombre, $b->nombre),
+            ])
+            ->map(fn (Carpeta $c) => [
+                'id' => $c->id,
+                'nombre' => $c->nombre,
+                'mia' => $c->user_id === $usuario->id,
+                'editable' => $c->user_id === $usuario->id || $usuario->esEditor(),
+                'autor' => $c->user->name,
+                'privada' => $c->lugares_count === 0,
+            ])
+            ->all());
+    }
+
+    /** @var list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool}>|null */
+    private ?array $carpetasCalculadas = null;
 
     /**
      * @return list<array{id: int, nombre: string, privado: bool, editable: bool}>

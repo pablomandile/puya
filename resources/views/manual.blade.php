@@ -9,7 +9,7 @@
             ['crear-cuenta', 'Crear tu cuenta'],
             ['confirmar-email', 'Confirmar el email'],
             ['espera', 'La espera y tus lugares'],
-            ['entrar', 'Entrar'],
+            ['entrar', 'Entrar y salir'],
             ['olvide', 'Si te olvidaste la contraseña'],
         ]],
         ['pantalla', 'La pantalla', [
@@ -33,6 +33,7 @@
             ['tilde', 'Tu tilde'],
             ['gris', 'Temas en gris'],
             ['quien-ve', 'Quién ve una playlist'],
+            ['carpetas', 'Carpetas'],
         ]],
         ['scripts', 'Scripts', [
             ['script-armar', 'Armar un script'],
@@ -51,7 +52,7 @@
         ['admins', 'Para administradores', [
             ['admin-cuentas', 'Aprobar cuentas y roles'],
             ['admin-lugares', 'Lugares'],
-            ['admin-habilitar', 'Habilitar desde cada álbum, playlist o script'],
+            ['admin-habilitar', 'Habilitar desde cada álbum, playlist, carpeta o script'],
             ['admin-subir', 'Subir un CD'],
             ['admin-album', 'Editar un álbum y sus temas'],
             ['admin-nube', 'La nube'],
@@ -358,17 +359,29 @@
             </p>
             <x-manual-figura archivo="espera" pie="La cuenta en revisión: se pueden corregir los lugares mientras tanto." />
 
-            <h3 id="entrar">Entrar</h3>
+            <h3 id="entrar">Entrar y salir</h3>
             <p>
                 Escribí tu email y tu contraseña y tocá <span class="boton-ui">Entrar</span>, o usá el botón de Google. Con
                 <strong>Recordarme en este dispositivo</strong> tildado, la sesión queda abierta aunque cierres el navegador.
+                Después de varios intentos fallidos seguidos, Puya pide esperar un minuto antes de probar de nuevo.
             </p>
             <x-manual-figura archivo="login" pie="La pantalla para entrar." />
+            <p>
+                Para salir, tocá tu nombre, abajo en la barra lateral, y <span class="boton-ui">Cerrar sesión</span>. Puya borra
+                de ese navegador lo que estaba mostrando: el botón «atrás» ya no vuelve a mostrar tus playlists. Conviene
+                hacerlo siempre en una compu compartida. Los álbumes guardados para <a href="#admin-offline">escuchar sin
+                conexión</a> quedan en el dispositivo.
+            </p>
 
             <h3 id="olvide">Si te olvidaste la contraseña</h3>
             <p>
                 En la pantalla para entrar, tocá <span class="boton-ui">¿Te la olvidaste?</span>, escribí tu email y te llega un
                 enlace para elegir una nueva. Sirve también si siempre entraste con Google y ahora querés una contraseña.
+            </p>
+            <p>
+                Por seguridad, Puya responde lo mismo aunque ese email no tenga cuenta. Si el enlace no te llega, revisá que sea
+                el email con el que te registraste y buscalo en «Correo no deseado». Elegir la contraseña nueva cierra la sesión
+                en los demás dispositivos.
             </p>
             <x-manual-figura archivo="olvide-clave" pie="Pedir el enlace para una contraseña nueva." />
         </div>
@@ -387,7 +400,7 @@
                 <thead><tr><th>Parte</th><th>Qué tiene</th></tr></thead>
                 <tbody>
                     <tr><td>Biblioteca</td><td><strong>Álbumes</strong>, <strong>Intérpretes</strong> y <strong>Canciones</strong>.</td></tr>
-                    <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. El <span class="boton-ui">+</span> crea una nueva.</td></tr>
+                    <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. Primero van las <a href="#carpetas">carpetas</a>, que se abren con la flechita. El <span class="boton-ui">+</span> crea una playlist o una carpeta.</td></tr>
                     <tr><td>Scripts</td><td>Los guiones que podés ver. El <span class="boton-ui">+</span> crea uno nuevo.</td></tr>
                     <tr><td>Administración</td><td>Sólo para admins: Subir CD, Nube, En este dispositivo, Usuarios y Lugares.</td></tr>
                     <tr><td>Abajo</td><td><strong>Manual de uso</strong> (este manual), <strong>Instalar app</strong> si se puede, y tu nombre, con la configuración y <strong>Cerrar sesión</strong>.</td></tr>
@@ -477,8 +490,9 @@
 
             <h3 id="playlist-crear">Crear una playlist</h3>
             <p>
-                Tocá el <span class="boton-ui">+</span> al lado de «Playlists» en la barra lateral y elegí el nombre. La playlist
-                nueva aparece en la barra, lista para sumarle temas.
+                Tocá el <span class="boton-ui">+</span> al lado de «Playlists» en la barra lateral, elegí
+                <span class="boton-ui">Nueva playlist</span> y escribí el nombre. La playlist nueva aparece en la barra, lista
+                para sumarle temas.
             </p>
 
             <h3 id="playlist-agregar">Agregar temas</h3>
@@ -548,7 +562,46 @@
             </p>
             <x-manual-figura archivo="playlist-privada" pie="Una playlist privada, con su etiqueta." />
             <p>
-                La playlist la puede cambiar quien la armó, un admin o un <a href="#editores">editor</a> que la vea.
+                La playlist la puede cambiar quien la armó, un admin o un <a href="#editores">editor</a> que la vea. Una playlist
+                que está adentro de una <a href="#carpetas">carpeta</a> no se habilita sola: se ve donde se ve su carpeta.
+            </p>
+
+            <h3 id="carpetas">Carpetas</h3>
+            <p>
+                Una <strong>carpeta</strong> agrupa playlists: por ejemplo, «Retiro de enero» con «Sesión 1», «Sesión 2», etc.
+                Cada sesión es una playlist común, con sus temas, sus pausas y tu tilde. La carpeta no tiene temas propios y no
+                se reproduce: es la lista para entrar a cada sesión. No hay carpetas dentro de carpetas.
+            </p>
+            <x-manual-figura archivo="nueva-carpeta-menu" pie="El + de Playlists: una playlist o una carpeta nueva." />
+            <ul>
+                <li><strong>Crear una carpeta</strong>: el <span class="boton-ui">+</span> al lado de «Playlists» → <span class="boton-ui">Nueva carpeta</span>. Se abre su página.</li>
+                <li><strong>Una sesión nueva adentro</strong>: en la página de la carpeta, <span class="boton-ui">Nueva playlist adentro</span>.</li>
+                <li>
+                    <strong>Pasar una playlist que ya existe</strong>: en la compu, arrastrala en la barra lateral hasta la carpeta.
+                    También sirven <span class="boton-ui">Agregar una playlist…</span>, en la página de la carpeta, o
+                    <span class="boton-ui">Carpeta…</span> → la carpeta, en la página de la playlist.
+                </li>
+                <li>
+                    <strong>Sacarla</strong>: el ícono de la carpeta con un menos, al lado de cada playlist en la página de la
+                    carpeta, o <span class="boton-ui">Carpeta…</span> → <span class="boton-ui">Sacar de la carpeta</span>. La
+                    playlist no se borra: queda suelta y la ven sólo su dueño y los admins, hasta que un admin la habilite.
+                </li>
+                <li>
+                    <strong>Renombrar o borrar</strong> la carpeta, desde su página. Borrarla <strong>no borra sus playlists</strong>:
+                    quedan sueltas, y las ven sólo sus dueños y los admins hasta que un admin las habilite.
+                </li>
+            </ul>
+            <p>
+                En la barra lateral, la flechita abre y cierra la carpeta, y Puya recuerda cuáles dejaste abiertas. Dentro de
+                una sesión, arriba del título está el nombre de la carpeta, que lleva de vuelta a ella.
+            </p>
+            <x-manual-figura archivo="carpeta-sesion" pie="Una sesión del retiro: la carpeta abierta en la barra y su nombre arriba del título." />
+            <x-manual-figura archivo="carpeta" pie="La página de una carpeta, con sus sesiones y las herramientas para armarla." />
+            <p>
+                Quién ve una carpeta sigue las mismas reglas que una playlist: al principio, sólo vos y los admins (con el
+                candadito en la barra); cuando un admin la habilita en un lugar, se ven ahí la carpeta y todas sus playlists. La
+                cambia quien la armó, un admin o un editor que la vea. Para pasar una playlist a una carpeta hay que poder cambiar
+                las dos.
             </p>
         </div>
 
@@ -565,7 +618,7 @@
             <ul>
                 <li>Desde una playlist, con <span class="boton-ui">Armar script</span>: el script nuevo copia el nombre y los temas de la playlist.</li>
                 <li>Con el <span class="boton-ui">+</span> al lado de «Scripts» en la barra lateral: elegís el nombre y después le sumás playlists.</li>
-                <li>Para sumarle otra playlist, arrastrala desde la barra lateral hasta el script, o usá <span class="boton-ui">Agregar playlist</span>.</li>
+                <li>Para sumarle otra playlist, arrastrala desde la barra lateral hasta el script, o usá <span class="boton-ui">Agregar playlist</span>. Sirve también una playlist que está adentro de una carpeta.</li>
             </ul>
             <x-manual-figura archivo="nuevo-script" pie="El nombre de un script nuevo." />
 
@@ -678,11 +731,12 @@
             <p>
                 Un editor hace todo lo que hace un coordinador y, además, <strong>edita las playlists y los scripts de otras
                 personas</strong> que puede ver: agrega y quita temas, los ordena, cambia las pausas y escribe los comentarios.
+                También arma las carpetas de otros que ve: les cambia el nombre y les pasa o les saca playlists.
             </p>
             <ul>
                 <li>Sólo puede editar lo que ve: lo habilitado en sus lugares, más lo suyo.</li>
                 <li>No puede habilitar nada en otros lugares: eso lo hace un admin.</li>
-                <li>Si agrega a una playlist un tema de un álbum que algún lugar no ve, para ese lugar el tema queda en gris hasta que un admin habilite el álbum.</li>
+                <li>Si agrega a una playlist un tema de un álbum que algún lugar no ve, para ese lugar el tema queda en gris hasta que un admin habilite el álbum. Lo mismo si pasa a una carpeta habilitada una playlist con temas de álbumes que ese lugar no ve.</li>
             </ul>
         </div>
 
@@ -721,29 +775,35 @@
                     se muestra un pin.
                 </li>
                 <li>
-                    Al abrir un lugar hay pestañas para <strong>Álbumes</strong>, <strong>Playlists</strong>, <strong>Scripts</strong>
-                    y <strong>Personas</strong>. Tildá lo que tiene que verse ahí (con el buscador y <span class="boton-ui">Todas</span>
-                    / <span class="boton-ui">Ninguna</span> para ir más rápido) y guardá.
+                    Al abrir un lugar hay pestañas para <strong>Álbumes</strong>, <strong>Carpetas</strong>, <strong>Playlists</strong>,
+                    <strong>Scripts</strong> y <strong>Personas</strong>. Tildá lo que tiene que verse ahí (con el buscador y
+                    <span class="boton-ui">Todas</span> / <span class="boton-ui">Ninguna</span> para ir más rápido) y guardá.
                 </li>
                 <li>
-                    <strong>Habilitar una playlist o un script habilita también los álbumes de sus temas</strong> en ese lugar: si no,
-                    sus temas no se podrían escuchar.
+                    <strong>Una carpeta se habilita entera</strong>: con ella se ven todas sus playlists. Por eso la pestaña
+                    Playlists muestra sólo las que no están en ninguna carpeta.
                 </li>
-                <li>Sacar una playlist de un lugar <strong>no</strong> saca sus álbumes, porque pueden estar habilitados por otro motivo.</li>
+                <li>
+                    <strong>Sumar una carpeta, una playlist o un script a un lugar habilita también los álbumes de sus temas</strong>
+                    ahí: si no, sus temas no se podrían escuchar. Sólo se habilita lo que se acaba de sumar: volver a guardar lo
+                    mismo no cambia nada. Si después le faltan álbumes, se completan desde <a href="#admin-habilitar">«¿Dónde se ve?»</a>.
+                </li>
+                <li>Sacar algo de un lugar <strong>no</strong> saca sus álbumes, porque pueden estar habilitados por otro motivo.</li>
             </ul>
-            <x-manual-figura archivo="lugares" pie="La lista de lugares, con cuántas personas, álbumes, playlists y scripts tiene cada uno." />
+            <x-manual-figura archivo="lugares" pie="La lista de lugares, con cuántas personas, álbumes, carpetas, playlists y scripts tiene cada uno." />
             <x-manual-figura archivo="lugar-detalle" pie="Lo que se ve en un lugar, por pestañas." />
             <x-manual-figura archivo="editar-lugar" pie="Editar un lugar: el logo, el nombre y el tipo." />
 
-            <h3 id="admin-habilitar">Habilitar desde cada álbum, playlist o script</h3>
+            <h3 id="admin-habilitar">Habilitar desde cada álbum, playlist, carpeta o script</h3>
             <p>
-                En la página de un álbum, una playlist o un script, el botón <span class="boton-ui">Lugares</span> abre
-                <strong>«¿Dónde se ve?»</strong> con los lugares para tildar.
+                En la página de un álbum, una playlist, una carpeta o un script, el botón <span class="boton-ui">Lugares</span> abre
+                <strong>«¿Dónde se ve?»</strong> con los lugares para tildar. Una playlist que está adentro de una carpeta no tiene
+                ese botón: se habilita la carpeta.
             </p>
             <p>
-                Si a una playlist habilitada le suman después un tema de un álbum que alguno de sus lugares no ve, el diálogo lo
-                avisa y ofrece <span class="boton-ui">Habilitar también esos álbumes</span>. Si el tema lo suma un admin, su álbum se
-                habilita solo.
+                Si a una playlist habilitada (o a una de una carpeta habilitada) le suman después un tema de un álbum que alguno de
+                sus lugares no ve, el diálogo lo avisa y ofrece <span class="boton-ui">Habilitar también esos álbumes</span>. Si el
+                tema lo suma un admin, su álbum se habilita solo. Lo mismo al pasar una playlist a una carpeta habilitada.
             </p>
             <x-manual-figura archivo="donde-se-ve" pie="«¿Dónde se ve?» de una playlist, con el aviso de un álbum que falta." />
 
@@ -794,7 +854,7 @@
                 <span class="boton-ui">Guardar en el dispositivo</span>, en la página de un álbum, lo guarda en ese navegador para
                 escucharlo sin internet. Lo guardado vive en ese dispositivo: lo que bajaste en el celular no está en la compu.
                 <strong>En este dispositivo</strong>, en la barra lateral, lista todo lo guardado y abre aunque no haya conexión.
-                <span class="boton-ui">Quitar del dispositivo</span> libera el espacio.
+                <span class="boton-ui">Quitar del dispositivo</span> libera el espacio. Cerrar sesión no lo borra.
             </p>
             <p>
                 Un tema que está sólo en la nube se copia al servidor por un momento, el dispositivo lo baja y la copia se borra
@@ -810,9 +870,10 @@
                 <tbody>
                     <tr><td>No veo ningún álbum.</td><td>Tus lugares todavía no tienen nada habilitado, o no elegiste ninguno. Pedile a un admin que revise tus lugares y lo habilitado en ellos.</td></tr>
                     <tr><td>Un tema aparece en gris.</td><td>Es de un álbum que tus lugares no ven. Un admin lo puede habilitar.</td></tr>
-                    <tr><td>Una playlist mía dice «Solo vos y los admins».</td><td>Es privada hasta que un admin la habilite en algún lugar.</td></tr>
+                    <tr><td>Una playlist o una carpeta mía dice «Solo vos y los admins».</td><td>Es privada hasta que un admin la habilite en algún lugar. Si la playlist está en una carpeta, se habilita la carpeta.</td></tr>
+                    <tr><td>Saqué una playlist de una carpeta y los demás ya no la ven.</td><td>Al salir de la carpeta queda privada: pedile a un admin que la habilite, o volvé a ponerla en la carpeta.</td></tr>
                     <tr><td>No me llegó el mail de confirmación.</td><td>Buscalo en «Correo no deseado» o tocá «Mandármelo de nuevo».</td></tr>
-                    <tr><td>No me deja entrar.</td><td>Revisá el email y la contraseña, o usá «¿Te la olvidaste?». Si tu cuenta está en revisión, esperá a que un admin la apruebe.</td></tr>
+                    <tr><td>No me deja entrar.</td><td>Revisá el email y la contraseña, o usá «¿Te la olvidaste?». Después de varios intentos fallidos, esperá un minuto. Si tu cuenta está en revisión, esperá a que un admin la apruebe.</td></tr>
                     <tr><td>Un tema tarda en empezar.</td><td>Está en la nube y Puya lo está trayendo («Trayendo de la nube…»). Para una ceremonia, un admin puede traer el álbum al servidor antes.</td></tr>
                     <tr><td>La pantalla se apaga durante la ceremonia.</td><td>Bloqueala con el candado: mientras está bloqueada no se apaga sola.</td></tr>
                     <tr><td>Toqué algo sin querer y se cortó.</td><td>Para la próxima, usá el <a href="#bloqueo">bloqueo de pantalla</a>.</td></tr>

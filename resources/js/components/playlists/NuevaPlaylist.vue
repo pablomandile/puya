@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import CarpetaController from '@/actions/App/Http/Controllers/CarpetaController';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -17,11 +18,12 @@ import { Label } from '@/components/ui/label';
 import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
 
 /**
- * Crear una playlist. Desde la barra lateral nace vacía y se abre; desde el
- * menú de un tema o un álbum nace con esos temas y se queda donde estaba.
- * Hay una sola en toda la app, en el layout: se abre con useNuevaPlaylist().
+ * Crear una playlist o una carpeta. Desde la barra lateral nace vacía y se
+ * abre; desde el menú de un tema o un álbum nace con esos temas y se queda
+ * donde estaba; desde una carpeta, nace adentro. Hay uno solo en toda la app,
+ * en el layout: se abre con useNuevaPlaylist().
  */
-const { abierta: abierto, pistas } = useNuevaPlaylist();
+const { abierta: abierto, pistas, esCarpeta, carpeta } = useNuevaPlaylist();
 
 const nombre = ref('');
 const error = ref('');
@@ -37,20 +39,27 @@ watch(abierto, (a) => {
 const crear = () => {
     enviando.value = true;
 
-    router.post(
-        PlaylistController.store.url(),
-        { nombre: nombre.value, pistas: pistas.value },
-        {
-            preserveScroll: true,
-            preserveState: true,
-            // Si vuelve a la misma página, sólo cambia la barra lateral. Si
-            // va a la playlist nueva (otro componente), Inertia la trae entera.
-            only: ['playlists'],
-            onSuccess: () => (abierto.value = false),
-            onError: (e) => (error.value = e.nombre ?? e.pistas ?? ''),
-            onFinish: () => (enviando.value = false),
-        },
-    );
+    const url = esCarpeta.value
+        ? CarpetaController.store.url()
+        : PlaylistController.store.url();
+    const datos = esCarpeta.value
+        ? { nombre: nombre.value }
+        : {
+              nombre: nombre.value,
+              pistas: pistas.value,
+              carpeta_id: carpeta.value?.id ?? null,
+          };
+
+    router.post(url, datos, {
+        preserveScroll: true,
+        preserveState: true,
+        // Si vuelve a la misma página, sólo cambia la barra lateral. Si
+        // va a la playlist nueva (otro componente), Inertia la trae entera.
+        only: ['playlists', 'carpetas'],
+        onSuccess: () => (abierto.value = false),
+        onError: (e) => (error.value = e.nombre ?? e.pistas ?? ''),
+        onFinish: () => (enviando.value = false),
+    });
 };
 </script>
 
@@ -59,8 +68,19 @@ const crear = () => {
         <DialogContent class="sm:max-w-md">
             <form class="space-y-4" @submit.prevent="crear">
                 <DialogHeader>
-                    <DialogTitle>Nueva playlist</DialogTitle>
-                    <DialogDescription>
+                    <DialogTitle>
+                        {{ esCarpeta ? 'Nueva carpeta' : 'Nueva playlist' }}
+                    </DialogTitle>
+                    <DialogDescription v-if="esCarpeta">
+                        Una carpeta agrupa playlists, como «Retiro de enero» con
+                        sus sesiones. Hasta que un admin la habilite en un
+                        lugar, la ven solo vos y los admins.
+                    </DialogDescription>
+                    <DialogDescription v-else-if="carpeta">
+                        Va adentro de «{{ carpeta.nombre }}» y se ve donde se ve
+                        la carpeta.
+                    </DialogDescription>
+                    <DialogDescription v-else>
                         <template v-if="pistas.length">
                             Se crea con
                             {{
@@ -73,8 +93,8 @@ const crear = () => {
                             Después le agregás temas desde un álbum o desde
                             Canciones.
                         </template>
-                        Todos la pueden ver y escuchar; sólo vos (y los admins)
-                        la pueden cambiar.
+                        Hasta que un admin la habilite en un lugar, la ven solo
+                        vos y los admins.
                     </DialogDescription>
                 </DialogHeader>
 

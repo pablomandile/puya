@@ -157,10 +157,10 @@ test('explorar muestra las carpetas y marca las que ya están en la biblioteca',
         ->assertOk()
         ->assertInertia(fn ($p) => $p
             ->component('admin/Explorar')
-            ->where('carpetas.0.nombre', 'Cantos')
-            ->whereNot('carpetas.0.album', null)
-            ->where('carpetas.1.nombre', 'Otro disco')
-            ->where('carpetas.1.album', null));
+            ->where('subcarpetas.0.nombre', 'Cantos')
+            ->whereNot('subcarpetas.0.album', null)
+            ->where('subcarpetas.1.nombre', 'Otro disco')
+            ->where('subcarpetas.1.album', null));
 
     $this->actingAs($this->admin)
         ->get(route('admin.nube.explorar', [$this->fuente, 'ruta' => 'Cantos']))

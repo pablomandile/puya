@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     AudioLines,
     Check,
+    ChevronRight,
     Cloud,
     FileText,
+    Folder,
+    FolderInput,
+    FolderMinus,
     GripVertical,
     Hourglass,
     Loader2,
@@ -20,6 +24,7 @@ import { useMediaQuery } from '@vueuse/core';
 import Sortable from 'sortablejs';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import CarpetaController from '@/actions/App/Http/Controllers/CarpetaController';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import InputError from '@/components/InputError.vue';
@@ -35,6 +40,14 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
@@ -46,6 +59,7 @@ import { pedirJson } from '@/lib/http';
 import { textoDePausa } from '@/lib/pausa';
 import { interpretes } from '@/routes';
 import { show as verAlbum } from '@/routes/albums';
+import { show as verCarpeta } from '@/routes/carpetas';
 import type {
     EnLaCola,
     FilaDePausa,
@@ -393,6 +407,49 @@ const borrar = () => {
     }
 };
 
+/* ---------- Carpeta ---------- */
+
+const page = usePage();
+
+/** Las carpetas a las que la puedo pasar (no la suya). */
+const otrasCarpetas = computed(() =>
+    page.props.carpetas.filter(
+        (c) => c.editable && c.id !== props.playlist.carpeta?.id,
+    ),
+);
+
+const recargarCarpeta = {
+    preserveScroll: true,
+    preserveState: true,
+    only: ['playlist', 'lugares', 'playlists', 'carpetas'],
+};
+
+const moverACarpeta = (id: number) =>
+    router.post(
+        CarpetaController.ponerPlaylist.url(id),
+        { playlist_id: props.playlist.id },
+        recargarCarpeta,
+    );
+
+const sacarDeCarpeta = () => {
+    const carpeta = props.playlist.carpeta;
+
+    if (
+        carpeta &&
+        window.confirm(
+            `¿Sacar «${props.playlist.nombre}» de «${carpeta.nombre}»? Queda suelta, y la ven solo su dueño y los admins hasta que un admin la habilite.`,
+        )
+    ) {
+        router.delete(
+            CarpetaController.sacarPlaylist.url({
+                carpeta: carpeta.id,
+                playlist: props.playlist.id,
+            }),
+            recargarCarpeta,
+        );
+    }
+};
+
 const verInterprete = (nombre: string) => interpretes({ query: { nombre } });
 
 /* ---------- Soltar canciones o un álbum sobre la página ---------- */
@@ -478,8 +535,21 @@ const alSoltarTemas = (e: DragEvent) => {
 
             <div class="min-w-0 space-y-2">
                 <p
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    class="flex min-w-0 items-center gap-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
                 >
+                    <template v-if="playlist.carpeta">
+                        <Link
+                            :href="verCarpeta(playlist.carpeta.id)"
+                            class="inline-flex min-w-0 items-center gap-1 hover:text-foreground hover:underline"
+                            data-test="miga-carpeta"
+                        >
+                            <Folder class="size-3.5 shrink-0" />
+                            <span class="truncate normal-case">{{
+                                playlist.carpeta.nombre
+                            }}</span>
+                        </Link>
+                        <ChevronRight class="size-3.5 shrink-0" />
+                    </template>
                     Playlist
                 </p>
                 <h1 class="text-2xl font-bold wrap-break-word md:text-3xl">
@@ -570,6 +640,55 @@ const alSoltarTemas = (e: DragEvent) => {
                                 Agregar pausa
                             </Button>
                         </EditorDePausa>
+                        <DropdownMenu
+                            v-if="otrasCarpetas.length || playlist.carpeta"
+                            :modal="false"
+                        >
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    data-test="menu-carpeta"
+                                >
+                                    <FolderInput class="size-4" />
+                                    Carpeta…
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="start"
+                                class="max-h-80 w-64 overflow-y-auto"
+                            >
+                                <template v-if="otrasCarpetas.length">
+                                    <DropdownMenuLabel
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        Mover a carpeta
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuItem
+                                        v-for="c in otrasCarpetas"
+                                        :key="c.id"
+                                        @select="moverACarpeta(c.id)"
+                                    >
+                                        <Folder class="size-4" />
+                                        <span class="truncate">{{
+                                            c.nombre
+                                        }}</span>
+                                    </DropdownMenuItem>
+                                </template>
+                                <template v-if="playlist.carpeta">
+                                    <DropdownMenuSeparator
+                                        v-if="otrasCarpetas.length"
+                                    />
+                                    <DropdownMenuItem
+                                        data-test="sacar-de-carpeta"
+                                        @select="sacarDeCarpeta"
+                                    >
+                                        <FolderMinus class="size-4" />
+                                        Sacar de la carpeta
+                                    </DropdownMenuItem>
+                                </template>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         <Button
                             size="sm"
                             variant="ghost"

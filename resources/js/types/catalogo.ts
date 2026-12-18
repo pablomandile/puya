@@ -129,6 +129,19 @@ export type ResumenPlaylist = {
     autor: string;
     /** No está en ningún lugar: la ven sólo su dueño y los admins. */
     privada: boolean;
+    /** La carpeta donde va en la barra lateral, si está en una que se ve. */
+    carpeta: number | null;
+};
+
+/** Una carpeta de playlists («Retiro de enero»), en la barra lateral. */
+export type ResumenCarpeta = {
+    id: number;
+    nombre: string;
+    mia: boolean;
+    editable: boolean;
+    autor: string;
+    /** No está en ningún lugar: la ven sólo su dueño y los admins. */
+    privada: boolean;
 };
 
 export type PlaylistDetalle = {
@@ -138,6 +151,8 @@ export type PlaylistDetalle = {
     autor: string;
     mia: boolean;
     editable: boolean;
+    /** La carpeta donde está («Retiro de enero ›»), si está en una. */
+    carpeta: { id: number; nombre: string } | null;
     /** Con las pausas. */
     duracionTotal: number;
     pausas: number;

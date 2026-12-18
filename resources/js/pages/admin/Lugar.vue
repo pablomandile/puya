@@ -21,7 +21,7 @@ import type { TipoDeLugar } from '@/types/lugares';
 import { NOMBRE_DEL_TIPO } from '@/types/lugares';
 
 type Opcion = { id: number; nombre: string; detalle: string | null };
-type Pestania = 'albums' | 'playlists' | 'scripts' | 'personas';
+type Pestania = 'albums' | 'carpetas' | 'playlists' | 'scripts' | 'personas';
 
 const props = defineProps<{
     lugar: {
@@ -30,10 +30,8 @@ const props = defineProps<{
         tipo: TipoDeLugar;
         logo: string | null;
     };
-    albums: Opcion[];
-    playlists: Opcion[];
-    scripts: Opcion[];
-    personas: Opcion[];
+    /** No van sueltos: «playlists» y «scripts» pisarían los de la barra lateral. */
+    opciones: Record<Pestania, Opcion[]>;
     elegidos: Record<Pestania, number[]>;
 }>();
 
@@ -56,14 +54,19 @@ const pestanias: { valor: Pestania; nombre: string; ayuda: string }[] = [
         ayuda: 'Los álbumes que se escuchan en este lugar.',
     },
     {
+        valor: 'carpetas',
+        nombre: 'Carpetas',
+        ayuda: 'Con la carpeta se ven todas sus playlists. Al sumar una, también se habilitan acá los álbumes de sus temas.',
+    },
+    {
         valor: 'playlists',
         nombre: 'Playlists',
-        ayuda: 'Al habilitar una playlist, también se habilitan acá los álbumes de sus temas.',
+        ayuda: 'Las que no están en una carpeta. Al sumar una, también se habilitan acá los álbumes de sus temas.',
     },
     {
         valor: 'scripts',
         nombre: 'Scripts',
-        ayuda: 'Al habilitar un script, también se habilitan acá los álbumes de sus temas.',
+        ayuda: 'Al sumar un script, también se habilitan acá los álbumes de sus temas.',
     },
     {
         valor: 'personas',
@@ -79,6 +82,7 @@ const guardando = ref(false);
 // Lo tildado en cada pestaña, sin guardar todavía. Se rehace cuando el servidor manda lo guardado.
 const marcados = reactive<Record<Pestania, Set<number>>>({
     albums: new Set(),
+    carpetas: new Set(),
     playlists: new Set(),
     scripts: new Set(),
     personas: new Set(),
@@ -96,7 +100,7 @@ watch(
 
 watch(actual, () => (busqueda.value = ''));
 
-const opciones = computed(() => props[actual.value]);
+const opciones = computed(() => props.opciones[actual.value]);
 
 const filtradas = computed(() => {
     const q = busqueda.value.trim().toLocaleLowerCase('es');

@@ -27,6 +27,7 @@ type FilaDeLugar = {
     logo: string | null;
     personas: number;
     albums: number;
+    carpetas: number;
     playlists: number;
     scripts: number;
 };
@@ -108,6 +109,10 @@ const cuenta = (n: number, uno: string, varios: string) =>
                         >
                             {{ cuenta(l.personas, 'persona', 'personas') }} ·
                             {{ cuenta(l.albums, 'álbum', 'álbumes') }} ·
+                            <template v-if="l.carpetas"
+                                >{{ cuenta(l.carpetas, 'carpeta', 'carpetas') }}
+                                ·
+                            </template>
                             {{ cuenta(l.playlists, 'playlist', 'playlists') }} ·
                             {{ cuenta(l.scripts, 'script', 'scripts') }}
                         </span>

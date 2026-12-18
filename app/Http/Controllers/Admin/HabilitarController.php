@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Lugares\Habilitar;
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Lugar;
 use App\Models\Playlist;
 use App\Models\Script;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /**
- * El botón «Lugares» de un álbum, una playlist o un script: en qué lugares se ve.
+ * El botón «Lugares» de un álbum, una playlist, una carpeta o un script: en qué lugares se ve.
  */
 class HabilitarController extends Controller
 {
@@ -30,6 +31,9 @@ class HabilitarController extends Controller
 
     public function playlist(Request $request, Playlist $playlist): RedirectResponse
     {
+        // Adentro de una carpeta se ve donde se ve la carpeta.
+        abort_if($playlist->carpeta_id !== null, 422, 'Esa playlist está en una carpeta: se habilita la carpeta.');
+
         $lugares = $this->lugares($request);
         $sumados = $this->habilitar->playlist($playlist, $lugares);
 
@@ -42,6 +46,19 @@ class HabilitarController extends Controller
         $sumados = $this->habilitar->script($script, $lugares);
 
         return $this->listo($this->textoDeLugares('El script', $lugares).$this->textoDeSumados($sumados));
+    }
+
+    public function carpeta(Request $request, Carpeta $carpeta): RedirectResponse
+    {
+        $lugares = $this->lugares($request);
+        $sumados = $this->habilitar->carpeta($carpeta, $lugares);
+
+        return $this->listo($this->textoDeLugares('La carpeta', $lugares).$this->textoDeSumados($sumados));
+    }
+
+    public function completarCarpeta(Carpeta $carpeta): RedirectResponse
+    {
+        return $this->listo('Listo.'.$this->textoDeSumados($this->habilitar->completar($carpeta)));
     }
 
     public function completarPlaylist(Playlist $playlist): RedirectResponse

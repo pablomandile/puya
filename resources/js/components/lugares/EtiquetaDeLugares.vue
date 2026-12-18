@@ -9,14 +9,19 @@ import { computed } from 'vue';
  */
 const props = defineProps<{
     seVeEn: string[];
-    /** «la playlist» / «el script». */
-    que: 'playlist' | 'script';
+    /** «la playlist» / «la carpeta» / «el script». */
+    que: 'playlist' | 'carpeta' | 'script';
 }>();
 
-const explicacion = computed(() =>
-    props.que === 'playlist'
-        ? 'Esta playlist la ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.'
-        : 'Este script lo ven solo vos y los administradores. Para que lo vean otros lugares, pedile a un admin que lo habilite.',
+const explicacion = computed(
+    () =>
+        ({
+            playlist:
+                'Esta playlist la ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.',
+            carpeta:
+                'Esta carpeta la ven solo vos y los administradores. Para que la vean otros lugares, pedile a un admin que la habilite.',
+            script: 'Este script lo ven solo vos y los administradores. Para que lo vean otros lugares, pedile a un admin que lo habilite.',
+        })[props.que],
 );
 </script>
 

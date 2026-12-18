@@ -16,11 +16,11 @@ import {
 import type { LugaresDeItem } from '@/types/lugares';
 
 /**
- * El botón «Lugares» (sólo admins) de un álbum, una playlist o un script: en
- * qué lugares se ve.
+ * El botón «Lugares» (sólo admins) de un álbum, una playlist, una carpeta o un
+ * script: en qué lugares se ve.
  */
 const props = defineProps<{
-    tipo: 'album' | 'playlist' | 'script';
+    tipo: 'album' | 'playlist' | 'carpeta' | 'script';
     id: number;
     lugares: LugaresDeItem;
 }>();
@@ -41,6 +41,7 @@ const guardar = () => {
     const url = {
         album: () => HabilitarController.album.url(props.id),
         playlist: () => HabilitarController.playlist.url(props.id),
+        carpeta: () => HabilitarController.carpeta.url(props.id),
         script: () => HabilitarController.script.url(props.id),
     }[props.tipo]();
 
@@ -57,10 +58,12 @@ const guardar = () => {
 };
 
 const completar = () => {
-    const url =
-        props.tipo === 'playlist'
-            ? HabilitarController.completarPlaylist.url(props.id)
-            : HabilitarController.completarScript.url(props.id);
+    const url = {
+        album: () => '',
+        playlist: () => HabilitarController.completarPlaylist.url(props.id),
+        carpeta: () => HabilitarController.completarCarpeta.url(props.id),
+        script: () => HabilitarController.completarScript.url(props.id),
+    }[props.tipo]();
 
     router.post(url, {}, { preserveScroll: true });
 };
@@ -89,9 +92,13 @@ const completar = () => {
                 <DialogTitle>¿Dónde se ve?</DialogTitle>
                 <DialogDescription>
                     Lo ven las personas de los lugares tildados.
-                    <template v-if="conTemas">
-                        Los álbumes de sus temas también se habilitan en esos
-                        lugares.
+                    <template v-if="tipo === 'carpeta'">
+                        Con la carpeta se ven todas sus playlists, y los álbumes
+                        de sus temas se habilitan en los lugares que sumes.
+                    </template>
+                    <template v-else-if="conTemas">
+                        Los álbumes de sus temas también se habilitan en los
+                        lugares que sumes.
                     </template>
                 </DialogDescription>
             </DialogHeader>

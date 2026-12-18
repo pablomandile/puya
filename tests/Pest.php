@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Lugar;
 use App\Models\Playlist;
 use App\Models\Script;
@@ -53,7 +54,7 @@ expect()->extend('toBeOne', function () {
  * Pone a las personas y el contenido en un mismo lugar de prueba: así un
  * coordinador ve esos álbumes, playlists y scripts. Lo crea la primera vez.
  */
-function enLugar(User|Album|Playlist|Script ...$cosas): Lugar
+function enLugar(User|Album|Playlist|Script|Carpeta ...$cosas): Lugar
 {
     $lugar = Lugar::query()->firstOrCreate(
         ['nombre' => 'Lugar de prueba'],

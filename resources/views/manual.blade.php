@@ -692,6 +692,11 @@
             <p>Todo esto está en <strong>Administración</strong>, en la barra lateral, y sólo lo ven los admins.</p>
 
             <h3 id="admin-cuentas">Aprobar cuentas y roles</h3>
+            <p>
+                Cuando alguien crea una cuenta, <strong>a los admins les llega un mail</strong> con su nombre, su email, los lugares
+                que eligió y un botón para revisarla. Llega cuando la cuenta ya se puede aprobar: al entrar con Google, o cuando
+                confirma su email.
+            </p>
             <p>En <strong>Usuarios</strong> están todas las cuentas, con pestañas para ver las pendientes, las aprobadas y las bloqueadas.</p>
             <ul>
                 <li><span class="boton-ui">Aprobar</span> habilita una cuenta en espera, y <span class="boton-ui">Rechazar</span> la descarta. Para aprobar, la persona tiene que haber confirmado su email: si no, dice <strong>«Email sin confirmar»</strong>.</li>

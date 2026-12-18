@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Support\CuentaDeGoogle;
+use App\Usuarios\AvisarCuentaEnEspera;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 class IngresoConGoogleService
 {
+    public function __construct(private readonly AvisarCuentaEnEspera $avisar) {}
+
     /**
      * Sin credenciales, las rutas de /auth/google contestan 404 en vez de
      * explotar con un error de Socialite: el código puede estar desplegado antes
@@ -30,7 +33,11 @@ class IngresoConGoogleService
 
     public function resolver(CuentaDeGoogle $cuenta): User
     {
-        return DB::transaction(function () use ($cuenta) {
+        // Si Google es quien confirma el email (una cuenta nueva, o una con clave
+        // sin confirmar), la cuenta recién ahora se puede aprobar.
+        $recienConfirmada = false;
+
+        $usuario = DB::transaction(function () use ($cuenta, &$recienConfirmada) {
             // Por google_id primero: el email de una cuenta de Google puede cambiar.
             $usuario = User::query()->where('google_id', $cuenta->id)->first()
                 ?? User::query()->where('email', $cuenta->email)->first()
@@ -55,6 +62,7 @@ class IngresoConGoogleService
             $usuario->avatar_url = $cuenta->avatar;
 
             // El email lo verificó Google.
+            $recienConfirmada = $usuario->email_verified_at === null;
             $usuario->email_verified_at ??= now();
 
             $usuario->aplicarAdminEmails();
@@ -63,5 +71,12 @@ class IngresoConGoogleService
 
             return $usuario;
         });
+
+        // Fuera de la transacción: el mail sale con la cuenta ya guardada.
+        if ($recienConfirmada) {
+            ($this->avisar)($usuario);
+        }
+
+        return $usuario;
     }
 }

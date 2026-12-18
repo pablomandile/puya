@@ -172,6 +172,7 @@ Todo esto está en la sección **Administración** de la barra lateral y es solo
 
 ### Usuarios
 
+- **Aviso por mail:** cuando una cuenta ya se puede aprobar (entró con Google o confirmó su email), les llega un mail a los admins aprobados y a `ADMIN_EMAILS`, con un botón a la lista de pendientes.
 - **Aprobar o rechazar** las cuentas en espera. Para aprobar, la persona tiene que haber confirmado su email.
 - **Cambiar el rol** de una persona: Coordinador, Editor o Admin.
 - **Corregir los lugares** de cada persona.

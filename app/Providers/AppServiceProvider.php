@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Usuarios\AvisarCuentaEnEspera;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Date;
@@ -29,12 +30,15 @@ class AppServiceProvider extends ServiceProvider
 
         /*
          * Quien se registró con un email de ADMIN_EMAILS recién es admin cuando
-         * prueba que el email es suyo.
+         * prueba que el email es suyo. Cualquier otro queda pendiente, y recién
+         * ahí se les avisa a los admins: antes podía ser un registro falso.
          */
         Event::listen(Verified::class, function (Verified $evento) {
             if ($evento->user instanceof User) {
                 $evento->user->aplicarAdminEmails();
                 $evento->user->save();
+
+                app(AvisarCuentaEnEspera::class)($evento->user);
             }
         });
     }

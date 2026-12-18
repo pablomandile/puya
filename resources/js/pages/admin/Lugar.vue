@@ -234,8 +234,12 @@ const borrar = () => {
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-                <!-- Del alto del título y la bajada juntos. -->
-                <LogoDeLugar :lugar="lugar" class="size-14 rounded-md" />
+                <!-- Sin logo, el pin va al lado del título; con logo, el logo va grande abajo. -->
+                <LogoDeLugar
+                    v-if="!lugar.logo"
+                    :lugar="lugar"
+                    class="size-14 rounded-md"
+                />
                 <div class="min-w-0">
                     <h1
                         class="flex flex-wrap items-center gap-2 text-xl font-semibold"
@@ -273,6 +277,14 @@ const borrar = () => {
                 </Button>
             </div>
         </div>
+
+        <!-- Cuatro veces el de al lado del título (56 px → 224 px). -->
+        <LogoDeLugar
+            v-if="lugar.logo"
+            :lugar="lugar"
+            class="size-56 max-w-full rounded-lg"
+            data-test="logo-grande"
+        />
 
         <nav class="flex flex-wrap gap-1 border-b" aria-label="Qué mostrar">
             <button

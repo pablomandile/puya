@@ -229,19 +229,24 @@ const borrar = () => {
 
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1
-                    class="flex flex-wrap items-center gap-2 text-xl font-semibold"
-                >
-                    <LogoDeLugar :lugar="lugar" class="size-10" />
-                    <span class="min-w-0 break-words">{{ lugar.nombre }}</span>
-                    <Badge variant="outline">{{
-                        NOMBRE_DEL_TIPO[lugar.tipo]
-                    }}</Badge>
-                </h1>
-                <p class="text-sm text-muted-foreground">
-                    Qué se ve en este lugar y quiénes van.
-                </p>
+            <div class="flex min-w-0 items-center gap-3">
+                <!-- Del alto del título y la bajada juntos. -->
+                <LogoDeLugar :lugar="lugar" class="size-14 rounded-md" />
+                <div class="min-w-0">
+                    <h1
+                        class="flex flex-wrap items-center gap-2 text-xl font-semibold"
+                    >
+                        <span class="min-w-0 break-words">{{
+                            lugar.nombre
+                        }}</span>
+                        <Badge variant="outline">{{
+                            NOMBRE_DEL_TIPO[lugar.tipo]
+                        }}</Badge>
+                    </h1>
+                    <p class="text-sm text-muted-foreground">
+                        Qué se ve en este lugar y quiénes van.
+                    </p>
+                </div>
             </div>
             <div class="flex gap-2">
                 <Button
@@ -390,9 +395,9 @@ const borrar = () => {
             </DialogHeader>
             <div class="flex items-center gap-4">
                 <div
-                    class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted/40"
+                    class="flex size-24 shrink-0 items-center justify-center rounded-md border bg-muted/40 p-1"
                 >
-                    <LogoDeLugar :lugar="lugar" class="size-12" />
+                    <LogoDeLugar :lugar="lugar" class="size-full" />
                 </div>
                 <div class="space-y-1">
                     <div class="flex flex-wrap gap-2">

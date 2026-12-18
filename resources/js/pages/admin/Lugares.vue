@@ -89,24 +89,29 @@ const cuenta = (n: number, uno: string, varios: string) =>
             <li v-for="l in lugares" :key="l.id">
                 <Link
                     :href="LugaresController.show(l.id)"
-                    class="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-accent"
+                    class="flex items-center gap-4 py-2 pr-4 pl-3 hover:bg-accent"
                     :data-test="`lugar-fila-${l.id}`"
                 >
-                    <LogoDeLugar :lugar="l" class="size-8" />
-                    <span class="min-w-0 flex-1 truncate font-medium">{{
-                        l.nombre
-                    }}</span>
-                    <Badge variant="outline">{{
-                        NOMBRE_DEL_TIPO[l.tipo]
-                    }}</Badge>
-                    <span
-                        class="w-full text-xs text-muted-foreground sm:w-auto"
+                    <!-- El logo ocupa todo el alto de la fila, también cuando en el celular baja a dos renglones. -->
+                    <LogoDeLugar :lugar="l" class="size-12 rounded-md" />
+                    <div
+                        class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1"
                     >
-                        {{ cuenta(l.personas, 'persona', 'personas') }} ·
-                        {{ cuenta(l.albums, 'álbum', 'álbumes') }} ·
-                        {{ cuenta(l.playlists, 'playlist', 'playlists') }} ·
-                        {{ cuenta(l.scripts, 'script', 'scripts') }}
-                    </span>
+                        <span class="min-w-0 flex-1 truncate font-medium">{{
+                            l.nombre
+                        }}</span>
+                        <Badge variant="outline">{{
+                            NOMBRE_DEL_TIPO[l.tipo]
+                        }}</Badge>
+                        <span
+                            class="w-full text-xs text-muted-foreground sm:w-auto"
+                        >
+                            {{ cuenta(l.personas, 'persona', 'personas') }} ·
+                            {{ cuenta(l.albums, 'álbum', 'álbumes') }} ·
+                            {{ cuenta(l.playlists, 'playlist', 'playlists') }} ·
+                            {{ cuenta(l.scripts, 'script', 'scripts') }}
+                        </span>
+                    </div>
                 </Link>
             </li>
         </ul>

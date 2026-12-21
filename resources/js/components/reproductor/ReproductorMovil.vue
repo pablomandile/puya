@@ -305,7 +305,7 @@ watch(actual, (a) => !a && (expandido.value = false));
                         class="flex size-11 items-center justify-center rounded-full"
                         :class="
                             repetir !== 'no'
-                                ? 'bg-muted text-primary'
+                                ? 'bg-primary text-primary-foreground'
                                 : 'text-muted-foreground'
                         "
                         :aria-label="textoRepetir"

@@ -164,11 +164,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas));
 
         <Visor class="hidden md:flex" />
 
+        <!-- Prendido, relleno: con un gris apenas distinto no se veía en modo oscuro. -->
         <Button
             size="icon"
-            variant="ghost"
+            :variant="repetir !== 'no' ? 'default' : 'ghost'"
             class="hidden size-9 shrink-0 md:inline-flex"
-            :class="{ 'bg-muted text-primary': repetir !== 'no' }"
             :aria-label="textoRepetir"
             :title="textoRepetir"
             :aria-pressed="repetir !== 'no'"

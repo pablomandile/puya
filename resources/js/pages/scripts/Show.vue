@@ -48,6 +48,7 @@ import type {
 } from '@/types/catalogo';
 
 import type { LugaresDeItem } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 const props = defineProps<{
     lugares: LugaresDeItem;
@@ -191,11 +192,14 @@ const alSoltar = (e: DragEvent) => {
     }
 };
 
-const quitarBloque = (b: BloqueDeScript) => {
+const quitarBloque = async (b: BloqueDeScript) => {
     if (
-        window.confirm(
-            `¿Quitar «${b.titulo}» del script? Se pierden sus comentarios. La playlist no se toca.`,
-        )
+        await confirmar({
+            titulo: `¿Quitar «${b.titulo}» del script?`,
+            mensaje: 'Se pierden sus comentarios. La playlist no se toca.',
+            accion: 'Quitar',
+            peligro: true,
+        })
     ) {
         router.delete(
             ScriptController.quitarBloque.url({
@@ -274,11 +278,14 @@ const renombrar = () => {
     );
 };
 
-const borrar = () => {
+const borrar = async () => {
     if (
-        window.confirm(
-            `¿Borrar el script «${props.script.nombre}»? Las playlists no se tocan.`,
-        )
+        await confirmar({
+            titulo: `¿Borrar el script «${props.script.nombre}»?`,
+            mensaje: 'Las playlists no se tocan.',
+            accion: 'Borrar',
+            peligro: true,
+        })
     ) {
         router.delete(ScriptController.destroy.url(props.script.id));
     }

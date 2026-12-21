@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/composables/useInitials';
 import type { Lugar } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 type Estado = 'pendiente' | 'aprobado' | 'bloqueado';
 
@@ -96,12 +97,15 @@ const cambiarRol = (u: Usuario, lugar: number, rol: Rol) =>
         { preserveScroll: true },
     );
 
-const cambiarSuperadmin = (u: Usuario, superadmin: boolean) => {
+const cambiarSuperadmin = async (u: Usuario, superadmin: boolean) => {
     if (
         superadmin &&
-        !confirm(
-            `¿Hacer superadministrador a ${u.name}? Va a ver y manejar todo: el catálogo, la nube, todos los lugares y todas las cuentas.`,
-        )
+        !(await confirmar({
+            titulo: `¿Hacer superadministrador a ${u.name}?`,
+            mensaje:
+                'Va a ver y manejar todo: el catálogo, la nube, todos los lugares y todas las cuentas.',
+            accion: 'Hacer superadmin',
+        }))
     ) {
         return;
     }
@@ -114,10 +118,19 @@ const cambiarSuperadmin = (u: Usuario, superadmin: boolean) => {
 };
 
 /** El admin de un Centro le revoca el acceso a su Centro (los demás lugares quedan). */
-const sacarDelCentro = (u: Usuario) => {
+const sacarDelCentro = async (u: Usuario) => {
     const centro = props.lugares[0];
 
-    if (!centro || !confirm(`¿Sacar a ${u.name} de ${centro.nombre}?`)) {
+    if (
+        !centro ||
+        !(await confirmar({
+            titulo: `¿Sacar a ${u.name} de ${centro.nombre}?`,
+            mensaje:
+                'Deja de ver lo de este Centro. Sus otros lugares no cambian.',
+            accion: 'Sacar',
+            peligro: true,
+        }))
+    ) {
         return;
     }
 

@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { TipoDeLugar } from '@/types/lugares';
 import { NOMBRE_DEL_TIPO } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 type Opcion = { id: number; nombre: string; detalle: string | null };
 type Pestania = 'albums' | 'carpetas' | 'playlists' | 'scripts' | 'personas';
@@ -219,11 +220,15 @@ const guardarLugar = () =>
         onSuccess: () => (editando.value = false),
     });
 
-const borrar = () => {
+const borrar = async () => {
     if (
-        window.confirm(
-            `¿Borrar «${props.lugar.nombre}»? Sus personas dejan de ver lo que estaba habilitado acá. No se borra ningún álbum, playlist ni script.`,
-        )
+        await confirmar({
+            titulo: `¿Borrar «${props.lugar.nombre}»?`,
+            mensaje:
+                'Sus personas dejan de ver lo que estaba habilitado acá. No se borra ningún álbum, playlist ni script.',
+            accion: 'Borrar',
+            peligro: true,
+        })
     ) {
         router.delete(LugaresController.destroy.url(props.lugar.id));
     }

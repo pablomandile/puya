@@ -35,6 +35,7 @@ import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
 import { duracionLarga } from '@/lib/formato';
 import { show as verPlaylist } from '@/routes/playlists';
 import type { LugaresDeItem } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 /**
  * Una carpeta: «Retiro de enero» con sus sesiones. No se reproduce: es la
@@ -78,11 +79,14 @@ const agregar = (id: number) =>
         },
     );
 
-const sacar = (p: { id: number; nombre: string }) => {
+const sacar = async (p: { id: number; nombre: string }) => {
     if (
-        window.confirm(
-            `¿Sacar «${p.nombre}» de la carpeta? No se borra: queda suelta, y la ven solo su dueño y el superadmin hasta que un admin la habilite.`,
-        )
+        await confirmar({
+            titulo: `¿Sacar «${p.nombre}» de la carpeta?`,
+            mensaje:
+                'No se borra: queda suelta, y la ven solo su dueño y el superadmin hasta que un admin la habilite.',
+            accion: 'Sacar',
+        })
     ) {
         router.delete(
             CarpetaController.sacarPlaylist.url({
@@ -122,11 +126,15 @@ const renombrar = () => {
     );
 };
 
-const borrar = () => {
+const borrar = async () => {
     if (
-        window.confirm(
-            `¿Borrar la carpeta «${props.carpeta.nombre}»? Sus playlists no se borran: quedan sueltas, y las ven solo sus dueños y los admins hasta que un admin las habilite.`,
-        )
+        await confirmar({
+            titulo: `¿Borrar la carpeta «${props.carpeta.nombre}»?`,
+            mensaje:
+                'Sus playlists no se borran: quedan sueltas, y las ven solo sus dueños y el superadmin hasta que un admin las habilite.',
+            accion: 'Borrar',
+            peligro: true,
+        })
     ) {
         router.delete(CarpetaController.destroy.url(props.carpeta.id));
     }

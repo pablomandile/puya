@@ -40,6 +40,7 @@ import { duracion, duracionLarga } from '@/lib/formato';
 import { inicio } from '@/routes';
 import type { AlbumDetalle, FilaCancion, PistaDetalle } from '@/types/catalogo';
 import type { LugaresDeItem } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 const props = defineProps<{
     album: AlbumDetalle;
@@ -89,12 +90,20 @@ const verInformacion = (p: PistaDetalle) => {
 
 const editarAbierto = ref(false);
 
-const borrarAlbum = () => {
-    const aviso = props.album.nube
-        ? `¿Quitar «${props.album.titulo}» de la biblioteca? Se borran las copias del servidor; en ${props.album.nube} queda intacto.`
-        : `¿Borrar «${props.album.titulo}» con sus ${props.pistas.length} pistas? Se borran también los archivos y no hay vuelta atrás.`;
+const borrarAlbum = async () => {
+    const opciones = props.album.nube
+        ? {
+              titulo: `¿Quitar «${props.album.titulo}» de la biblioteca?`,
+              mensaje: `Se borran las copias del servidor; en ${props.album.nube} queda intacto.`,
+              accion: 'Quitar',
+          }
+        : {
+              titulo: `¿Borrar «${props.album.titulo}» con sus ${props.pistas.length} pistas?`,
+              mensaje: 'Se borran también los archivos y no hay vuelta atrás.',
+              accion: 'Borrar',
+          };
 
-    if (window.confirm(aviso)) {
+    if (await confirmar({ ...opciones, peligro: true })) {
         router.delete(AlbumController.destroy.url(props.album.id));
     }
 };
@@ -318,11 +327,14 @@ const descargarAlbum = async () => {
     window.location.href = AudioController.descargarAlbum.url(props.album.id);
 };
 
-const liberar = () => {
+const liberar = async () => {
     if (
-        window.confirm(
-            `¿Liberar del servidor las ${enElServerConCopia.value.length} pistas de este álbum? Siguen en la nube y en la biblioteca; se vuelven a traer cuando alguien las escuche.`,
-        )
+        await confirmar({
+            titulo: `¿Liberar del servidor las ${enElServerConCopia.value.length} pistas de este álbum?`,
+            mensaje:
+                'Siguen en la nube y en la biblioteca; se vuelven a traer cuando alguien las escuche.',
+            accion: 'Liberar',
+        })
     ) {
         router.post(
             AlbumController.liberar.url(props.album.id),
@@ -350,8 +362,15 @@ const leerTags = async () => {
     }
 };
 
-const borrarPista = (p: PistaDetalle) => {
-    if (window.confirm(`¿Borrar «${p.titulo}»? Se borra también el archivo.`)) {
+const borrarPista = async (p: PistaDetalle) => {
+    if (
+        await confirmar({
+            titulo: `¿Borrar «${p.titulo}»?`,
+            mensaje: 'Se borra también el archivo.',
+            accion: 'Borrar',
+            peligro: true,
+        })
+    ) {
         router.delete(PistaController.destroy.url(p.id), {
             preserveScroll: true,
         });

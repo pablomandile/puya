@@ -13,6 +13,7 @@ import SubirController from '@/actions/App/Http/Controllers/Admin/SubirControlle
 import { Button } from '@/components/ui/button';
 import { tamanio, uuid } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
+import { confirmar } from '@/composables/useConfirmar';
 
 defineOptions({
     layout: {
@@ -234,13 +235,35 @@ const avisarAntesDeSalir = (e: BeforeUnloadEvent) => {
 
 window.addEventListener('beforeunload', avisarAntesDeSalir);
 
+/*
+ * Irse a otra página de la app a mitad de la subida: se frena la visita, se
+ * pregunta con el modal y, si dice que sí, se repite la misma visita.
+ */
+let salirIgual = false;
+
 const quitarAvisoDeNavegacion = router.on('before', (e) => {
-    if (
-        trabajando.value &&
-        !window.confirm('Todavía se están subiendo archivos. ¿Salir igual?')
-    ) {
-        e.preventDefault();
+    if (!trabajando.value || salirIgual) {
+        return;
     }
+
+    e.preventDefault();
+    const visita = e.detail.visit;
+
+    void confirmar({
+        titulo: '¿Salir igual?',
+        mensaje:
+            'Todavía se están subiendo archivos: los que falten no se suben.',
+        accion: 'Salir',
+        peligro: true,
+    }).then((ok) => {
+        if (ok) {
+            salirIgual = true;
+            router.visit(visita.url, {
+                method: visita.method,
+                data: visita.data,
+            });
+        }
+    });
 });
 
 onBeforeUnmount(() => {

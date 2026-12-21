@@ -6,6 +6,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { confirmar } from '@/composables/useConfirmar';
 
 type Fuente = {
     id: number;
@@ -40,12 +41,17 @@ const agregar = () =>
 const probar = (f: Fuente) =>
     router.post(NubeController.probar.url(f.id), {}, { preserveScroll: true });
 
-const quitar = (f: Fuente) => {
-    const aviso = f.albums
-        ? `¿Quitar «${f.nombre}»? Sus ${f.albums} álbumes salen de la biblioteca y se borran sus copias en el servidor. En la nube no se borra nada.`
-        : `¿Quitar «${f.nombre}»?`;
-
-    if (window.confirm(aviso)) {
+const quitar = async (f: Fuente) => {
+    if (
+        await confirmar({
+            titulo: `¿Quitar «${f.nombre}»?`,
+            mensaje: f.albums
+                ? `Sus ${f.albums} álbumes salen de la biblioteca y se borran sus copias en el servidor. En la nube no se borra nada.`
+                : 'En la nube no se borra nada.',
+            accion: 'Quitar',
+            peligro: true,
+        })
+    ) {
         router.delete(NubeController.destroy.url(f.id), {
             preserveScroll: true,
         });

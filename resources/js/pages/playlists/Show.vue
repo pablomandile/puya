@@ -70,6 +70,7 @@ import type {
     TemaDePlaylist,
 } from '@/types/catalogo';
 import type { LugaresDeItem } from '@/types/lugares';
+import { confirmar } from '@/composables/useConfirmar';
 
 const props = defineProps<{
     playlist: PlaylistDetalle;
@@ -449,11 +450,14 @@ const guardar = () => {
     });
 };
 
-const borrar = () => {
+const borrar = async () => {
     if (
-        window.confirm(
-            `¿Borrar la playlist «${props.playlist.nombre}»? Los temas siguen en la biblioteca.`,
-        )
+        await confirmar({
+            titulo: `¿Borrar la playlist «${props.playlist.nombre}»?`,
+            mensaje: 'Los temas siguen en la biblioteca.',
+            accion: 'Borrar',
+            peligro: true,
+        })
     ) {
         router.delete(PlaylistController.destroy.url(props.playlist.id));
     }
@@ -483,14 +487,17 @@ const moverACarpeta = (id: number) =>
         recargarCarpeta,
     );
 
-const sacarDeCarpeta = () => {
+const sacarDeCarpeta = async () => {
     const carpeta = props.playlist.carpeta;
 
     if (
         carpeta &&
-        window.confirm(
-            `¿Sacar «${props.playlist.nombre}» de «${carpeta.nombre}»? Queda suelta, y la ven solo su dueño y los admins hasta que un admin la habilite.`,
-        )
+        (await confirmar({
+            titulo: `¿Sacar «${props.playlist.nombre}» de «${carpeta.nombre}»?`,
+            mensaje:
+                'Queda suelta, y la ven solo su dueño y el superadmin hasta que un admin la habilite.',
+            accion: 'Sacar',
+        }))
     ) {
         router.delete(
             CarpetaController.sacarPlaylist.url({

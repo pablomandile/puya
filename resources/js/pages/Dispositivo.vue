@@ -10,6 +10,7 @@ import type { FichaGuardada } from '@/composables/useOffline';
 import { useReproductor } from '@/composables/useReproductor';
 import { duracion, tamanio } from '@/lib/formato';
 import { show as verAlbum } from '@/routes/albums';
+import { confirmar } from '@/composables/useConfirmar';
 
 /**
  * Lo guardado en este dispositivo (sólo admins). No le pide nada al servidor:
@@ -85,9 +86,13 @@ const reproducirAlbum = (a: AlbumGuardado, desde = 0) => {
 
 const quitarAlbum = async (a: AlbumGuardado) => {
     if (
-        !window.confirm(
-            `¿Quitar «${a.titulo}» de este dispositivo? Sigue en la biblioteca; sólo deja de estar disponible sin conexión.`,
-        )
+        !(await confirmar({
+            titulo: `¿Quitar «${a.titulo}» de este dispositivo?`,
+            mensaje:
+                'Sigue en la biblioteca; sólo deja de estar disponible sin conexión.',
+            accion: 'Quitar',
+            peligro: true,
+        }))
     ) {
         return;
     }

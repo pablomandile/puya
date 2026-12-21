@@ -6,6 +6,7 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import BarraSuperior from '@/components/BarraSuperior.vue';
 import BloqueoDePantalla from '@/components/BloqueoDePantalla.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import Confirmar from '@/components/Confirmar.vue';
 import NuevaPlaylist from '@/components/playlists/NuevaPlaylist.vue';
 import AvisoInstalar from '@/components/pwa/AvisoInstalar.vue';
 import AyudaInstalar from '@/components/pwa/AyudaInstalar.vue';
@@ -89,6 +90,7 @@ const esCompu = useMediaQuery('(min-width: 768px)');
         <NuevaPlaylist />
         <NuevoScript />
         <ConfirmarAgregar />
+        <Confirmar />
         <AyudaInstalar />
         <BloqueoDePantalla />
         <Toaster

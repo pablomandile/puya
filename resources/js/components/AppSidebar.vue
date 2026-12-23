@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Cloud,
     Disc3,
+    History,
     MapPin,
     MicVocal,
     Music,
@@ -11,6 +12,7 @@ import {
     Users,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
+import ActividadController from '@/actions/App/Http/Controllers/Admin/ActividadController';
 import LugaresController from '@/actions/App/Http/Controllers/Admin/LugaresController';
 import NubeController from '@/actions/App/Http/Controllers/Admin/NubeController';
 import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
@@ -117,6 +119,11 @@ const administracion = computed<NavItem[]>(() => {
             href: LugaresController.index(),
             icon: MapPin,
             isActive: isCurrentOrParentUrl('/admin/lugares'),
+        });
+        items.push({
+            title: 'Actividad',
+            href: ActividadController.index(),
+            icon: History,
         });
     } else if (usuario.esAdmin && usuario.lugarActual) {
         items.push({

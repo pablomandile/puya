@@ -13,12 +13,22 @@ import type { ResumenPlaylist } from '@/types/catalogo';
  */
 const TIPO = 'application/x-puya-temas';
 
-/** Lo que se arrastra: unos temas (en orden) o un álbum entero. */
+/**
+ * Lo que se arrastra o se agrega: unos temas (en orden), un álbum entero, o
+ * filas de una playlist (`items`), que se copian tal cual con sus pausas y
+ * partes.
+ */
 export type CargaDeTemas =
     | {
           pistas: number[];
           /** Los títulos, para el modal. */
           titulos: string[];
+      }
+    | {
+          items: number[];
+          titulos: string[];
+          /** Cuántas de esas filas son pausas (para «3 temas y 1 pausa»). */
+          pausas: number;
       }
     | {
           album: number;

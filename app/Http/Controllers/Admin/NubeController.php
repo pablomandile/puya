@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Fuente;
 use App\Models\User;
@@ -45,6 +46,7 @@ class NubeController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $fuente = Fuente::create($this->validar($request));
+        Actividad::registrar($this->usuario($request), $fuente, 'Agregó la nube');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se agregó «{$fuente->nombre}». Probá la conexión antes de importar."]);
 
@@ -54,6 +56,9 @@ class NubeController extends Controller
     public function update(Request $request, Fuente $fuente): RedirectResponse
     {
         $fuente->update($this->validar($request));
+        if ($fuente->wasChanged()) {
+            Actividad::registrar($this->usuario($request), $fuente, 'Cambió los datos de la nube');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Nube actualizada.']);
 
@@ -61,9 +66,10 @@ class NubeController extends Controller
     }
 
     /** Saca de la biblioteca sus álbumes y las copias en el servidor. La nube no se toca. */
-    public function destroy(Fuente $fuente): RedirectResponse
+    public function destroy(Request $request, Fuente $fuente): RedirectResponse
     {
         $albums = $fuente->albums()->count();
+        Actividad::registrar($this->usuario($request), $fuente, $albums ? "Quitó la nube y sus {$albums} álbumes de la biblioteca" : 'Quitó la nube');
         $fuente->delete();
 
         Inertia::flash('toast', [
@@ -148,6 +154,10 @@ class NubeController extends Controller
             (string) ($datos['carpeta'] ?? ''),
             $admin,
         );
+
+        if ($nuevas > 0) {
+            Actividad::registrar($admin, $album, "Importó {$nuevas} ".($nuevas === 1 ? 'pista' : 'pistas')." de la nube «{$fuente->nombre}»");
+        }
 
         return response()->json([
             'album' => ['id' => $album->id, 'titulo' => $album->titulo],

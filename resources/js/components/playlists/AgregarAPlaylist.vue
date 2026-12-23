@@ -21,6 +21,9 @@ import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
  *
  * Con `titulos` (la barra de selección del celular), antes de agregar pregunta
  * con el mismo modal que al arrastrar; `alTerminar` avisa cuando se agregaron.
+ *
+ * Con `items` (filas elegidas de una playlist) se copian esas filas tal cual,
+ * con sus pausas y partes, en vez de `pistas`.
  */
 const props = withDefaults(
     defineProps<{
@@ -29,9 +32,18 @@ const props = withDefaults(
         que: string;
         conTexto?: boolean;
         titulos?: string[];
+        items?: number[];
+        /** Cuántos de los `items` son pausas. */
+        pausas?: number;
         alTerminar?: () => void;
     }>(),
-    { conTexto: false, titulos: undefined, alTerminar: undefined },
+    {
+        conTexto: false,
+        titulos: undefined,
+        items: undefined,
+        pausas: 0,
+        alTerminar: undefined,
+    },
 );
 
 const page = usePage();
@@ -43,7 +55,7 @@ const { abrir: abrirNueva } = useNuevaPlaylist();
 const { pedirConfirmacion } = useArrastrarAPlaylist();
 
 const nueva = () => {
-    abrirNueva(props.pistas);
+    abrirNueva(props.pistas, props.items ?? [], props.pausas);
     props.alTerminar?.();
 };
 
@@ -51,7 +63,13 @@ const agregar = (p: { id: number; nombre: string }) => {
     if (props.titulos) {
         pedirConfirmacion(
             { id: p.id, nombre: p.nombre },
-            { pistas: props.pistas, titulos: props.titulos },
+            props.items
+                ? {
+                      items: props.items,
+                      titulos: props.titulos,
+                      pausas: props.pausas,
+                  }
+                : { pistas: props.pistas, titulos: props.titulos },
             props.alTerminar,
         );
 
@@ -60,7 +78,7 @@ const agregar = (p: { id: number; nombre: string }) => {
 
     router.post(
         PlaylistController.agregar.url(p.id),
-        { pistas: props.pistas },
+        props.items ? { items: props.items } : { pistas: props.pistas },
         /*
          * Sólo se refresca la lista de playlists (y llega el aviso): recargar
          * la página entera devolvería Canciones a la primera tanda.

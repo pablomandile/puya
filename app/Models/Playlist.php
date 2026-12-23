@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\SeHabilitaEnLugares;
 use Carbon\CarbonImmutable;
+use Closure;
 use Database\Factories\PlaylistFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -90,6 +91,216 @@ class Playlist extends Model
         return $this->hasMany(PlaylistItem::class)->orderBy('posicion')->orderBy('id');
     }
 
+    /**
+     * El historial, para deshacer y rehacer.
+     *
+     * @return HasMany<PlaylistCambio, $this>
+     */
+    public function cambios(): HasMany
+    {
+        return $this->hasMany(PlaylistCambio::class);
+    }
+
+    /** Cuántos cambios se pueden deshacer, como mucho. Los más viejos se olvidan. */
+    public const CAMBIOS_QUE_SE_RECUERDAN = 50;
+
+    /** Los campos de un ítem que guarda la foto del historial (además del id). */
+    private const CAMPOS_DE_UN_ITEM = ['pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion'];
+
+    /**
+     * Hace `$cambio` y lo anota en el historial (para deshacerlo) y en el
+     * registro de actividad. Si al final la playlist quedó igual (ordenar sin
+     * mover nada), no anota nada. Un cambio nuevo borra lo que se podía rehacer.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $cambio
+     * @return T
+     */
+    public function cambiar(User $quien, string $descripcion, Closure $cambio): mixed
+    {
+        return DB::transaction(function () use ($quien, $descripcion, $cambio) {
+            // De a uno: dos cambios a la vez sobre la misma playlist se ordenan acá.
+            self::query()->whereKey($this->id)->lockForUpdate()->value('id');
+
+            $antes = $this->estado();
+            $resultado = $cambio();
+            $despues = $this->estado();
+
+            if ($antes === $despues) {
+                return $resultado;
+            }
+
+            $this->cambios()->where('deshecho', true)->delete();
+            $this->cambios()->create([
+                'user_id' => $quien->id,
+                'descripcion' => mb_substr($descripcion, 0, 255),
+                'antes' => $antes,
+                'despues' => $despues,
+            ]);
+
+            $limite = $this->cambios()->orderByDesc('id')->skip(self::CAMBIOS_QUE_SE_RECUERDAN)->value('id');
+            if ($limite !== null) {
+                $this->cambios()->where('id', '<=', $limite)->delete();
+            }
+
+            Actividad::registrar($quien, $this, $descripcion);
+
+            return $resultado;
+        });
+    }
+
+    /** El último cambio, el que deshace «Deshacer». */
+    public function paraDeshacer(): ?PlaylistCambio
+    {
+        return $this->cambios()->with('user:id,name')->where('deshecho', false)->orderByDesc('id')->first();
+    }
+
+    /** El primer cambio deshecho, el que vuelve a hacer «Rehacer». */
+    public function paraRehacer(): ?PlaylistCambio
+    {
+        return $this->cambios()->with('user:id,name')->where('deshecho', true)->orderBy('id')->first();
+    }
+
+    /**
+     * Deshace el cambio `$id` (que tiene que ser el último): la playlist vuelve
+     * a como estaba antes. Null si ya no es el último (alguien la cambió).
+     */
+    public function deshacer(User $quien, int $id): ?PlaylistCambio
+    {
+        return DB::transaction(function () use ($quien, $id) {
+            self::query()->whereKey($this->id)->lockForUpdate()->value('id');
+
+            $cambio = $this->paraDeshacer();
+            if ($cambio === null || $cambio->id !== $id) {
+                return null;
+            }
+
+            $this->restaurar($cambio->antes);
+            $cambio->update(['deshecho' => true]);
+            Actividad::registrar($quien, $this, "Deshizo «{$cambio->descripcion}»");
+
+            return $cambio;
+        });
+    }
+
+    /** Vuelve a hacer el cambio deshecho `$id`. Null si ya no es el que sigue. */
+    public function rehacer(User $quien, int $id): ?PlaylistCambio
+    {
+        return DB::transaction(function () use ($quien, $id) {
+            self::query()->whereKey($this->id)->lockForUpdate()->value('id');
+
+            $cambio = $this->paraRehacer();
+            if ($cambio === null || $cambio->id !== $id) {
+                return null;
+            }
+
+            $this->restaurar($cambio->despues);
+            $cambio->update(['deshecho' => false]);
+            Actividad::registrar($quien, $this, "Rehízo «{$cambio->descripcion}»");
+
+            return $cambio;
+        });
+    }
+
+    /**
+     * Una foto de la playlist: nombre, descripción, los ítems en orden y quién
+     * tiene desmarcado cada uno (para que un tema quitado vuelva como estaba).
+     *
+     * @return array{nombre: string, descripcion: string|null, items: list<array{id: int, pista_id: int|null, desde_seg: int|null, hasta_seg: int|null, pausa_seg: int|null, pausa_nota: string|null, posicion: int}>, desmarcados: list<array{0: int, 1: int}>}
+     */
+    public function estado(): array
+    {
+        $playlist = self::query()->whereKey($this->id)->firstOrFail(['nombre', 'descripcion']);
+
+        $items = array_values($this->items()->get(['id', ...self::CAMPOS_DE_UN_ITEM])->map(fn (PlaylistItem $i) => [
+            'id' => $i->id,
+            'pista_id' => $i->pista_id === null ? null : (int) $i->pista_id,
+            'desde_seg' => $i->desde_seg,
+            'hasta_seg' => $i->hasta_seg,
+            'pausa_seg' => $i->pausa_seg,
+            'pausa_nota' => $i->pausa_nota,
+            'posicion' => $i->posicion,
+        ])->all());
+
+        $desmarcados = array_values(DB::table('items_desmarcados')
+            ->whereIn('playlist_item_id', array_column($items, 'id'))
+            ->orderBy('playlist_item_id')->orderBy('user_id')
+            ->get(['user_id', 'playlist_item_id'])
+            ->map(fn (object $d) => [(int) $d->user_id, (int) $d->playlist_item_id])
+            ->all());
+
+        return [
+            'nombre' => $playlist->nombre,
+            'descripcion' => $playlist->descripcion,
+            'items' => $items,
+            'desmarcados' => $desmarcados,
+        ];
+    }
+
+    /**
+     * Deja la playlist como dice `$estado` (una foto de estado()). Los ítems
+     * que siguen están se actualizan; los que se habían quitado vuelven con su
+     * mismo id (y desmarcados para quien los tenía así); los que sobran se
+     * quitan. Un tema cuyo álbum se borró del catálogo no puede volver.
+     *
+     * @param  array<string, mixed>  $estado
+     */
+    private function restaurar(array $estado): void
+    {
+        /** @var list<array<string, mixed>> $filas */
+        $filas = $estado['items'];
+        $ids = array_map(fn (array $f) => (int) $f['id'], $filas);
+
+        PlaylistItem::query()->where('playlist_id', $this->id)->whereNotIn('id', $ids)->delete();
+
+        $existentes = PlaylistItem::query()->whereKey($ids)->get()->keyBy('id');
+        $pistas = Pista::query()
+            ->whereKey(array_values(array_filter(array_column($filas, 'pista_id'))))
+            ->pluck('id')->flip();
+
+        $ahora = now();
+        $vuelven = [];
+
+        foreach ($filas as $fila) {
+            $datos = array_intersect_key($fila, array_flip(self::CAMPOS_DE_UN_ITEM));
+
+            if ($fila['pista_id'] !== null && ! isset($pistas[$fila['pista_id']])) {
+                continue;
+            }
+
+            $existente = $existentes[$fila['id']] ?? null;
+
+            if ($existente !== null && (int) $existente->playlist_id === $this->id) {
+                $existente->fill($datos);
+                if ($existente->isDirty()) {
+                    $existente->save();
+                }
+            } elseif ($existente === null) {
+                PlaylistItem::query()->insert([
+                    'id' => $fila['id'],
+                    'playlist_id' => $this->id,
+                    ...$datos,
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ]);
+                $vuelven[(int) $fila['id']] = true;
+            }
+        }
+
+        /** @var list<array{0: int, 1: int}> $desmarcados */
+        $desmarcados = array_values(array_filter($estado['desmarcados'], fn (array $d) => isset($vuelven[$d[1]])));
+        $usuarios = User::query()->whereKey(array_unique(array_column($desmarcados, 0)))->pluck('id')->flip();
+
+        DB::table('items_desmarcados')->insertOrIgnore(array_values(array_map(
+            fn (array $d) => ['user_id' => $d[0], 'playlist_item_id' => $d[1], 'created_at' => $ahora],
+            array_filter($desmarcados, fn (array $d) => isset($usuarios[$d[0]])),
+        )));
+
+        $this->forceFill(['nombre' => $estado['nombre'], 'descripcion' => $estado['descripcion']])->save();
+        $this->touch();
+    }
+
     /** Su dueño, el superadmin, o un editor o admin del lugar donde se ve. */
     /**
      * Una copia para $usuario, que queda como dueño: los mismos temas en el
@@ -170,18 +381,57 @@ class Playlist extends Model
     {
         $posicion = (int) $this->items()->max('posicion');
         $ahora = now();
+        $filas = [];
 
-        PlaylistItem::query()->insert(array_map(fn (int $pista) => [
-            'playlist_id' => $this->id,
-            'pista_id' => $pista,
-            'posicion' => ++$posicion,
-            'created_at' => $ahora,
-            'updated_at' => $ahora,
-        ], $pistas));
+        // Con un foreach y no con fn(): la flecha copia $posicion y todas
+        // quedarían con la misma.
+        foreach ($pistas as $pista) {
+            $filas[] = [
+                'playlist_id' => $this->id,
+                'pista_id' => $pista,
+                'posicion' => ++$posicion,
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ];
+        }
+
+        PlaylistItem::query()->insert($filas);
 
         $this->touch();
 
         return count($pistas);
+    }
+
+    /**
+     * Copia al final ítems de otra playlist (o de ésta), en el orden dado y
+     * tal cual: un tema entero, una parte con su tramo, o una pausa con su
+     * nota. Devuelve cuántos temas y cuántas pausas.
+     *
+     * @param  iterable<PlaylistItem>  $items
+     * @return array{temas: int, pausas: int}
+     */
+    public function copiarItems(iterable $items): array
+    {
+        $posicion = (int) $this->items()->max('posicion');
+        $ahora = now();
+        $filas = [];
+        $cuenta = ['temas' => 0, 'pausas' => 0];
+
+        foreach ($items as $item) {
+            $filas[] = [
+                ...$item->only(['pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota']),
+                'playlist_id' => $this->id,
+                'posicion' => ++$posicion,
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ];
+            $cuenta[$item->esPausa() ? 'pausas' : 'temas']++;
+        }
+
+        PlaylistItem::query()->insert($filas);
+        $this->touch();
+
+        return $cuenta;
     }
 
     /**

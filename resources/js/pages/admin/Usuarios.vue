@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
+import ActividadController from '@/actions/App/Http/Controllers/Admin/ActividadController';
 import UsuariosController from '@/actions/App/Http/Controllers/Admin/UsuariosController';
 import LogoDeLugar from '@/components/lugares/LogoDeLugar.vue';
 import LugaresDeUsuario from '@/components/lugares/LugaresDeUsuario.vue';
@@ -315,6 +316,23 @@ const fecha = (iso: string | null) =>
                                 ? 'Quitar superadmin'
                                 : 'Hacer superadmin'
                         }}
+                    </Button>
+                    <Button
+                        v-if="esSuperadmin && u.estado !== 'pendiente'"
+                        size="sm"
+                        variant="ghost"
+                        as-child
+                    >
+                        <Link
+                            :href="
+                                ActividadController.index({
+                                    query: { usuario: u.id },
+                                })
+                            "
+                            :data-test="`actividad-de-${u.id}`"
+                        >
+                            Actividad
+                        </Link>
                     </Button>
                 </div>
 

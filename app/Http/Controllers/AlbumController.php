@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Catalogo\NormalizarImagen;
 use App\Lugares\LugaresDeItem;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Pista;
 use Illuminate\Http\RedirectResponse;
@@ -95,7 +96,16 @@ class AlbumController extends Controller
         $album->fill($datos);
         // Si un admin lo guardó, ya lo miró.
         $album->revisar = false;
+        $cambios = array_keys($album->getDirty());
         $album->save();
+
+        $que = array_values(array_intersect_key(
+            ['titulo' => 'el título', 'interprete' => 'el intérprete', 'anio' => 'el año', 'genero' => 'el género'],
+            array_flip($cambios),
+        ));
+        if ($que !== []) {
+            Actividad::registrar($this->usuario($request), $album, 'Corrigió '.self::enumerar($que));
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Álbum actualizado.']);
 
@@ -115,6 +125,7 @@ class AlbumController extends Controller
 
         $titulo = $album->titulo;
         $deLaNube = $album->esDeLaNube();
+        Actividad::registrar($usuario, $album, $deLaNube ? 'Lo quitó de la biblioteca (en la nube quedó)' : 'Borró el álbum');
         $album->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $deLaNube
@@ -128,7 +139,7 @@ class AlbumController extends Controller
      * Borra del servidor las copias de lo que está en la nube. El álbum sigue en
      * la biblioteca y vuelve a traerse cuando alguien le da play.
      */
-    public function liberar(Album $album): RedirectResponse
+    public function liberar(Request $request, Album $album): RedirectResponse
     {
         $liberadas = 0;
 
@@ -141,6 +152,10 @@ class AlbumController extends Controller
             $pista->forceFill(['en_server' => false])->save();
         }
 
+        if ($liberadas > 0) {
+            Actividad::registrar($this->usuario($request), $album, "Liberó {$liberadas} ".($liberadas === 1 ? 'pista' : 'pistas').' del servidor');
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => $liberadas
             ? "Se liberaron {$liberadas} ".($liberadas === 1 ? 'pista' : 'pistas').' del servidor. Siguen en la nube.'
             : 'No había nada de este álbum en el servidor.']);
@@ -151,6 +166,18 @@ class AlbumController extends Controller
     /**
      * La carátula. Fuera del docroot como el audio: la biblioteca es privada.
      */
+    /**
+     * «el título», «el título y el año», «el título, el año y el género».
+     *
+     * @param  list<string>  $cosas
+     */
+    private static function enumerar(array $cosas): string
+    {
+        $ultima = array_pop($cosas);
+
+        return $cosas === [] ? (string) $ultima : implode(', ', $cosas)." y {$ultima}";
+    }
+
     public function portada(Request $request, Album $album): BinaryFileResponse
     {
         $this->soloSiLoPuedeVer($album->esVisiblePara($this->usuario($request)));
@@ -198,6 +225,7 @@ class AlbumController extends Controller
         ]);
         // Aunque la ruta sea la misma, la fecha cambia el ?v= de la URL.
         $album->touch();
+        Actividad::registrar($this->usuario($request), $album, 'Cambió la carátula');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Carátula actualizada.']);
 

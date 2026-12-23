@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Lugares\Habilitar;
 use App\Lugares\LugaresDeItem;
+use App\Models\Actividad;
 use App\Models\Carpeta;
 use App\Models\Playlist;
 use App\Models\PlaylistItem;
@@ -70,6 +71,7 @@ class CarpetaController extends Controller
 
         $usuario = $this->usuario($request);
         $carpeta = $usuario->carpetas()->create(['nombre' => $datos['nombre']]);
+        Actividad::registrar($usuario, $carpeta, 'Creó la carpeta');
 
         $privada = $usuario->esAdmin() ? '' : ' La ven solo vos y el superadmin, hasta que un admin la habilite.';
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la carpeta «{$carpeta->nombre}».".$privada]);
@@ -81,9 +83,15 @@ class CarpetaController extends Controller
     {
         $this->soloQuienLaEdita($request, $carpeta);
 
-        $carpeta->update($request->validate([
+        $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
-        ]));
+        ]);
+
+        if ($datos['nombre'] !== $carpeta->nombre) {
+            Actividad::registrar($this->usuario($request), $carpeta, "Le cambió el nombre a «{$datos['nombre']}»");
+        }
+
+        $carpeta->update($datos);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Se guardó la carpeta.']);
 
@@ -95,6 +103,7 @@ class CarpetaController extends Controller
         $this->soloQuienLaEdita($request, $carpeta);
 
         $n = $carpeta->playlists()->count();
+        Actividad::registrar($this->usuario($request), $carpeta, $n === 0 ? 'Borró la carpeta' : "Borró la carpeta (sus {$n} playlists quedaron sueltas)");
         $carpeta->delete();
 
         $quedan = match ($n) {
@@ -129,6 +138,7 @@ class CarpetaController extends Controller
         }
 
         $sumados = $habilitar->ponerEnCarpeta($playlist, $carpeta, soloEn: $usuario->lugaresQueAdministra());
+        Actividad::registrar($usuario, $playlist, "La puso en la carpeta «{$carpeta->nombre}»");
 
         $tambien = match ($sumados) {
             0 => '',
@@ -148,6 +158,7 @@ class CarpetaController extends Controller
         abort_unless($playlist->laPuedeEditar($this->usuario($request)), 403);
 
         $habilitar->sacarDeCarpeta($playlist);
+        Actividad::registrar($this->usuario($request), $playlist, "La sacó de la carpeta «{$carpeta->nombre}»");
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "«{$playlist->nombre}» salió de «{$carpeta->nombre}». La ven solo su dueño y el superadmin, hasta que un admin la habilite."]);
 

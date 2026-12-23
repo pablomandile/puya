@@ -18,11 +18,18 @@ import {
     Pencil,
     Play,
     Plus,
+    Redo2,
     Scissors,
     Trash2,
+    Undo2,
     X,
 } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
+import {
+    useElementSize,
+    useEventListener,
+    useLocalStorage,
+    useMediaQuery,
+} from '@vueuse/core';
 import Sortable from 'sortablejs';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -35,6 +42,7 @@ import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
 import EditorDePausa from '@/components/playlists/EditorDePausa.vue';
 import EditorDeTramo from '@/components/playlists/EditorDeTramo.vue';
 import { Button } from '@/components/ui/button';
+import BarraDeSeleccion from '@/components/catalogo/BarraDeSeleccion.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -59,6 +67,7 @@ import { useScripts } from '@/composables/useScripts';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { pedirJson } from '@/lib/http';
+import { useSeleccion } from '@/composables/useSeleccion';
 import { textoDePausa } from '@/lib/pausa';
 import { interpretes } from '@/routes';
 import { show as verAlbum } from '@/routes/albums';
@@ -73,14 +82,134 @@ import type {
 import type { LugaresDeItem } from '@/types/lugares';
 import { confirmar } from '@/composables/useConfirmar';
 
+/** Un cambio del historial: lo que deshace (o rehace) el botón. */
+type CambioDeHistorial = {
+    id: number;
+    descripcion: string;
+    autor: string | null;
+    cuando: string | null;
+};
+
 const props = defineProps<{
     playlist: PlaylistDetalle;
     items: FilaDePlaylist[];
     lugares: LugaresDeItem;
+    /** Deshacer y rehacer: null si quien mira no la edita. */
+    historial: {
+        deshacer: CambioDeHistorial | null;
+        rehacer: CambioDeHistorial | null;
+    } | null;
 }>();
+
+/*
+ * Deshacer y rehacer: cada cambio (agregar, quitar, mover, dividir, una
+ * pausa, el nombre…) queda en el historial de la playlist, que es uno solo
+ * para todos los que la editan. Con los botones o con Ctrl+Z / Ctrl+Shift+Z
+ * (o Ctrl+Y). Se manda el id del cambio: si alguien la tocó en el medio, el
+ * servidor no deshace algo que no es lo que se ve en el botón.
+ */
+const moviendoHistorial = ref(false);
+
+const hace = (iso: string | null) => {
+    if (!iso) {
+        return '';
+    }
+
+    const minutos = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+
+    if (minutos < 1) {
+        return 'recién';
+    }
+
+    if (minutos < 60) {
+        return `hace ${minutos} min`;
+    }
+
+    const horas = Math.round(minutos / 60);
+
+    if (horas < 24) {
+        return horas === 1 ? 'hace una hora' : `hace ${horas} horas`;
+    }
+
+    return new Date(iso).toLocaleDateString('es-AR', {
+        day: 'numeric',
+        month: 'short',
+    });
+};
+
+const tituloDeHistorial = (que: string, c: CambioDeHistorial | null) =>
+    c
+        ? `${que}: ${c.descripcion} (${[c.autor, hace(c.cuando)].filter(Boolean).join(', ')})`
+        : `No hay nada para ${que.toLowerCase()}`;
+
+const moverHistorial = (hacia: 'deshacer' | 'rehacer') => {
+    const cambio = props.historial?.[hacia];
+
+    if (!cambio || moviendoHistorial.value) {
+        return;
+    }
+
+    router.post(
+        hacia === 'deshacer'
+            ? PlaylistController.deshacer.url(props.playlist.id)
+            : PlaylistController.rehacer.url(props.playlist.id),
+        { cambio: cambio.id },
+        {
+            preserveScroll: true,
+            onStart: () => (moviendoHistorial.value = true),
+            onFinish: () => (moviendoHistorial.value = false),
+            onError: (e) => toast.error(e.cambio ?? 'No se pudo.'),
+        },
+    );
+};
+
+useEventListener(document, 'keydown', (e: KeyboardEvent) => {
+    if (!props.historial || !(e.ctrlKey || e.metaKey) || e.altKey) {
+        return;
+    }
+
+    const tecla = e.key.toLowerCase();
+    const hacia =
+        tecla === 'z'
+            ? e.shiftKey
+                ? 'rehacer'
+                : 'deshacer'
+            : tecla === 'y' && !e.shiftKey
+              ? 'rehacer'
+              : null;
+
+    if (!hacia) {
+        return;
+    }
+
+    // Escribiendo en un campo, Ctrl+Z es del campo. Con un modal abierto, también.
+    const donde = e.target as HTMLElement | null;
+
+    if (
+        donde?.closest('input, textarea, select, [contenteditable="true"]') ||
+        document.querySelector('[role="dialog"], [role="alertdialog"]')
+    ) {
+        return;
+    }
+
+    e.preventDefault();
+    moverHistorial(hacia);
+});
 
 /** «Armar script»: un script nuevo con el nombre y el contenido de esta playlist. Lo puede hacer cualquiera. */
 const { armarDesdePlaylist } = useScripts();
+
+/*
+ * «Fijar encabezado»: la portada, el título, los botones y los títulos de las
+ * columnas quedan arriba al bajar por la lista. Sólo en pantallas medianas o
+ * más grandes (en el celular taparía casi todo). Se recuerda en este
+ * navegador, para todas las playlists.
+ */
+const encabezadoFijo = useLocalStorage('puya.encabezado-fijo', false);
+const encabezado = ref<HTMLElement | null>(null);
+const { height: altoEncabezado } = useElementSize(encabezado, undefined, {
+    box: 'border-box',
+});
 
 /** «Duplicar»: una copia suya, «… copia». Lo puede hacer cualquiera que la vea. */
 const duplicando = ref(false);
@@ -101,6 +230,30 @@ const duplicar = () =>
  * mandan ellas.
  */
 const filas = ref<FilaDePlaylist[]>([...props.items]);
+
+/*
+ * Elegir filas (temas, pausas y partes) para agregarlas a otra playlist, tal
+ * cual. En la compu, clic elige (Ctrl/Cmd y Shift para varias) y doble clic
+ * reproduce; en el celular, mantener apretada una fila entra en el modo
+ * selección. Abajo aparece la barra con «Agregar a playlist».
+ */
+const lista = ref<HTMLElement | null>(null);
+const paraElegir = computed(() =>
+    filas.value.map((f) => ({
+        id: f.item,
+        titulo:
+            f.tipo === 'pausa'
+                ? `Pausa · ${textoDePausa(f.duracion)}`
+                : f.parte
+                  ? `${f.titulo} (parte ${f.parte})`
+                  : f.titulo,
+        pausa: f.tipo === 'pausa',
+    })),
+);
+const seleccion = useSeleccion(() => paraElegir.value, lista);
+const enModo = seleccion.enModo;
+const elegir = (e: MouseEvent, i: number) =>
+    seleccion.clic(e, paraElegir.value[i]);
 
 /**
  * Lo que este oyente desmarcó (por ítem: el mismo tema puede estar dos veces).
@@ -272,7 +425,8 @@ const reproducirTodo = () =>
 const visitaQuieta = {
     preserveScroll: true,
     preserveState: true,
-    only: ['items', 'playlist', 'playlists'],
+    // El historial también: cada cambio cambia lo que deshace el botón.
+    only: ['items', 'playlist', 'playlists', 'historial'],
 };
 
 /** Una pausa nueva (con su nota) después de `despuesDe` (un ítem), o al final. */
@@ -319,7 +473,7 @@ const cambiarPausa = (
                 toast.error(
                     e.segundos ?? e.nota ?? 'No se pudo cambiar la pausa.',
                 );
-                router.reload({ only: ['items'] });
+                router.reload({ only: ['items', 'historial'] });
             },
         },
     );
@@ -433,7 +587,7 @@ watch(
                             toast.error(
                                 e.items ?? 'No se pudo guardar el orden.',
                             );
-                            router.reload({ only: ['items'] });
+                            router.reload({ only: ['items', 'historial'] });
                         },
                     },
                 );
@@ -564,6 +718,7 @@ const alSoltarTemas = (e: DragEvent) => {
 
     <div
         class="relative min-h-full space-y-6 py-4 md:py-6"
+        :style="{ '--alto-encabezado': `${Math.ceil(altoEncabezado)}px` }"
         data-test="pagina-playlist"
         @dragover="alPasarTemas"
         @dragleave="alSalirTemas"
@@ -581,8 +736,29 @@ const alSoltarTemas = (e: DragEvent) => {
         </div>
 
         <header
-            class="flex flex-col gap-6 px-4 sm:flex-row sm:items-end md:px-6"
+            ref="encabezado"
+            class="relative flex flex-col gap-6 px-4 sm:flex-row sm:items-end md:px-6"
+            :class="
+                encabezadoFijo
+                    ? 'md:sticky md:top-16 md:z-10 md:-mt-6 md:bg-background md:pt-6 md:pb-3'
+                    : ''
+            "
+            data-test="encabezado-playlist"
         >
+            <!-- Fijar el encabezado al bajar por la lista (compu y tablet). -->
+            <label
+                class="absolute top-0 right-4 hidden cursor-pointer items-center gap-1.5 text-xs text-muted-foreground select-none hover:text-foreground md:right-6 md:flex"
+                :class="encabezadoFijo ? 'md:top-2' : ''"
+                title="Deja la portada, el título y los títulos de las columnas arriba al bajar por la lista"
+            >
+                <Checkbox
+                    v-model="encabezadoFijo"
+                    class="size-3.5"
+                    data-test="fijar-encabezado"
+                />
+                Fijar encabezado
+            </label>
+
             <!-- Un mosaico con las carátulas de los primeros álbumes. -->
             <div
                 class="grid size-40 shrink-0 self-center overflow-hidden rounded-md bg-muted shadow-sm sm:self-auto md:size-48"
@@ -702,6 +878,52 @@ const alSoltarTemas = (e: DragEvent) => {
                         :lugares="lugares"
                     />
                     <template v-if="playlist.editable">
+                        <div
+                            v-if="historial"
+                            class="flex items-center"
+                            role="group"
+                            aria-label="Historial de cambios"
+                        >
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="rounded-r-none"
+                                :disabled="
+                                    !historial.deshacer || moviendoHistorial
+                                "
+                                :title="
+                                    tituloDeHistorial(
+                                        'Deshacer',
+                                        historial.deshacer,
+                                    ) + (historial.deshacer ? ' · Ctrl+Z' : '')
+                                "
+                                data-test="deshacer"
+                                @click="moverHistorial('deshacer')"
+                            >
+                                <Undo2 class="size-4" />
+                                <span class="sr-only">Deshacer</span>
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="-ml-px rounded-l-none"
+                                :disabled="
+                                    !historial.rehacer || moviendoHistorial
+                                "
+                                :title="
+                                    tituloDeHistorial(
+                                        'Rehacer',
+                                        historial.rehacer,
+                                    ) +
+                                    (historial.rehacer ? ' · Ctrl+Shift+Z' : '')
+                                "
+                                data-test="rehacer"
+                                @click="moverHistorial('rehacer')"
+                            >
+                                <Redo2 class="size-4" />
+                                <span class="sr-only">Rehacer</span>
+                            </Button>
+                        </div>
                         <Button
                             size="sm"
                             variant="outline"
@@ -798,10 +1020,15 @@ const alSoltarTemas = (e: DragEvent) => {
             <template v-else>Esta playlist está vacía.</template>
         </div>
 
-        <div v-else class="px-1 md:px-3">
+        <div v-else ref="lista" class="px-1 md:px-3">
             <table class="w-full table-fixed text-sm" data-test="playlist">
                 <thead>
                     <tr
+                        :class="
+                            encabezadoFijo
+                                ? 'md:[&>th]:top-[calc(4rem+var(--alto-encabezado))]'
+                                : ''
+                        "
                         class="[&>th]:sticky [&>th]:top-16 [&>th]:z-10 [&>th]:border-b [&>th]:bg-background/95 [&>th]:py-2 [&>th]:text-left [&>th]:text-xs [&>th]:font-medium [&>th]:text-muted-foreground [&>th]:backdrop-blur"
                     >
                         <th scope="col" class="w-9 pl-3">
@@ -855,15 +1082,24 @@ const alSoltarTemas = (e: DragEvent) => {
                         <!-- Una pausa: un separador con su tiempo en una píldora. -->
                         <tr
                             v-if="f.tipo === 'pausa'"
-                            class="group select-none"
+                            class="group select-none [-webkit-touch-callout:none]"
                             :class="{
                                 'text-muted-foreground/60': desmarcados.has(
                                     f.item,
                                 ),
+                                'bg-primary/20': seleccion.estaElegida(f.item),
                             }"
                             :aria-current="esLaActual(f) ? 'true' : undefined"
                             :data-test="`pausa-${f.item}`"
-                            @click="tocarFila($event, () => reproducirDesde(i))"
+                            :aria-selected="seleccion.estaElegida(f.item)"
+                            @click="
+                                elegir($event, i) ||
+                                tocarFila($event, () => reproducirDesde(i))
+                            "
+                            @pointerdown="
+                                seleccion.alApretar($event, paraElegir[i])
+                            "
+                            @contextmenu="seleccion.alMenu"
                             @dblclick="
                                 tocarFila($event, () => reproducirDesde(i))
                             "
@@ -994,9 +1230,14 @@ const alSoltarTemas = (e: DragEvent) => {
 
                         <tr
                             v-else
-                            class="group relative border-b border-border/50 select-none odd:bg-muted/30 hover:bg-muted/60"
+                            class="group relative border-b border-border/50 select-none [-webkit-touch-callout:none] odd:bg-muted/30 hover:bg-muted/60"
                             :class="{
-                                'bg-muted! font-medium': esLaActual(f),
+                                'bg-primary/20! hover:bg-primary/25!':
+                                    seleccion.estaElegida(f.item),
+                                'bg-muted! font-medium':
+                                    esLaActual(f) &&
+                                    !seleccion.estaElegida(f.item),
+                                'font-medium': esLaActual(f),
                                 'text-muted-foreground/60': desmarcados.has(
                                     f.item,
                                 ),
@@ -1010,7 +1251,15 @@ const alSoltarTemas = (e: DragEvent) => {
                             :aria-current="esLaActual(f) ? 'true' : undefined"
                             :data-test="`item-${f.item}`"
                             :data-escuchable="f.escuchable"
-                            @click="tocarFila($event, () => reproducirDesde(i))"
+                            :aria-selected="seleccion.estaElegida(f.item)"
+                            @click="
+                                elegir($event, i) ||
+                                tocarFila($event, () => reproducirDesde(i))
+                            "
+                            @pointerdown="
+                                seleccion.alApretar($event, paraElegir[i])
+                            "
+                            @contextmenu="seleccion.alMenu"
                             @dblclick="
                                 tocarFila($event, () => reproducirDesde(i))
                             "
@@ -1221,7 +1470,24 @@ const alSoltarTemas = (e: DragEvent) => {
                     tema en partes (y poner una pausa en el medio), usá la
                     tijera.
                 </template>
+                <span class="[@media(hover:none)]:hidden">
+                    Para copiar temas o pausas a otra playlist, elegilos con un
+                    clic (Ctrl o Shift para varios).
+                </span>
+                <span class="hidden [@media(hover:none)]:inline">
+                    Para copiar temas o pausas a otra playlist, mantené apretado
+                    uno para elegir varios.
+                </span>
             </p>
+
+            <BarraDeSeleccion
+                v-if="enModo || seleccion.elegidas.size > 0"
+                :filas="seleccion.enOrden()"
+                :total="filas.length"
+                de-una-playlist
+                @salir="seleccion.salir"
+                @todas="seleccion.elegirTodas"
+            />
         </div>
     </div>
 

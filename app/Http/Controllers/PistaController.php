@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Pista;
 use App\Nube\TraerPista;
@@ -30,8 +31,13 @@ class PistaController extends Controller
         ]);
 
         $pista->fill($datos);
+        $cambio = $pista->isDirty();
         $pista->tags_editados_en = now();
         $pista->save();
+
+        if ($cambio) {
+            Actividad::registrar($this->usuario($request), $pista->album, "Corrigió los datos de «{$pista->titulo}»");
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pista actualizada.']);
 
@@ -86,6 +92,7 @@ class PistaController extends Controller
 
         // Un álbum sin pistas no tiene nada que mostrar.
         if (! $album->pistas()->exists()) {
+            Actividad::registrar($usuario, $album, "Borró «{$pista->titulo}», su última pista, y con ella el álbum");
             $album->delete();
 
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Se borró la pista y el álbum quedó vacío, así que también se borró.']);
@@ -93,6 +100,7 @@ class PistaController extends Controller
             return to_route('inicio');
         }
 
+        Actividad::registrar($usuario, $album, "Borró la pista «{$pista->titulo}»");
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró «{$pista->titulo}»."]);
 
         return back();

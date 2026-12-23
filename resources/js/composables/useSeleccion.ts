@@ -20,9 +20,14 @@ export const conMouse = () =>
     typeof window !== 'undefined' &&
     window.matchMedia('(hover: hover)').matches;
 
-/** Un clic en un botón, un link o un checkbox de la fila no la elige. */
+/**
+ * Un clic en un botón, un link, un checkbox o la manija para reordenar no
+ * elige la fila (ni mantenerlos apretados entra en el modo selección).
+ */
 const esDeUnControl = (e: Event) =>
-    !!(e.target as HTMLElement).closest('a, button, input, label, textarea');
+    !!(e.target as HTMLElement).closest(
+        'a, button, input, label, textarea, [data-manija]',
+    );
 
 /** Cuánto hay que mantener apretado para entrar en el modo selección. */
 const MANTENER_MS = 500;
@@ -222,12 +227,12 @@ export function useSeleccion<T extends { id: number; titulo: string }>(
         const el = contenedor.value;
         const destino = e.target as HTMLElement;
 
-        // Los menús y diálogos se abren fuera de la lista (en un portal):
-        // usarlos no tiene que borrar la selección.
+        // Los menús, los diálogos y la barra de selección están fuera de la
+        // lista (en un portal): usarlos no tiene que borrar la selección.
         if (
             el &&
             !el.contains(destino) &&
-            !destino.closest('[role="menu"], [role="dialog"]')
+            !destino.closest('[role="menu"], [role="dialog"], [role="toolbar"]')
         ) {
             limpiar();
         }

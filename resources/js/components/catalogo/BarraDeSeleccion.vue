@@ -13,8 +13,13 @@ import { Button } from '@/components/ui/button';
  */
 const props = defineProps<{
     /** Las elegidas, en el orden de la lista. */
-    filas: { id: number; titulo: string }[];
+    filas: { id: number; titulo: string; pausa?: boolean }[];
     total: number;
+    /**
+     * Las filas son de una playlist (los ids son de sus ítems): se copian tal
+     * cual, con sus pausas y partes.
+     */
+    deUnaPlaylist?: boolean;
 }>();
 
 const emit = defineEmits<{ salir: []; todas: [] }>();
@@ -22,6 +27,7 @@ const emit = defineEmits<{ salir: []; todas: [] }>();
 const pistas = computed(() => props.filas.map((f) => f.id));
 const titulos = computed(() => props.filas.map((f) => f.titulo));
 const cantidad = computed(() => props.filas.length);
+const pausas = computed(() => props.filas.filter((f) => f.pausa).length);
 </script>
 
 <template>
@@ -72,9 +78,15 @@ const cantidad = computed(() => props.filas.length);
                         Todas
                     </Button>
                     <AgregarAPlaylist
-                        :pistas="pistas"
+                        :pistas="deUnaPlaylist ? [] : pistas"
+                        :items="deUnaPlaylist ? pistas : undefined"
+                        :pausas="pausas"
                         :titulos="titulos"
-                        :que="cantidad === 1 ? titulos[0] : `${cantidad} temas`"
+                        :que="
+                            cantidad === 1
+                                ? titulos[0]
+                                : `${cantidad} ${deUnaPlaylist ? 'elementos' : 'temas'}`
+                        "
                         :al-terminar="() => emit('salir')"
                         con-texto
                     />

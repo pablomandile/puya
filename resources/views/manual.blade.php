@@ -30,6 +30,7 @@
             ['playlist-agregar', 'Agregar temas'],
             ['playlist-varios', 'Elegir varios temas'],
             ['playlist-ordenar', 'Ordenar y quitar'],
+            ['deshacer', 'Deshacer y rehacer'],
             ['pausas', 'Pausas y notas'],
             ['dividir', 'Dividir un tema en partes'],
             ['tilde', 'Tu tilde'],
@@ -60,6 +61,7 @@
             ['admin-nube', 'La nube'],
             ['admin-descargas', 'Descargas'],
             ['admin-offline', 'Escuchar sin conexión'],
+            ['admin-actividad', 'Actividad'],
         ]],
         ['problemas', 'Si algo no anda', []],
     ];
@@ -538,6 +540,12 @@
             </ul>
             <x-manual-figura archivo="movil-seleccion" movil pie="Dos temas elegidos en el celular, con la barra de selección abajo." />
 
+            <p>
+                En la compu, la casilla <span class="boton-ui">Fijar encabezado</span> (arriba a la derecha) deja la portada, el
+                título, los botones y los títulos de las columnas arriba mientras bajás por la lista. Se recuerda en ese
+                navegador para todas las playlists. En el celular no aparece, porque taparía casi toda la pantalla.
+            </p>
+
             <h3 id="playlist-ordenar">Ordenar y quitar</h3>
             <p>
                 Arrastrá un tema desde su manija <span class="boton-ui">⋮⋮</span> para cambiarlo de lugar. La
@@ -550,6 +558,29 @@
                 llama como la original con «copia» al final (si ya tenés una, «copia 2»). Sirve para armar una variante sin
                 tocar la original. Cualquiera que vea la playlist la puede duplicar. Si podés editar su carpeta, la copia queda
                 en esa carpeta; si no, queda suelta y la ven solo vos y el superadmin hasta que un admin la habilite.
+            </p>
+
+            <p>
+                Para <strong>copiar parte de una playlist a otra</strong>, elegí las filas: en la compu, con un clic (Ctrl o
+                Shift para varias); en el celular, manteniendo apretada una. Pueden ser temas, pausas o partes. Abajo aparece
+                <span class="boton-ui">Agregar a playlist</span>: se copian al final de la otra playlist (o de una nueva) tal
+                cual, con las pausas, sus notas y los tramos de las partes. La original no cambia.
+            </p>
+
+            <h3 id="deshacer">Deshacer y rehacer</h3>
+            <p>
+                Si podés editar la playlist, al lado de <span class="boton-ui">Editar</span> están
+                <span class="boton-ui">↶</span> (deshacer) y <span class="boton-ui">↷</span> (rehacer). Deshacer vuelve atrás el
+                último cambio: un tema agregado o quitado, el orden, una pausa, un tema dividido o unido, el nombre. Se puede
+                apretar varias veces seguidas, y rehacer lo vuelve a poner. Dejando el mouse encima, el botón dice qué cambio
+                deshace, quién lo hizo y cuándo. En la compu también andan <kbd>Ctrl</kbd> + <kbd>Z</kbd> y
+                <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> (o <kbd>Ctrl</kbd> + <kbd>Y</kbd>).
+            </p>
+            <p>
+                El historial es de la playlist, no de cada persona: si otra persona la cambió después que vos, deshacer vuelve
+                atrás primero su cambio. Se recuerdan los últimos 50 cambios. Si hacés un cambio nuevo después de deshacer, lo que
+                se podía rehacer se pierde. Tu tilde no entra en el historial: es tuya y no cambia la playlist. Un tema quitado
+                vuelve con su tilde como estaba.
             </p>
 
             <h3 id="pausas">Pausas y notas</h3>
@@ -765,6 +796,8 @@
                     <tr><td><kbd>Ctrl</kbd> o <kbd>⌘</kbd> + clic</td><td>Suma o saca un tema de la selección.</td></tr>
                     <tr><td><kbd>Shift</kbd> + clic</td><td>Elige todos los temas entre el último elegido y este.</td></tr>
                     <tr><td><kbd>Esc</kbd></td><td>Suelta la selección, o cierra el reproductor grande en el celular.</td></tr>
+                    <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>En una playlist que podés editar, deshace el último cambio.</td></tr>
+                    <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> o <kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>Lo vuelve a hacer.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -936,6 +969,20 @@
             <p>
                 Un tema que está sólo en la nube se copia al servidor por un momento, el dispositivo lo baja y la copia se borra
                 enseguida: no ocupa lugar en el servidor.
+            </p>
+
+            <h3 id="admin-actividad">Actividad <span class="etiqueta">Superadmin</span></h3>
+            <p>
+                <strong>Actividad</strong>, en la barra lateral, es el registro de quién cambió qué y cuándo: playlists,
+                carpetas, scripts, álbumes y temas, lugares, usuarios y la nube. Lo más nuevo va arriba, agrupado por día. Se
+                filtra por persona (el menú, o un clic en un nombre) y por tipo. Desde <strong>Usuarios</strong>, el botón
+                <span class="boton-ui">Actividad</span> de cada persona muestra solo lo suyo.
+            </p>
+            <p>
+                Cada línea nombra lo que se tocó como se llamaba en ese momento: si después se borró o se renombró, se sigue
+                entendiendo (lo que todavía existe se abre con un clic). Lo que se guarda solo mientras se escribe, como las
+                notas de un script, se anota una vez por rato, no por cada letra. Subir un CD deja una línea por álbum que va
+                contando los temas. Escuchar, tildar y bajar no se registran.
             </p>
         </div>
 

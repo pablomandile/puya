@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Lugares\Habilitar;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Carpeta;
 use App\Models\Lugar;
@@ -27,7 +28,9 @@ class HabilitarController extends Controller
     public function album(Request $request, Album $album): RedirectResponse
     {
         $lugares = $this->lugares($request, $album);
+        $antes = $this->idsDeLugares($album);
         $this->habilitar->album($album, $lugares);
+        $this->anotar($request, $album, $antes);
 
         return $this->listo($this->textoDeLugares('El álbum', $lugares));
     }
@@ -38,7 +41,9 @@ class HabilitarController extends Controller
         abort_if($playlist->carpeta_id !== null, 422, 'Esa playlist está en una carpeta: se habilita la carpeta.');
 
         $lugares = $this->lugares($request, $playlist);
+        $antes = $this->idsDeLugares($playlist);
         $sumados = $this->habilitar->playlist($playlist, $lugares);
+        $this->anotar($request, $playlist, $antes);
 
         return $this->listo($this->textoDeLugares('La playlist', $lugares).$this->textoDeSumados($sumados));
     }
@@ -46,7 +51,9 @@ class HabilitarController extends Controller
     public function script(Request $request, Script $script): RedirectResponse
     {
         $lugares = $this->lugares($request, $script);
+        $antes = $this->idsDeLugares($script);
         $sumados = $this->habilitar->script($script, $lugares);
+        $this->anotar($request, $script, $antes);
 
         return $this->listo($this->textoDeLugares('El script', $lugares).$this->textoDeSumados($sumados));
     }
@@ -54,7 +61,9 @@ class HabilitarController extends Controller
     public function carpeta(Request $request, Carpeta $carpeta): RedirectResponse
     {
         $lugares = $this->lugares($request, $carpeta);
+        $antes = $this->idsDeLugares($carpeta);
         $sumados = $this->habilitar->carpeta($carpeta, $lugares);
+        $this->anotar($request, $carpeta, $antes);
 
         return $this->listo($this->textoDeLugares('La carpeta', $lugares).$this->textoDeSumados($sumados));
     }
@@ -100,6 +109,38 @@ class HabilitarController extends Controller
             ...array_diff($antes, $administra),
             ...array_intersect($pedidos, $administra),
         ]));
+    }
+
+    /** @return list<int> */
+    private function idsDeLugares(Album|Playlist|Script|Carpeta $item): array
+    {
+        return array_values(array_map(intval(...), $item->lugares()->pluck('lugares.id')->all()));
+    }
+
+    /**
+     * Al registro: dónde la habilitó y de dónde la sacó, con los nombres.
+     *
+     * @param  list<int>  $antes
+     */
+    private function anotar(Request $request, Album|Playlist|Script|Carpeta $item, array $antes): void
+    {
+        $despues = $this->idsDeLugares($item);
+        $puso = array_diff($despues, $antes);
+        $saco = array_diff($antes, $despues);
+
+        if ($puso === [] && $saco === []) {
+            return;
+        }
+
+        $nombres = Lugar::query()->whereKey([...$puso, ...$saco])->pluck('nombre', 'id');
+        $lista = fn (array $ids) => implode(', ', array_map(fn (int $id) => "«{$nombres[$id]}»", array_values($ids)));
+
+        $partes = array_filter([
+            $puso === [] ? null : 'La habilitó en '.$lista($puso),
+            $saco === [] ? null : ($puso === [] ? 'La sacó de ' : 'la sacó de ').$lista($saco),
+        ]);
+
+        Actividad::registrar($this->usuario($request), $item, implode('; ', $partes));
     }
 
     /** @param  list<int>  $lugares */

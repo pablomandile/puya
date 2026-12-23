@@ -621,3 +621,88 @@ test('la copia queda en la carpeta sólo si la puede editar', function () {
     expect(Playlist::query()->where('user_id', $this->duenio->id)->latest('id')->first()->carpeta_id)->toBe($carpeta->id)
         ->and(Playlist::query()->where('user_id', $this->otro->id)->sole()->carpeta_id)->toBeNull();
 });
+
+/* ---------- Copiar filas de una playlist a otra ---------- */
+
+/** Las filas de una playlist como quedan en la base, sin ids. */
+function filasDe(Playlist $p): array
+{
+    return $p->items()->get()
+        ->map(fn ($i) => $i->only(['pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota']))
+        ->all();
+}
+
+test('copia temas, pausas y partes a otra playlist, tal cual y al final', function () {
+    $origen = playlistConTemas();
+    [$uno, $dos] = $origen->items()->get();
+    $pausa = $origen->agregarPausa(20, $uno, 'Respirar');
+    $parte = $origen->dividir($dos->fresh(), 30);
+
+    $destino = Playlist::factory()->for($this->otro)->create(['nombre' => 'Mía']);
+    $destino->agregar([$this->pistas[2]->id]);
+
+    $this->actingAs($this->otro)
+        ->post(route('playlists.agregar', $destino), ['items' => [$parte->id, $pausa->id, $uno->id]])
+        ->assertRedirect()
+        ->assertSessionHas('inertia.flash_data.toast.message', 'Se agregaron 2 temas y una pausa a «Mía».');
+
+    expect(filasDe($destino))->toBe([
+        ['pista_id' => $this->pistas[2]->id, 'desde_seg' => null, 'hasta_seg' => null, 'pausa_seg' => null, 'pausa_nota' => null],
+        ['pista_id' => $this->pistas[1]->id, 'desde_seg' => 30, 'hasta_seg' => null, 'pausa_seg' => null, 'pausa_nota' => null],
+        ['pista_id' => null, 'desde_seg' => null, 'hasta_seg' => null, 'pausa_seg' => 20, 'pausa_nota' => 'Respirar'],
+        ['pista_id' => $this->pistas[0]->id, 'desde_seg' => null, 'hasta_seg' => null, 'pausa_seg' => null, 'pausa_nota' => null],
+    ])->and($origen->items()->count())->toBe(5);
+});
+
+test('revisar cuenta sólo los temas de las filas y avisa los repetidos', function () {
+    $origen = playlistConTemas();
+    [$uno] = $origen->items()->get();
+    $pausa = $origen->agregarPausa(10, $uno);
+    $destino = Playlist::factory()->for($this->otro)->create();
+    $destino->agregar([$this->pistas[0]->id]);
+
+    $this->actingAs($this->otro)
+        ->postJson(route('playlists.revisar', $destino), ['items' => [$uno->id, $pausa->id]])
+        ->assertOk()
+        ->assertJson(['temas' => 1, 'yaEstan' => 1]);
+});
+
+test('no se copian filas de una playlist que no se ve', function () {
+    $privada = Playlist::factory()->for($this->duenio)->create();
+    $privada->agregar([$this->pistas[0]->id]);
+    $destino = Playlist::factory()->for($this->otro)->create();
+
+    $this->actingAs($this->otro)
+        ->post(route('playlists.agregar', $destino), ['items' => [$privada->items()->value('id')]])
+        ->assertNotFound();
+
+    expect($destino->items()->count())->toBe(0);
+});
+
+test('no se copian temas que no puede escuchar', function () {
+    $origen = playlistConTemas();
+    $ajeno = Pista::factory()->create();
+    $origen->agregar([$ajeno->id]);
+    $destino = Playlist::factory()->for($this->otro)->create();
+
+    $this->actingAs($this->otro)
+        ->post(route('playlists.agregar', $destino), ['items' => [$origen->items()->get()->last()->id]])
+        ->assertSessionHasErrors('items');
+
+    expect($destino->items()->count())->toBe(0);
+});
+
+test('«Nueva playlist…» con filas elegidas las copia', function () {
+    $origen = playlistConTemas();
+    [$uno] = $origen->items()->get();
+    $pausa = $origen->agregarPausa(15, $uno);
+
+    $this->actingAs($this->otro)
+        ->from(route('playlists.show', $origen))
+        ->post(route('playlists.store'), ['nombre' => 'Recorte', 'items' => [$uno->id, $pausa->id]])
+        ->assertRedirect(route('playlists.show', $origen));
+
+    $nueva = Playlist::query()->where('nombre', 'Recorte')->sole();
+    expect($nueva->user_id)->toBe($this->otro->id)
+        ->and(array_column(filasDe($nueva), 'pausa_seg'))->toBe([null, 15]);
+});

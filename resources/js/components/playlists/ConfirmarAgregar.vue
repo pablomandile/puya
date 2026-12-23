@@ -52,7 +52,11 @@ const cuerpo = computed(() => {
         return {};
     }
 
-    return 'album' in c ? { album: c.album } : { pistas: c.pistas };
+    if ('album' in c) {
+        return { album: c.album };
+    }
+
+    return 'items' in c ? { items: c.items } : { pistas: c.pistas };
 });
 
 watch(pendiente, async (p) => {
@@ -95,6 +99,24 @@ const titulos = computed(() => {
 
 const cantidad = computed(() => revision.value?.temas ?? titulos.value.length);
 
+/** «5 temas», o con filas de una playlist, «4 temas y 1 pausa». */
+const resumen = computed(() => {
+    const c = pendiente.value?.carga;
+    const pausas = c && 'items' in c ? c.pausas : 0;
+    const temas = titulos.value.length - pausas;
+    const partes = [];
+
+    if (temas > 0) {
+        partes.push(`${temas} ${temas === 1 ? 'tema' : 'temas'}`);
+    }
+
+    if (pausas > 0) {
+        partes.push(`${pausas} ${pausas === 1 ? 'pausa' : 'pausas'}`);
+    }
+
+    return partes.join(' y ');
+});
+
 /*
  * Enter confirma. Al abrirse, el foco va al formulario (y no a Cancelar, que
  * es el primer botón): así Enter agrega y Escape cierra.
@@ -125,7 +147,7 @@ const agregar = () => {
     router.post(PlaylistController.agregar.url(p.playlist.id), cuerpo.value, {
         preserveScroll: true,
         preserveState: true,
-        only: ['playlists', 'playlist', 'items'],
+        only: ['playlists', 'playlist', 'items', 'historial'],
         onSuccess: () => {
             pendiente.value = null;
             p.alTerminar?.();
@@ -198,7 +220,7 @@ const agregar = () => {
                     </p>
                     <template v-else>
                         <p class="font-medium" data-test="cantidad">
-                            {{ titulos.length }} temas
+                            {{ resumen }}
                         </p>
                         <ul
                             class="mt-1 max-h-32 list-inside list-disc overflow-y-auto text-muted-foreground"

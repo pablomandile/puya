@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Lugares\Habilitar;
 use App\Lugares\NormalizarLogo;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Carpeta;
 use App\Models\Lugar;
@@ -59,6 +60,7 @@ class LugaresController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $lugar = Lugar::create($this->validar($request));
+        Actividad::registrar($this->usuario($request), $lugar, $lugar->tipo === Lugar::TIPO_CENTRO ? 'Creó el Centro' : 'Creó el Anexo');
 
         // Un Centro nuevo arranca viendo todos los álbumes, como los demás Centros.
         if ($lugar->tipo === Lugar::TIPO_CENTRO) {
@@ -76,7 +78,16 @@ class LugaresController extends Controller
     {
         $eraCentro = $lugar->tipo === Lugar::TIPO_CENTRO;
         $datos = $this->validar($request, $lugar);
+        $nombreAnterior = $lugar->nombre;
         $lugar->update($datos);
+
+        $que = array_filter([
+            $lugar->wasChanged('nombre') ? "le cambió el nombre (era «{$nombreAnterior}»)" : null,
+            $lugar->wasChanged('tipo') ? 'lo pasó a '.($lugar->tipo === Lugar::TIPO_CENTRO ? 'Centro' : 'Anexo') : null,
+        ]);
+        if ($que !== []) {
+            Actividad::registrar($this->usuario($request), $lugar, ucfirst(implode(' y ', $que)));
+        }
         $mensaje = 'Lugar actualizado.';
 
         // En un Anexo todos son coordinadores: quien era editor o admin ahí deja de serlo.
@@ -98,8 +109,9 @@ class LugaresController extends Controller
         return back();
     }
 
-    public function destroy(Lugar $lugar): RedirectResponse
+    public function destroy(Request $request, Lugar $lugar): RedirectResponse
     {
+        Actividad::registrar($this->usuario($request), $lugar, 'Borró el lugar');
         $lugar->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró «{$lugar->nombre}». Nada de su contenido se borró."]);
@@ -135,17 +147,19 @@ class LugaresController extends Controller
         $lugar->forceFill(['logo' => $ruta]);
         // Aunque la ruta sea la misma, la fecha cambia el ?v= de la URL.
         $lugar->touch();
+        Actividad::registrar($this->usuario($request), $lugar, 'Cambió el logo');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Logo actualizado.']);
 
         return back();
     }
 
-    public function quitarLogo(Lugar $lugar): RedirectResponse
+    public function quitarLogo(Request $request, Lugar $lugar): RedirectResponse
     {
         if ($lugar->logo) {
             Storage::disk('local')->delete($lugar->logo);
             $lugar->forceFill(['logo' => null])->save();
+            Actividad::registrar($this->usuario($request), $lugar, 'Quitó el logo');
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Se quitó el logo.']);
@@ -209,6 +223,14 @@ class LugaresController extends Controller
 
         $ids = array_values(array_unique(array_map(intval(...), $datos['ids'])));
         $sumados = 0;
+        $relacion = fn () => match ($tipo) {
+            'albums' => $lugar->albums(),
+            'carpetas' => $lugar->carpetas(),
+            'playlists' => $lugar->playlists(),
+            'scripts' => $lugar->scripts(),
+            default => $lugar->users(),
+        };
+        $habia = array_map(intval(...), $relacion()->pluck("{$tabla}.id")->all());
 
         if ($tipo === 'carpetas') {
             $sumados = $habilitar->carpetasDeLugar($lugar, $ids);
@@ -234,6 +256,9 @@ class LugaresController extends Controller
             $lugar->users()->sync($ids);
         }
 
+        $hay = array_map(intval(...), $relacion()->pluck("{$tabla}.id")->all());
+        $this->anotarPestania($request, $lugar, $tipo, count(array_diff($hay, $habia)), count(array_diff($habia, $hay)));
+
         $mensaje = 'Guardado.';
 
         if ($sumados > 0) {
@@ -245,6 +270,30 @@ class LugaresController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
 
         return back();
+    }
+
+    /** Al registro: «Sumó 3 álbumes y sacó 1», «Sumó 2 personas». */
+    private function anotarPestania(Request $request, Lugar $lugar, string $tipo, int $sumo, int $saco): void
+    {
+        if ($sumo === 0 && $saco === 0) {
+            return;
+        }
+
+        $nombres = [
+            'albums' => ['álbum', 'álbumes'],
+            'carpetas' => ['carpeta', 'carpetas'],
+            'playlists' => ['playlist', 'playlists'],
+            'scripts' => ['script', 'scripts'],
+            'personas' => ['persona', 'personas'],
+        ][$tipo];
+        $cuantos = fn (int $n) => $n.' '.$nombres[$n === 1 ? 0 : 1];
+
+        $partes = array_filter([
+            $sumo > 0 ? 'sumó '.$cuantos($sumo) : null,
+            $saco > 0 ? 'sacó '.$cuantos($saco) : null,
+        ]);
+
+        Actividad::registrar($this->usuario($request), $lugar, ucfirst(implode(' y ', $partes)));
     }
 
     /** El superadmin, cualquiera; el admin de un Centro, sólo el suyo. */

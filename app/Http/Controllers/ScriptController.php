@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Catalogo\FilaDePista;
 use App\Lugares\LugaresDeItem;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Playlist;
 use App\Models\Script;
@@ -122,6 +123,8 @@ class ScriptController extends Controller
             $copiar($script, $playlist);
         }
 
+        Actividad::registrar($usuario, $script, $playlist !== null ? "Armó el script desde la playlist «{$playlist->nombre}»" : 'Creó el script');
+
         $privado = $usuario->esAdmin() ? '' : ' '.self::AVISO_PRIVADO;
 
         Inertia::flash('toast', ['type' => 'success', 'message' => ($playlist !== null
@@ -139,11 +142,21 @@ class ScriptController extends Controller
     {
         $this->soloQuienLoEdita($request, $script);
 
-        $script->update($request->validate([
+        $datos = $request->validate([
             'nombre' => ['sometimes', 'required', 'string', 'max:150'],
             'notas_inicio' => ['sometimes', 'nullable', 'string', 'max:20000'],
             'notas_fin' => ['sometimes', 'nullable', 'string', 'max:20000'],
-        ]));
+        ]);
+
+        $usuario = $this->usuario($request);
+        if (isset($datos['nombre']) && $datos['nombre'] !== $script->nombre) {
+            Actividad::registrar($usuario, $script, "Le cambió el nombre (era «{$script->nombre}»)");
+        }
+        if (array_key_exists('notas_inicio', $datos) || array_key_exists('notas_fin', $datos)) {
+            Actividad::registrarSinRepetir($usuario, $script, 'Editó las notas');
+        }
+
+        $script->update($datos);
 
         if ($request->expectsJson()) {
             return response()->json(['guardado' => true]);
@@ -158,6 +171,7 @@ class ScriptController extends Controller
     {
         $this->soloQuienLoEdita($request, $script);
 
+        Actividad::registrar($this->usuario($request), $script, 'Borró el script');
         $script->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró el script «{$script->nombre}»."]);
@@ -177,6 +191,7 @@ class ScriptController extends Controller
         $playlist = Playlist::query()->visiblesPara($this->usuario($request))->findOrFail((int) $datos['playlist_id']);
         $bloque = $copiar($script, $playlist);
         $n = $bloque->lineas()->count();
+        Actividad::registrar($this->usuario($request), $script, "Le agregó la playlist «{$playlist->nombre}»");
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se agregó «{$playlist->nombre}» ({$n} ".($n === 1 ? 'tema' : 'temas').") a «{$script->nombre}»."]);
 
@@ -187,6 +202,7 @@ class ScriptController extends Controller
     {
         $this->soloQuienLoEdita($request, $script);
 
+        Actividad::registrar($this->usuario($request), $script, "Quitó el bloque «{$bloque->titulo}»");
         $bloque->delete();
         $script->touch();
 
@@ -201,6 +217,7 @@ class ScriptController extends Controller
         $datos = $request->validate(['comentario' => ['nullable', 'string', 'max:5000']]);
 
         $linea->update(['comentario' => filled($datos['comentario'] ?? null) ? $datos['comentario'] : null]);
+        Actividad::registrarSinRepetir($this->usuario($request), $script, 'Editó los comentarios');
         $script->touch();
 
         return response()->json(['guardado' => true]);

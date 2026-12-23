@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import CarpetaController from '@/actions/App/Http/Controllers/CarpetaController';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import InputError from '@/components/InputError.vue';
@@ -23,7 +23,42 @@ import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
  * donde estaba; desde una carpeta, nace adentro. Hay uno solo en toda la app,
  * en el layout: se abre con useNuevaPlaylist().
  */
-const { abierta: abierto, pistas, esCarpeta, carpeta } = useNuevaPlaylist();
+const {
+    abierta: abierto,
+    pistas,
+    items,
+    pausas,
+    esCarpeta,
+    carpeta,
+} = useNuevaPlaylist();
+
+/** «con estos 3 temas», «con estos 2 temas y 1 pausa». */
+const conQue = computed(() => {
+    if (items.value.length) {
+        const temas = items.value.length - pausas.value;
+        const partes = [];
+
+        if (temas > 0) {
+            partes.push(temas === 1 ? '1 tema' : `${temas} temas`);
+        }
+
+        if (pausas.value > 0) {
+            partes.push(
+                pausas.value === 1 ? '1 pausa' : `${pausas.value} pausas`,
+            );
+        }
+
+        return items.value.length === 1
+            ? pausas.value
+                ? 'esta pausa'
+                : 'este tema'
+            : `estos ${partes.join(' y ')}`;
+    }
+
+    return pistas.value.length === 1
+        ? 'este tema'
+        : `estos ${pistas.value.length} temas`;
+});
 
 const nombre = ref('');
 const error = ref('');
@@ -47,6 +82,7 @@ const crear = () => {
         : {
               nombre: nombre.value,
               pistas: pistas.value,
+              items: items.value,
               carpeta_id: carpeta.value?.id ?? null,
           };
 
@@ -57,7 +93,7 @@ const crear = () => {
         // va a la playlist nueva (otro componente), Inertia la trae entera.
         only: ['playlists', 'carpetas'],
         onSuccess: () => (abierto.value = false),
-        onError: (e) => (error.value = e.nombre ?? e.pistas ?? ''),
+        onError: (e) => (error.value = e.nombre ?? e.pistas ?? e.items ?? ''),
         onFinish: () => (enviando.value = false),
     });
 };
@@ -81,13 +117,8 @@ const crear = () => {
                         la carpeta.
                     </DialogDescription>
                     <DialogDescription v-else>
-                        <template v-if="pistas.length">
-                            Se crea con
-                            {{
-                                pistas.length === 1
-                                    ? 'este tema'
-                                    : `estos ${pistas.length} temas`
-                            }}.
+                        <template v-if="pistas.length || items.length">
+                            Se crea con {{ conQue }}.
                         </template>
                         <template v-else>
                             Después le agregás temas desde un álbum o desde

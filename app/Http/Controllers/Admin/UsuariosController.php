@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Actividad;
 use App\Models\Lugar;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -121,11 +122,20 @@ class UsuariosController extends Controller
             return $this->rechazar('No se puede bloquear al único superadministrador.');
         }
 
+        $estabaPendiente = $usuario->estado === User::ESTADO_PENDIENTE;
         $usuario->estado = $datos['estado'];
 
         if ($datos['estado'] === User::ESTADO_APROBADO && $usuario->aprobado_en === null) {
             $usuario->aprobado_en = now();
             $usuario->aprobado_por = $yo->id;
+        }
+
+        if ($usuario->isDirty('estado')) {
+            Actividad::registrar($yo, $usuario, match (true) {
+                $datos['estado'] === User::ESTADO_APROBADO => $estabaPendiente ? 'Aprobó la cuenta' : 'Desbloqueó la cuenta',
+                $estabaPendiente => 'Rechazó la cuenta',
+                default => 'Bloqueó la cuenta',
+            });
         }
 
         $usuario->save();
@@ -168,6 +178,7 @@ class UsuariosController extends Controller
         }
 
         $usuario->lugares()->updateExistingPivot($lugar->id, ['rol' => $datos['rol']]);
+        Actividad::registrar($yo, $usuario, "Le puso el rol {$datos['rol']} en «{$lugar->nombre}»");
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -193,6 +204,10 @@ class UsuariosController extends Controller
 
         if ($si && ! $usuario->estaAprobado()) {
             return $this->rechazar('Primero aprobá la cuenta.');
+        }
+
+        if ($usuario->superadmin !== $si) {
+            Actividad::registrar($this->usuario($request), $usuario, $si ? 'Lo hizo superadmin' : 'Le quitó el superadmin');
         }
 
         $usuario->superadmin = $si;
@@ -240,6 +255,18 @@ class UsuariosController extends Controller
         }
 
         $usuario->lugares()->sync($quedan);
+
+        $sumo = array_diff($quedan, $antes);
+        $saco = array_diff($antes, $quedan);
+        if ($sumo !== [] || $saco !== []) {
+            $nombres = Lugar::query()->whereKey([...$sumo, ...$saco])->pluck('nombre', 'id');
+            $lista = fn (array $ids) => implode(', ', array_map(fn (int $id) => "«{$nombres[$id]}»", array_values($ids)));
+
+            Actividad::registrar($yo, $usuario, implode('; ', array_filter([
+                $sumo === [] ? null : 'Lo sumó a '.$lista($sumo),
+                $saco === [] ? null : ($sumo === [] ? 'Lo sacó de ' : 'lo sacó de ').$lista($saco),
+            ])));
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se guardaron los lugares de {$usuario->name}."]);
 

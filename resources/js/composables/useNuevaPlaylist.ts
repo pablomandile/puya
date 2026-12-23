@@ -8,12 +8,21 @@ import { ref } from 'vue';
  */
 const abierta = ref(false);
 const pistas = ref<number[]>([]);
+/** Filas elegidas de otra playlist, que se copian tal cual (con pausas y partes). */
+const items = ref<number[]>([]);
+const pausas = ref(0);
 const esCarpeta = ref(false);
 /** Si la playlist nace adentro de una carpeta. */
 const carpeta = ref<{ id: number; nombre: string } | null>(null);
 
-function abrir(conPistas: number[] = []): void {
+function abrir(
+    conPistas: number[] = [],
+    conItems: number[] = [],
+    conPausas = 0,
+): void {
     pistas.value = conPistas;
+    items.value = conItems;
+    pausas.value = conPausas;
     esCarpeta.value = false;
     carpeta.value = null;
     abierta.value = true;
@@ -21,6 +30,7 @@ function abrir(conPistas: number[] = []): void {
 
 function abrirCarpeta(): void {
     pistas.value = [];
+    items.value = [];
     esCarpeta.value = true;
     carpeta.value = null;
     abierta.value = true;
@@ -28,6 +38,7 @@ function abrirCarpeta(): void {
 
 function abrirEnCarpeta(en: { id: number; nombre: string }): void {
     pistas.value = [];
+    items.value = [];
     esCarpeta.value = false;
     carpeta.value = en;
     abierta.value = true;
@@ -37,6 +48,8 @@ export function useNuevaPlaylist() {
     return {
         abierta,
         pistas,
+        items,
+        pausas,
         esCarpeta,
         carpeta,
         abrir,

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Catalogo\AgregarPista;
 use App\Http\Controllers\Controller;
+use App\Models\Actividad;
+use App\Models\Album;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,6 +57,10 @@ class SubirController extends Controller
             $album->lugares()->syncWithoutDetaching([$admin->lugarActual->id]);
         }
 
+        if ($estado === 'agregada') {
+            $this->anotarLaSubida($admin, $album);
+        }
+
         return response()->json([
             'estado' => $estado,
             'album' => [
@@ -70,5 +76,30 @@ class SubirController extends Controller
                 'numero' => $pista->numero,
             ],
         ], $estado === 'agregada' ? 201 : 200);
+    }
+
+    /**
+     * Una línea por álbum y por tanda, que va contando («Subió 12 temas»), en
+     * vez de una por archivo: un CD son quince.
+     */
+    private function anotarLaSubida(User $admin, Album $album): void
+    {
+        $linea = Actividad::query()
+            ->where('user_id', $admin->id)
+            ->where('sujeto_tipo', 'album')
+            ->where('sujeto_id', $album->id)
+            ->where('descripcion', 'like', 'Subió % tema%')
+            ->where('created_at', '>=', now()->subMinutes(30))
+            ->latest('id')
+            ->first();
+
+        if ($linea === null) {
+            Actividad::registrar($admin, $album, 'Subió 1 tema');
+
+            return;
+        }
+
+        $n = (int) preg_replace('/\D/', '', $linea->descripcion) + 1;
+        $linea->update(['descripcion' => "Subió {$n} temas"]);
     }
 }

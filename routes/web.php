@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ActividadController;
 use App\Http\Controllers\Admin\HabilitarController;
 use App\Http\Controllers\Admin\LugaresController;
 use App\Http\Controllers\Admin\NubeController;
@@ -80,6 +81,9 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     Route::put('playlists/{playlist}/orden', [PlaylistController::class, 'ordenar'])->name('playlists.ordenar');
     Route::put('playlists/{playlist}/marcas', [PlaylistController::class, 'marcarTodos'])->name('playlists.marcarTodos');
     Route::post('playlists/{playlist}/pausas', [PlaylistController::class, 'agregarPausa'])->name('playlists.agregarPausa');
+    // Deshacer y rehacer: el historial de cada playlist (ver Playlist::cambiar()).
+    Route::post('playlists/{playlist}/deshacer', [PlaylistController::class, 'deshacer'])->name('playlists.deshacer');
+    Route::post('playlists/{playlist}/rehacer', [PlaylistController::class, 'rehacer'])->name('playlists.rehacer');
 
     Route::scopeBindings()->group(function () {
         Route::delete('playlists/{playlist}/items/{item}', [PlaylistController::class, 'quitar'])->name('playlists.quitar');
@@ -183,6 +187,9 @@ Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(functio
         Route::post('albums/{album}/leer', [NubeController::class, 'leer'])->name('nube.leer');
 
         Route::patch('usuarios/{usuario}/superadmin', [UsuariosController::class, 'superadmin'])->name('usuarios.superadmin');
+
+        // El registro de cambios: quién cambió qué y cuándo.
+        Route::get('actividad', [ActividadController::class, 'index'])->name('actividad');
 
         Route::post('lugares', [LugaresController::class, 'store'])->name('lugares.store');
         Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');

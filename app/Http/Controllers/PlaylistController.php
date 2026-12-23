@@ -5,16 +5,17 @@ namespace App\Http\Controllers;
 use App\Catalogo\FilaDePista;
 use App\Lugares\Habilitar;
 use App\Lugares\LugaresDeItem;
+use App\Models\Actividad;
 use App\Models\Album;
 use App\Models\Carpeta;
 use App\Models\Pista;
 use App\Models\Playlist;
+use App\Models\PlaylistCambio;
 use App\Models\PlaylistItem;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -128,13 +129,69 @@ class PlaylistController extends Controller
                     ->pluck('album.portada')->filter()->unique()->take(4)->values(),
             ],
             'items' => $items,
+            // Deshacer y rehacer: sólo para quien la edita.
+            'historial' => $playlist->laPuedeEditar($usuario) ? [
+                'deshacer' => self::paraElBoton($playlist->paraDeshacer()),
+                'rehacer' => self::paraElBoton($playlist->paraRehacer()),
+            ] : null,
             'lugares' => fn () => LugaresDeItem::de($playlist, $usuario),
         ]);
     }
 
     /**
+     * Lo que muestra el botón de deshacer o rehacer: qué cambio es, quién lo
+     * hizo y cuándo.
+     *
+     * @return array{id: int, descripcion: string, autor: string|null, cuando: string|null}|null
+     */
+    private static function paraElBoton(?PlaylistCambio $cambio): ?array
+    {
+        return $cambio === null ? null : [
+            'id' => $cambio->id,
+            'descripcion' => $cambio->descripcion,
+            'autor' => $cambio->user?->name,
+            'cuando' => $cambio->created_at?->toIso8601String(),
+        ];
+    }
+
+    /** Deshace el último cambio. Viene su id: si ya no es el último, no se toca nada. */
+    public function deshacer(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $id = (int) $request->validate(['cambio' => ['required', 'integer']])['cambio'];
+        $cambio = $playlist->deshacer($this->usuario($request), $id);
+
+        if ($cambio === null) {
+            throw ValidationException::withMessages(['cambio' => 'La playlist cambió mientras tanto: mirá cómo quedó antes de deshacer.']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se deshizo: {$cambio->descripcion}."]);
+
+        return back();
+    }
+
+    /** Vuelve a hacer el último cambio deshecho. */
+    public function rehacer(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $id = (int) $request->validate(['cambio' => ['required', 'integer']])['cambio'];
+        $cambio = $playlist->rehacer($this->usuario($request), $id);
+
+        if ($cambio === null) {
+            throw ValidationException::withMessages(['cambio' => 'La playlist cambió mientras tanto: mirá cómo quedó antes de rehacer.']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se rehízo: {$cambio->descripcion}."]);
+
+        return back();
+    }
+
+    /**
      * Crea una playlist. Si vienen pistas («Nueva playlist…» desde el menú de
-     * un tema o un álbum) se le agregan y se vuelve a donde se estaba.
+     * un tema o un álbum) se le agregan y se vuelve a donde se estaba. Si
+     * vienen ítems (filas elegidas de otra playlist), se copian tal cual.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -143,12 +200,15 @@ class PlaylistController extends Controller
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'pistas' => ['nullable', 'array', 'max:'.self::MAXIMO_POR_VEZ],
             'pistas.*' => ['integer', 'exists:pistas,id'],
+            'items' => ['nullable', 'array', 'max:'.self::MAXIMO_POR_VEZ],
+            'items.*' => ['integer', 'exists:playlist_items,id'],
             // «Nueva playlist adentro», desde la página de una carpeta.
             'carpeta_id' => ['nullable', 'integer', 'exists:carpetas,id'],
         ]);
 
         $usuario = $this->usuario($request);
         $pistas = $this->soloEscuchables($usuario, array_values(array_map(intval(...), $datos['pistas'] ?? [])));
+        $items = ($datos['items'] ?? []) !== [] ? $this->itemsQueSeCopian($usuario, $datos['items']) : null;
 
         $carpeta = null;
         if (isset($datos['carpeta_id'])) {
@@ -166,13 +226,23 @@ class PlaylistController extends Controller
         // Adentro de una carpeta, en cambio, se ve donde se ve la carpeta.
         $privada = $usuario->esAdmin() || $carpeta !== null ? '' : ' '.self::AVISO_PRIVADA;
 
+        if ($items !== null) {
+            $cuenta = $playlist->copiarItems($items);
+            Actividad::registrar($usuario, $playlist, 'Creó la playlist con '.self::cuantos($cuenta));
+            Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con ".self::cuantos($cuenta).'.'.$privada]);
+
+            return back();
+        }
+
         if ($pistas !== []) {
             $n = $playlist->agregar($pistas);
+            Actividad::registrar($usuario, $playlist, 'Creó la playlist con '.self::temas($n));
             Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con {$n} ".($n === 1 ? 'tema' : 'temas').'.'.$privada]);
 
             return back();
         }
 
+        Actividad::registrar($usuario, $playlist, 'Creó la playlist');
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la playlist «{$playlist->nombre}».".$privada]);
 
         return redirect()->route('playlists.show', $playlist);
@@ -185,6 +255,7 @@ class PlaylistController extends Controller
         $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
 
         $copia = $playlist->duplicarPara($usuario);
+        Actividad::registrar($usuario, $copia, "La creó duplicando «{$playlist->nombre}»");
 
         // Como al crear una: suelta, no está en ningún lugar.
         $privada = $usuario->esAdmin() || $copia->carpeta_id !== null ? '' : ' '.self::AVISO_PRIVADA;
@@ -198,10 +269,20 @@ class PlaylistController extends Controller
     {
         $this->soloQuienLaEdita($request, $playlist);
 
-        $playlist->update($request->validate([
+        $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
             'descripcion' => ['nullable', 'string', 'max:1000'],
-        ]));
+        ]);
+
+        $nombre = $datos['nombre'] !== $playlist->nombre;
+        $descripcion = ($datos['descripcion'] ?? null) !== $playlist->descripcion;
+        $que = match (true) {
+            $nombre && $descripcion => "Le cambió el nombre (era «{$playlist->nombre}») y la descripción",
+            $nombre => "Le cambió el nombre (era «{$playlist->nombre}»)",
+            default => 'Le cambió la descripción',
+        };
+
+        $playlist->cambiar($this->usuario($request), $que, fn () => $playlist->update($datos));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Se guardó la playlist.']);
 
@@ -212,6 +293,7 @@ class PlaylistController extends Controller
     {
         $this->soloQuienLaEdita($request, $playlist);
 
+        Actividad::registrar($this->usuario($request), $playlist, 'Borró la playlist ('.self::temas($playlist->items()->count()).')');
         $playlist->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Se borró la playlist «{$playlist->nombre}»."]);
@@ -228,9 +310,15 @@ class PlaylistController extends Controller
     {
         $this->soloQuienLaEdita($request, $playlist);
 
-        [$pistas, $album] = $this->queSeAgrega($request);
+        [$pistas, $album, $items] = $this->queSeAgrega($request);
 
-        $n = $playlist->agregar($pistas);
+        $que = $items === null
+            ? 'Agregó '.self::temas(count($pistas)).($album ? " de «{$album->titulo}»" : '')
+            : 'Agregó '.self::cuantos(['temas' => count($pistas), 'pausas' => count($items) - count($pistas)]).' copiados de otra playlist';
+
+        [$n, $cuenta] = $playlist->cambiar($this->usuario($request), $que, fn () => $items === null
+            ? [$playlist->agregar($pistas), null]
+            : [0, $playlist->copiarItems($items)]);
 
         /*
          * Si la suma un admin a una playlist que ya está en lugares, los álbumes
@@ -242,7 +330,11 @@ class PlaylistController extends Controller
         $usuario = $this->usuario($request);
         $sumados = $usuario->esAdmin() ? $habilitar->pistasNuevas($playlist, $pistas, $usuario->lugaresQueAdministra()) : 0;
 
-        $temas = $n === 1 ? 'Se agregó un tema' : "Se agregaron {$n} temas";
+        $temas = match (true) {
+            $cuenta !== null => (array_sum($cuenta) === 1 ? 'Se agregó ' : 'Se agregaron ').self::cuantos($cuenta),
+            $n === 1 => 'Se agregó un tema',
+            default => "Se agregaron {$n} temas",
+        };
         $de = $album ? " de «{$album->titulo}»" : '';
         $tambien = match ($sumados) {
             0 => '',
@@ -282,19 +374,33 @@ class PlaylistController extends Controller
     }
 
     /**
-     * Las pistas que se agregan, en orden, y el álbum si vino uno entero.
+     * Las pistas que se agregan, en orden, el álbum si vino uno entero, y los
+     * ítems si vinieron filas de una playlist (que se copian tal cual, con sus
+     * pausas y partes; las pistas son entonces las de esos ítems).
      *
-     * @return array{0: list<int>, 1: Album|null}
+     * @return array{0: list<int>, 1: Album|null, 2: list<PlaylistItem>|null}
      */
     private function queSeAgrega(Request $request): array
     {
         $datos = $request->validate([
-            'album' => ['required_without:pistas', 'nullable', 'integer', 'exists:albums,id'],
-            'pistas' => ['required_without:album', 'nullable', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
+            'album' => ['required_without_all:pistas,items', 'nullable', 'integer', 'exists:albums,id'],
+            'pistas' => ['required_without_all:album,items', 'nullable', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
             'pistas.*' => ['integer', 'exists:pistas,id'],
+            'items' => ['required_without_all:album,pistas', 'nullable', 'array', 'min:1', 'max:'.self::MAXIMO_POR_VEZ],
+            'items.*' => ['integer', 'exists:playlist_items,id'],
         ]);
 
         $usuario = $this->usuario($request);
+
+        if (isset($datos['items'])) {
+            $items = $this->itemsQueSeCopian($usuario, $datos['items']);
+            $pistas = array_values(array_map(
+                fn (PlaylistItem $i) => (int) $i->pista_id,
+                array_filter($items, fn (PlaylistItem $i) => ! $i->esPausa()),
+            ));
+
+            return [$pistas, null, $items];
+        }
 
         if (isset($datos['album'])) {
             $album = Album::query()->visiblesPara($usuario)->findOrFail((int) $datos['album']);
@@ -304,7 +410,7 @@ class PlaylistController extends Controller
                 throw ValidationException::withMessages(['album' => 'Ese álbum no tiene temas.']);
             }
 
-            return [$pistas, $album];
+            return [$pistas, $album, null];
         }
 
         $pistas = array_values(array_map('intval', $datos['pistas']));
@@ -313,7 +419,72 @@ class PlaylistController extends Controller
             throw ValidationException::withMessages(['pistas' => 'Alguno de esos temas no está habilitado para vos.']);
         }
 
-        return [$pistas, null];
+        return [$pistas, null, null];
+    }
+
+    /**
+     * Las filas elegidas de una playlist, en el orden en que vinieron. Tienen
+     * que ser de playlists que quien copia ve, y sus temas, escuchables.
+     *
+     * @param  array<int|string>  $ids
+     * @return list<PlaylistItem>
+     */
+    private function itemsQueSeCopian(User $usuario, array $ids): array
+    {
+        $ids = array_values(array_map(intval(...), $ids));
+        $porId = PlaylistItem::query()->with('playlist')->whereKey($ids)->get()->keyBy('id');
+        $items = array_map(fn (int $id) => $porId[$id], $ids);
+
+        foreach ($porId->pluck('playlist')->unique('id') as $origen) {
+            $this->soloSiLoPuedeVer($origen->esVisiblePara($usuario));
+        }
+
+        $pistas = array_values(array_map(
+            fn (PlaylistItem $i) => (int) $i->pista_id,
+            array_filter($items, fn (PlaylistItem $i) => ! $i->esPausa()),
+        ));
+
+        if (count($this->soloEscuchables($usuario, $pistas)) !== count($pistas)) {
+            throw ValidationException::withMessages(['items' => 'Alguno de esos temas no está habilitado para vos.']);
+        }
+
+        return $items;
+    }
+
+    /**
+     * «3 temas y 1 pausa».
+     *
+     * @param  array{temas: int, pausas: int}  $cuenta
+     */
+    private static function cuantos(array $cuenta): string
+    {
+        $partes = [];
+
+        if ($cuenta['temas'] > 0) {
+            $partes[] = $cuenta['temas'] === 1 ? 'un tema' : "{$cuenta['temas']} temas";
+        }
+
+        if ($cuenta['pausas'] > 0) {
+            $partes[] = $cuenta['pausas'] === 1 ? 'una pausa' : "{$cuenta['pausas']} pausas";
+        }
+
+        return implode(' y ', $partes);
+    }
+
+    /** «un tema», «3 temas». */
+    private static function temas(int $n): string
+    {
+        return $n === 1 ? 'un tema' : "{$n} temas";
+    }
+
+    /** «1:30», «12:05», «1:02:00». */
+    private static function tiempo(int $segundos): string
+    {
+        $h = intdiv($segundos, 3600);
+        $m = intdiv($segundos % 3600, 60);
+        $s = str_pad((string) ($segundos % 60), 2, '0', STR_PAD_LEFT);
+
+        return $h > 0 ? $h.':'.str_pad((string) $m, 2, '0', STR_PAD_LEFT).":{$s}" : "{$m}:{$s}";
     }
 
     /**
@@ -348,7 +519,11 @@ class PlaylistController extends Controller
             ? $playlist->items()->whereKey((int) $datos['despues_de'])->firstOrFail()
             : null;
 
-        $playlist->agregarPausa((int) $datos['segundos'], $despuesDe, self::nota($datos));
+        $playlist->cambiar(
+            $this->usuario($request),
+            'Agregó una pausa de '.self::tiempo((int) $datos['segundos']),
+            fn () => $playlist->agregarPausa((int) $datos['segundos'], $despuesDe, self::nota($datos)),
+        );
 
         return back();
     }
@@ -364,8 +539,10 @@ class PlaylistController extends Controller
             'nota' => ['nullable', 'string', 'max:'.self::MAXIMO_DE_UNA_NOTA],
         ]);
 
-        $item->update(['pausa_seg' => (int) $datos['segundos'], 'pausa_nota' => self::nota($datos)]);
-        $playlist->touch();
+        $playlist->cambiar($this->usuario($request), 'Cambió una pausa (ahora de '.self::tiempo((int) $datos['segundos']).')', function () use ($item, $playlist, $datos) {
+            $item->update(['pausa_seg' => (int) $datos['segundos'], 'pausa_nota' => self::nota($datos)]);
+            $playlist->touch();
+        });
 
         return back();
     }
@@ -399,7 +576,11 @@ class PlaylistController extends Controller
             'en.max' => 'El corte tiene que caer adentro del tema (o de la parte).',
         ])['en'];
 
-        $playlist->dividir($item, $en);
+        $playlist->cambiar(
+            $this->usuario($request),
+            "Dividió «{$item->pista->titulo}» en el ".self::tiempo($en),
+            fn () => $playlist->dividir($item, $en),
+        );
 
         return back();
     }
@@ -420,11 +601,15 @@ class PlaylistController extends Controller
             'hasta.max' => 'El tema dura '.intdiv($total, 60).':'.str_pad((string) ($total % 60), 2, '0', STR_PAD_LEFT).': el fin no puede pasarse.',
         ]);
 
-        $item->update([
-            'desde_seg' => (int) $datos['desde'] === 0 ? null : (int) $datos['desde'],
-            'hasta_seg' => (int) $datos['hasta'] === $total ? null : (int) $datos['hasta'],
-        ]);
-        $playlist->touch();
+        $que = "Cambió el tramo de «{$item->pista->titulo}» (".self::tiempo((int) $datos['desde']).' a '.self::tiempo((int) $datos['hasta']).')';
+
+        $playlist->cambiar($this->usuario($request), $que, function () use ($item, $playlist, $datos, $total) {
+            $item->update([
+                'desde_seg' => (int) $datos['desde'] === 0 ? null : (int) $datos['desde'],
+                'hasta_seg' => (int) $datos['hasta'] === $total ? null : (int) $datos['hasta'],
+            ]);
+            $playlist->touch();
+        });
 
         return back();
     }
@@ -438,7 +623,12 @@ class PlaylistController extends Controller
         $continuacion = $playlist->continuacionDe($item);
         abort_if($continuacion === null, 422, 'Esta parte no tiene otra que la continúe.');
 
-        $playlist->unir($item, $continuacion);
+        $item->loadMissing('pista');
+        $playlist->cambiar(
+            $this->usuario($request),
+            "Unió dos partes de «{$item->pista?->titulo}»",
+            fn () => $playlist->unir($item, $continuacion),
+        );
 
         return back();
     }
@@ -447,7 +637,13 @@ class PlaylistController extends Controller
     {
         $this->soloQuienLaEdita($request, $playlist);
 
-        $item->delete();
+        $item->loadMissing('pista');
+        $que = $item->esPausa() ? 'Quitó una pausa de '.self::tiempo((int) $item->pausa_seg) : "Quitó «{$item->pista?->titulo}»";
+
+        $playlist->cambiar($this->usuario($request), $que, function () use ($item, $playlist) {
+            $item->delete();
+            $playlist->touch();
+        });
 
         return back();
     }
@@ -475,13 +671,13 @@ class PlaylistController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($nuevos) {
+        $playlist->cambiar($this->usuario($request), 'Cambió el orden', function () use ($nuevos, $playlist) {
             foreach ($nuevos as $posicion => $id) {
                 PlaylistItem::query()->whereKey($id)->update(['posicion' => $posicion + 1]);
             }
-        });
 
-        $playlist->touch();
+            $playlist->touch();
+        });
 
         return back();
     }

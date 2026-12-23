@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
+    ChartColumn,
     Cloud,
     Disc3,
     History,
@@ -13,6 +14,7 @@ import {
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import ActividadController from '@/actions/App/Http/Controllers/Admin/ActividadController';
+import EstadisticasController from '@/actions/App/Http/Controllers/Admin/EstadisticasController';
 import LugaresController from '@/actions/App/Http/Controllers/Admin/LugaresController';
 import NubeController from '@/actions/App/Http/Controllers/Admin/NubeController';
 import SubirController from '@/actions/App/Http/Controllers/Admin/SubirController';
@@ -124,6 +126,11 @@ const administracion = computed<NavItem[]>(() => {
             title: 'Actividad',
             href: ActividadController.index(),
             icon: History,
+        });
+        items.push({
+            title: 'Estadísticas',
+            href: EstadisticasController.index(),
+            icon: ChartColumn,
         });
     } else if (usuario.esAdmin && usuario.lugarActual) {
         items.push({

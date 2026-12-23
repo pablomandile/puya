@@ -6,6 +6,7 @@ use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LugarActual;
+use App\Http\Middleware\RegistrarVisita;
 use App\Http\Middleware\SoloAdministrador;
 use App\Http\Middleware\SoloEditor;
 use App\Http\Middleware\SoloSuperadministrador;
@@ -30,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             // Antes de Inertia: el rol que comparte depende del lugar elegido.
             LugarActual::class,
+            // Después de LugarActual: anota desde qué lugar entra (estadísticas).
+            RegistrarVisita::class,
             HandleInertiaRequests::class,
             /*
              * Con un preload por chunk el header `Link` pasó los 8 KB en otra app

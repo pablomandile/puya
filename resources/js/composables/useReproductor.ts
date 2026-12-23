@@ -1,8 +1,10 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import AudioController from '@/actions/App/Http/Controllers/AudioController';
+import EscuchaController from '@/actions/App/Http/Controllers/EscuchaController';
 import { useOffline } from '@/composables/useOffline';
 import { useTraerDeLaNube } from '@/composables/useTraerDeLaNube';
+import { tokenXsrf } from '@/lib/http';
 import { esPausa, silencio } from '@/lib/pausa';
 import type { EnLaCola, FilaCancion } from '@/types/catalogo';
 
@@ -27,6 +29,10 @@ import type { EnLaCola, FilaCancion } from '@/types/catalogo';
  * Un tema dividido en partes suena sólo en su tramo (desde/hasta de la fila):
  * se salta al inicio al cargar, se pasa al siguiente al llegar al fin, y la
  * barra muestra el tramo, de 0 a lo que dura.
+ *
+ * Para las estadísticas que ve el superadmin, cuenta cuánto suena de verdad
+ * cada tema (adelantar no suma) y le avisa al servidor cada tanto: ver
+ * «Lo que se escucha», más abajo.
  */
 
 export type ModoRepetir = 'no' | 'lista' | 'tema';
@@ -78,6 +84,110 @@ let fin: number | null = null;
 let terminoElTramo = false;
 
 const { traer } = useTraerDeLaNube();
+
+/* ---------- Lo que se escucha (estadísticas) ---------- */
+
+/** Cada cuánto se avisa mientras suena: si se cierra la pestaña, se pierde menos que esto. */
+const AVISAR_CADA_SEG = 30;
+/** Menos que esto (un tema salteado enseguida) no se avisa. */
+const MINIMO_PARA_AVISAR_SEG = 5;
+/** Entre dos `timeupdate` pasan ~0,25 s: un salto más grande es adelantar, y no suma. */
+const SALTO_SEG = 2;
+
+/**
+ * La escucha del tema que suena: una `clave` propia (la misma en todos los
+ * avisos, así el servidor la actualiza), los segundos que sonó y hasta dónde
+ * ya se avisó.
+ */
+let escucha: {
+    clave: string;
+    pista: number;
+    playlist: number | null;
+    segundos: number;
+    avisados: number;
+    ultimoT: number | null;
+} | null = null;
+/** De qué playlist viene la cola que suena (null: un álbum, unas canciones). */
+let playlistDeLaCola: number | null = null;
+
+function empezarEscucha(p: FilaCancion): void {
+    cerrarEscucha();
+    escucha = {
+        clave: crypto.randomUUID(),
+        pista: p.id,
+        playlist: playlistDeLaCola,
+        segundos: 0,
+        avisados: 0,
+        ultimoT: null,
+    };
+}
+
+/** Con cada `timeupdate` de un tema: suma lo que sonó desde el anterior. */
+function contarEscucha(t: number): void {
+    if (!escucha || !sonando.value) {
+        return;
+    }
+
+    if (escucha.ultimoT !== null) {
+        const paso = t - escucha.ultimoT;
+
+        if (paso > 0 && paso < SALTO_SEG) {
+            escucha.segundos += paso;
+        }
+    }
+
+    escucha.ultimoT = t;
+
+    if (escucha.segundos - escucha.avisados >= AVISAR_CADA_SEG) {
+        avisarEscucha();
+    }
+}
+
+/**
+ * Le dice al servidor cuánto lleva. `keepalive`: sale aunque se esté
+ * cerrando la pestaña. Sin conexión no se intenta (lo guardado en el
+ * dispositivo suena igual, pero no cuenta); si falla, no se insiste.
+ */
+function avisarEscucha(): void {
+    if (!escucha) {
+        return;
+    }
+
+    const segundos = Math.floor(escucha.segundos);
+
+    if (
+        segundos < MINIMO_PARA_AVISAR_SEG ||
+        segundos <= escucha.avisados ||
+        !navigator.onLine
+    ) {
+        return;
+    }
+
+    escucha.avisados = segundos;
+
+    void fetch(EscuchaController.store.url(), {
+        method: 'POST',
+        keepalive: true,
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': tokenXsrf(),
+        },
+        body: JSON.stringify({
+            clave: escucha.clave,
+            pista: escucha.pista,
+            playlist: escucha.playlist,
+            segundos,
+        }),
+    }).catch(() => {});
+}
+
+function cerrarEscucha(): void {
+    avisarEscucha();
+    escucha = null;
+}
 const { estaGuardada } = useOffline();
 
 function leer<T>(clave: string, porDefecto: T): T {
@@ -124,12 +234,21 @@ function elAudio(): HTMLAudioElement {
     audio.addEventListener('play', () => {
         sonando.value = true;
 
+        if (escucha) {
+            escucha.ultimoT = audio!.currentTime;
+        }
+
         if (cuenta && cuenta.desde === null) {
             cuenta.desde = performance.now();
         }
     });
     audio.addEventListener('pause', () => {
         sonando.value = false;
+
+        if (escucha) {
+            avisarEscucha();
+            escucha.ultimoT = null;
+        }
 
         if (cuenta && cuenta.desde !== null) {
             cuenta.acumulado += (performance.now() - cuenta.desde) / 1000;
@@ -152,6 +271,7 @@ function elAudio(): HTMLAudioElement {
 
         const t = audio!.currentTime;
         transcurrido.value = Math.max(0, t - inicio);
+        contarEscucha(t);
 
         if (fin === null || t < fin) {
             terminoElTramo = false;
@@ -173,11 +293,26 @@ function elAudio(): HTMLAudioElement {
             reanudarEn = null;
         }
     });
-    audio.addEventListener('seeked', posicionEnElSistema);
+    audio.addEventListener('seeked', () => {
+        posicionEnElSistema();
+
+        // Adelantar o volver no suma: se sigue contando desde donde quedó.
+        if (escucha) {
+            escucha.ultimoT = audio!.currentTime;
+        }
+    });
     audio.addEventListener('ended', alTerminar);
     audio.addEventListener('error', alFallar);
 
     controlesDelSistema();
+
+    // Antes de que se cierre o se esconda la pestaña, que avise lo que lleva.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            avisarEscucha();
+        }
+    });
+    window.addEventListener('pagehide', avisarEscucha);
 
     return audio;
 }
@@ -204,6 +339,8 @@ async function cargar(i: number): Promise<void> {
     const mia = ++carga;
     const a = elAudio();
 
+    cerrarEscucha();
+
     a.pause();
     indice.value = i;
     transcurrido.value = 0;
@@ -225,6 +362,7 @@ async function cargar(i: number): Promise<void> {
     }
 
     cuenta = null;
+    empezarEscucha(pista);
     a.loop = false;
     inicio = pista.desde ?? 0;
     fin = pista.hasta ?? null;
@@ -323,6 +461,11 @@ function largoDelTramo(delArchivo: number): number {
 
 function alTerminar(): void {
     if (repetir.value === 'tema') {
+        // Otra vuelta es otra escucha.
+        if (cancion.value) {
+            empezarEscucha(cancion.value);
+        }
+
         elAudio().currentTime = inicio;
         void darPlay();
 
@@ -404,9 +547,14 @@ function proximo(
 function reproducir(
     pistas: EnLaCola[],
     desde = 0,
-    opciones: { saltear?: (p: EnLaCola) => boolean } = {},
+    opciones: {
+        saltear?: (p: EnLaCola) => boolean;
+        /** Si la cola es una playlist: su id, para las estadísticas. */
+        playlist?: number;
+    } = {},
 ): void {
     cola.value = [...pistas];
+    playlistDeLaCola = opciones.playlist ?? null;
     saltear = opciones.saltear ?? (() => false);
     erroresSeguidos = 0;
     reintentada = new Set();

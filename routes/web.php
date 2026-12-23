@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ActividadController;
+use App\Http\Controllers\Admin\EstadisticasController;
 use App\Http\Controllers\Admin\HabilitarController;
 use App\Http\Controllers\Admin\LugaresController;
 use App\Http\Controllers\Admin\NubeController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\BibliotecaController;
 use App\Http\Controllers\CarpetaController;
+use App\Http\Controllers\EscuchaController;
 use App\Http\Controllers\LogoDeLugarController;
 use App\Http\Controllers\LugarActualController;
 use App\Http\Controllers\ManualController;
@@ -63,6 +65,8 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     Route::get('albums/{album}/portada', [AlbumController::class, 'portada'])->name('albums.portada');
 
     Route::get('pistas/{pista}/audio', [AudioController::class, 'audio'])->name('pistas.audio');
+    // Cuánto se escuchó (para las estadísticas): el reproductor avisa mientras suena.
+    Route::post('escuchas', [EscuchaController::class, 'store'])->middleware('throttle:escuchas')->name('escuchas.store');
 
     // Darle play a algo que está sólo en la nube lo trae al servidor.
     Route::post('pistas/{pista}/traer', [PistaController::class, 'traer'])->middleware('throttle:traer')->name('pistas.traer');
@@ -190,6 +194,8 @@ Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(functio
 
         // El registro de cambios: quién cambió qué y cuándo.
         Route::get('actividad', [ActividadController::class, 'index'])->name('actividad');
+        // Estadísticas de uso por persona y por lugar.
+        Route::get('estadisticas', [EstadisticasController::class, 'index'])->name('estadisticas');
 
         Route::post('lugares', [LugaresController::class, 'store'])->name('lugares.store');
         Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');

@@ -62,6 +62,7 @@
             ['admin-descargas', 'Descargas'],
             ['admin-offline', 'Escuchar sin conexión'],
             ['admin-actividad', 'Actividad'],
+            ['admin-estadisticas', 'Estadísticas'],
         ]],
         ['problemas', 'Si algo no anda', []],
     ];
@@ -486,6 +487,10 @@
                 <li>
                     Los <strong>controles del sistema</strong> también funcionan: la pantalla de bloqueo del celular, los botones
                     de los auriculares y las teclas multimedia del teclado.
+                </li>
+                <li>
+                    Puya anota qué temas se escuchan, cuánto tiempo y desde qué lugar, y qué días entra cada persona. Lo usa
+                    solo el superadmin, para las <a href="#admin-estadisticas">estadísticas de uso</a>.
                 </li>
             </ul>
 
@@ -983,6 +988,28 @@
                 entendiendo (lo que todavía existe se abre con un clic). Lo que se guarda solo mientras se escribe, como las
                 notas de un script, se anota una vez por rato, no por cada letra. Subir un CD deja una línea por álbum que va
                 contando los temas. Escuchar, tildar y bajar no se registran.
+            </p>
+
+            <h3 id="admin-estadisticas">Estadísticas <span class="etiqueta">Superadmin</span></h3>
+            <p>
+                <strong>Estadísticas</strong>, en la barra lateral, muestra el uso de Puya por persona y por lugar: cuántas
+                personas entraron, cuánto tiempo se escuchó, cuántas reproducciones y cuántos cambios hubo. Se elige el período
+                (7, 30 o 90 días, un año o todo) y se filtra por lugar o por persona; un clic en un lugar o en un nombre de las
+                tablas filtra por ese lugar o esa persona.
+            </p>
+            <ul>
+                <li><strong>Por lugar</strong>: cuántas de sus personas entraron en el período («3 de 8»), el tiempo escuchado,
+                    las reproducciones y los cambios. El lugar es desde donde estaba cada persona en ese momento; lo del
+                    superadmin cuenta como «Sin lugar».</li>
+                <li><strong>Por persona</strong>: el último acceso, cuántos días distintos entró, el tiempo y las reproducciones.
+                    Aparecen también las que no entraron nunca, al final. Los cambios llevan a su <a href="#admin-actividad">Actividad</a>.</li>
+                <li><strong>Lo más escuchado</strong>: los diez temas, álbumes y playlists con más reproducciones.</li>
+            </ul>
+            <p>
+                Una <strong>reproducción</strong> es un tema escuchado por lo menos 30 segundos. El tiempo cuenta lo que sonó de
+                verdad: adelantar no suma, y un tema salteado enseguida suma sus segundos pero no es una reproducción. Lo que se
+                escucha sin conexión no se registra. Los datos empiezan el día en que se agregaron las estadísticas: lo de antes
+                no se guardaba.
             </p>
         </div>
 

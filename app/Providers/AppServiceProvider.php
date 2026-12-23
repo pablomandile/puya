@@ -51,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
          * procesos del hosting. Escuchar no lo usa más de una vez por tema.
          */
         RateLimiter::for('traer', fn (Request $request) => Limit::perMinute(30)->by('traer|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        // El reproductor avisa cada medio minuto, y al cambiar de tema: saltear muchos seguidos suma.
+        RateLimiter::for('escuchas', fn (Request $request) => Limit::perMinute(120)->by('escuchas|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 
     /**

@@ -19,13 +19,14 @@ use InvalidArgumentException;
  *
  * @property int $id
  * @property int|null $user_id
+ * @property int|null $lugar_id
  * @property string $sujeto_tipo
  * @property int|null $sujeto_id
  * @property string $sujeto_nombre
  * @property string $descripcion
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['user_id', 'sujeto_tipo', 'sujeto_id', 'sujeto_nombre', 'descripcion'])]
+#[Fillable(['user_id', 'lugar_id', 'sujeto_tipo', 'sujeto_id', 'sujeto_nombre', 'descripcion'])]
 class Actividad extends Model
 {
     protected $table = 'actividad';
@@ -96,6 +97,8 @@ class Actividad extends Model
 
         return self::query()->create([
             'user_id' => $quien->id,
+            // Desde dónde lo hizo (el superadmin no está en ningún lugar).
+            'lugar_id' => $quien->lugarActual?->id,
             'sujeto_tipo' => $tipo,
             'sujeto_id' => $sujeto->getKey(),
             'sujeto_nombre' => mb_substr((string) $nombre, 0, 255),

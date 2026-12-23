@@ -412,13 +412,13 @@ const reproducirDesde = (i: number) => {
         return;
     }
 
-    reproducir(filas.value, i, { saltear });
+    reproducir(filas.value, i, { saltear, playlist: props.playlist.id });
 };
 
 const reproducirTodo = () =>
     suenaEstaPlaylist.value
         ? alternar()
-        : reproducir(filas.value, 0, { saltear });
+        : reproducir(filas.value, 0, { saltear, playlist: props.playlist.id });
 
 /* ---------- Editar (el dueño o un admin) ---------- */
 

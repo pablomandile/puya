@@ -91,6 +91,64 @@ class Playlist extends Model
     }
 
     /** Su dueño, el superadmin, o un editor o admin del lugar donde se ve. */
+    /**
+     * Una copia para $usuario, que queda como dueño: los mismos temas en el
+     * mismo orden, con sus pausas, notas y partes, y lo que él tenía
+     * desmarcado. Va a la misma carpeta si la puede editar; si no, suelta (y
+     * privada, como toda playlist nueva). No copia los lugares: habilitarla es
+     * cosa de un admin.
+     */
+    public function duplicarPara(User $usuario): self
+    {
+        return DB::transaction(function () use ($usuario) {
+            $carpeta = $this->carpeta;
+
+            $copia = self::query()->create([
+                'user_id' => $usuario->id,
+                'carpeta_id' => $carpeta !== null && $carpeta->laPuedeEditar($usuario) ? $carpeta->id : null,
+                'nombre' => $this->nombreDeCopiaPara($usuario),
+                'descripcion' => $this->descripcion,
+            ]);
+
+            $desmarcados = DB::table('items_desmarcados')
+                ->where('user_id', $usuario->id)
+                ->whereIn('playlist_item_id', $this->items()->select('id'))
+                ->pluck('playlist_item_id')
+                ->all();
+
+            foreach ($this->items as $item) {
+                $nuevo = $copia->items()->create($item->only([
+                    'pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion',
+                ]));
+
+                if (in_array($item->id, $desmarcados, true)) {
+                    DB::table('items_desmarcados')->insert([
+                        'user_id' => $usuario->id,
+                        'playlist_item_id' => $nuevo->id,
+                        'created_at' => now(),
+                    ]);
+                }
+            }
+
+            return $copia;
+        });
+    }
+
+    /** «Nombre copia»; si ya tiene una así, «Nombre copia 2», «copia 3»… */
+    private function nombreDeCopiaPara(User $usuario): string
+    {
+        $suyas = self::query()->where('user_id', $usuario->id)->pluck('nombre')->all();
+
+        for ($n = 1; ; $n++) {
+            $sufijo = $n === 1 ? ' copia' : " copia {$n}";
+            $nombre = mb_substr($this->nombre, 0, 100 - mb_strlen($sufijo)).$sufijo;
+
+            if (! in_array($nombre, $suyas, true)) {
+                return $nombre;
+            }
+        }
+    }
+
     public function laPuedeEditar(?User $user): bool
     {
         if ($user === null || ! $user->estaAprobado()) {

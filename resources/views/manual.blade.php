@@ -545,6 +545,12 @@
                 <span class="boton-ui">Editar</span> cambia el nombre y la descripción, y <span class="boton-ui">Borrar playlist</span>
                 la borra para siempre.
             </p>
+            <p>
+                <span class="boton-ui">Duplicar</span> hace una copia a tu nombre, con los mismos temas, pausas y notas, que se
+                llama como la original con «copia» al final (si ya tenés una, «copia 2»). Sirve para armar una variante sin
+                tocar la original. Cualquiera que vea la playlist la puede duplicar. Si podés editar su carpeta, la copia queda
+                en esa carpeta; si no, queda suelta y la ven solo vos y el superadmin hasta que un admin la habilite.
+            </p>
 
             <h3 id="pausas">Pausas y notas</h3>
             <p>
@@ -790,7 +796,7 @@
                 <li>
                     El <strong>admin de un centro</strong>, mientras está en su centro: aprueba las cuentas de quienes pidieron
                     su centro, suma o saca personas, les cambia el rol ahí y decide qué se ve en su centro. También sube CDs
-                    (quedan habilitados en su centro) y corrige o borra los álbumes que se ven ahí. No toca otros lugares.
+                    y corrige o borra los álbumes que se ven ahí. No toca otros lugares.
                     Si va a un anexo, ahí es coordinador.
                 </li>
                 <li>
@@ -822,8 +828,10 @@
 
             <h3 id="admin-lugares">Lugares</h3>
             <p>
-                Un lugar es un <strong>Centro</strong> o un <strong>Anexo</strong>. <strong>Nada se ve hasta que un admin lo
-                habilita</strong>: cada persona ve lo habilitado en el lugar donde está, más lo que armó.
+                Un lugar es un <strong>Centro</strong> o un <strong>Anexo</strong>. Cada persona ve lo habilitado en el lugar
+                donde está, más lo que armó. <strong>Los álbumes nuevos se habilitan solos en todos los centros</strong> (un
+                centro nuevo arranca viendo todos los álbumes); en los anexos, y para playlists, scripts y carpetas, lo
+                habilita un admin. Un admin puede sacar un álbum de un centro si ahí no corresponde.
             </p>
             <p>
                 El superadmin ve todos en <strong>Lugares</strong>. El admin de un centro ve el suyo en <strong>Qué se ve
@@ -876,7 +884,7 @@
                 <li>En <strong>Subir CD</strong>, arrastrá todos los MP3 de un CD a la zona punteada (o tocala para elegirlos).</li>
                 <li>Puya lee sus etiquetas (álbum, intérprete, año, número de pista) y la carátula, y arma el álbum solo.</li>
                 <li>Los temas de un compilado que se suben juntos quedan en el mismo álbum.</li>
-                <li>Al terminar, revisá el álbum y habilitalo en los lugares que corresponda. Si lo sube el admin de un centro, queda habilitado en su centro.</li>
+                <li>El álbum nuevo queda habilitado en todos los centros. Al terminar, revisalo y habilitalo en los anexos que corresponda.</li>
             </ol>
             <x-manual-figura archivo="subir" pie="Subir CD: se sueltan los MP3 en la zona punteada." />
 
@@ -901,7 +909,7 @@
             <ol>
                 <li>En «Conectar una nube», poné un nombre y la carpeta (por ejemplo <code>onedrive:Tarpa</code>) y tocá <span class="boton-ui">Conectar</span>. <span class="boton-ui">Probar</span> verifica que se pueda leer.</li>
                 <li><span class="boton-ui">Explorar</span> recorre las carpetas: tildá las de los CDs (o <strong>Elegir todas las que faltan</strong>) e importalas. Las ya importadas dicen <strong>«En la biblioteca»</strong>.</li>
-                <li>El álbum aparece enseguida con sus datos y su carátula, sin bajar todo el audio.</li>
+                <li>El álbum aparece enseguida con sus datos y su carátula, sin bajar todo el audio, y se ve en todos los centros.</li>
             </ol>
             <p>
                 Cada tema se trae al servidor la primera vez que alguien lo escucha. Desde la página del álbum,

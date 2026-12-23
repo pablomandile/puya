@@ -13,8 +13,9 @@ use Inertia\Response;
 /**
  * Subir un CD: la pantalla arrastra todos los MP3 y los manda de a uno.
  *
- * Lo sube el superadmin o el admin de un Centro. Lo que sube el admin de un
- * Centro queda habilitado en su Centro: si no, no lo vería ni él.
+ * Lo sube el superadmin o el admin de un Centro. Un álbum nuevo se habilita
+ * solo en todos los Centros (AgregarPista). Si el admin de un Centro sube a un
+ * álbum que ya existía, se suma a su Centro: si no, no lo vería ni él.
  */
 class SubirController extends Controller
 {

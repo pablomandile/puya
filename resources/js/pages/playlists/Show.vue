@@ -5,6 +5,7 @@ import {
     Check,
     ChevronRight,
     Cloud,
+    Copy,
     FileText,
     Folder,
     FolderInput,
@@ -80,6 +81,19 @@ const props = defineProps<{
 
 /** «Armar script»: un script nuevo con el nombre y el contenido de esta playlist. Lo puede hacer cualquiera. */
 const { armarDesdePlaylist } = useScripts();
+
+/** «Duplicar»: una copia suya, «… copia». Lo puede hacer cualquiera que la vea. */
+const duplicando = ref(false);
+
+const duplicar = () =>
+    router.post(
+        PlaylistController.duplicar.url(props.playlist.id),
+        {},
+        {
+            onStart: () => (duplicando.value = true),
+            onFinish: () => (duplicando.value = false),
+        },
+    );
 
 /*
  * Una copia local de las filas: al arrastrar o quitar, la pantalla cambia
@@ -669,6 +683,17 @@ const alSoltarTemas = (e: DragEvent) => {
                     >
                         <FileText class="size-4" />
                         Armar script
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        title="Una copia de esta playlist, a tu nombre, para cambiarla sin tocar la original"
+                        data-test="duplicar-playlist"
+                        :disabled="duplicando"
+                        @click="duplicar"
+                    >
+                        <Copy class="size-4" />
+                        Duplicar
                     </Button>
                     <HabilitarEnLugares
                         v-if="lugares.puedeHabilitar"

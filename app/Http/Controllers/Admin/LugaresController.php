@@ -60,7 +60,14 @@ class LugaresController extends Controller
     {
         $lugar = Lugar::create($this->validar($request));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$lugar->nombre}». Ahora elegí qué se ve ahí."]);
+        // Un Centro nuevo arranca viendo todos los álbumes, como los demás Centros.
+        if ($lugar->tipo === Lugar::TIPO_CENTRO) {
+            $lugar->albums()->sync(Album::query()->pluck('id')->all());
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $lugar->tipo === Lugar::TIPO_CENTRO
+            ? "Se creó «{$lugar->nombre}». Ya ve todos los álbumes; elegí qué más se ve ahí."
+            : "Se creó «{$lugar->nombre}». Ahora elegí qué se ve ahí."]);
 
         return redirect()->route('admin.lugares.show', $lugar);
     }

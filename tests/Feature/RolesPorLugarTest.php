@@ -173,7 +173,7 @@ test('el admin de un Centro ve y maneja sólo su Centro', function () {
     estandoEn($this->ana, $this->centro)->patch(route('admin.usuarios.superadmin', $beto), ['superadmin' => true])->assertNotFound();
 });
 
-test('el admin de un Centro sube CDs y quedan en su Centro', function () {
+test('el admin de un Centro sube CDs y quedan en todos los Centros', function () {
     Storage::fake('local');
 
     estandoEn($this->ana, $this->centro)->get(route('admin.subir'))->assertOk();
@@ -181,10 +181,51 @@ test('el admin de un Centro sube CDs y quedan en su Centro', function () {
         ->post(route('admin.subir.store'), ['archivo' => Mp3DePrueba::crear(['album' => 'Coplas'])], ['Accept' => 'application/json'])
         ->assertCreated();
 
-    expect(Album::sole()->lugares()->pluck('lugares.id')->all())->toBe([$this->centro->id]);
+    expect(Album::sole()->lugares()->orderBy('lugares.id')->pluck('lugares.id')->all())
+        ->toBe([$this->centro->id, $this->otroCentro->id]);
 
     // En el Anexo es coordinador: no sube.
     estandoEn($this->ana, $this->anexo)->get(route('admin.subir'))->assertNotFound();
+});
+
+/* ---------- Lo nuevo se ve en los Centros ---------- */
+
+test('un álbum nuevo se ve en todos los Centros, no en los Anexos', function () {
+    Storage::fake('local');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.subir.store'), ['archivo' => Mp3DePrueba::crear(['album' => 'Coplas', 'artist' => 'Coro'])], ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    $album = Album::sole();
+    expect($album->lugares()->orderBy('lugares.id')->pluck('lugares.id')->all())
+        ->toBe([$this->centro->id, $this->otroCentro->id]);
+
+    // Si un admin lo saca de un Centro, subir otro tema del mismo CD no lo vuelve a poner.
+    $album->lugares()->detach($this->otroCentro);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.subir.store'), ['archivo' => Mp3DePrueba::crear(['album' => 'Coplas', 'artist' => 'Coro', 'title' => 'Otro tema'], nombre: 'otro.mp3')], ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    expect($album->lugares()->pluck('lugares.id')->all())->toBe([$this->centro->id]);
+});
+
+test('las playlists, scripts y carpetas nuevas siguen siendo privadas', function () {
+    $this->actingAs($this->ana)->post(route('playlists.store'), ['nombre' => 'Mía']);
+
+    expect(Playlist::sole()->lugares()->exists())->toBeFalse();
+});
+
+test('un Centro nuevo ve todos los álbumes; un Anexo nuevo, ninguno', function () {
+    $album = Album::factory()->create();
+    $jefa = User::factory()->admin()->create();
+
+    $this->actingAs($jefa)->post(route('admin.lugares.store'), ['nombre' => 'Centro Nuevo', 'tipo' => Lugar::TIPO_CENTRO]);
+    $this->actingAs($jefa)->post(route('admin.lugares.store'), ['nombre' => 'Anexo Nuevo', 'tipo' => Lugar::TIPO_ANEXO]);
+
+    expect(Lugar::query()->where('nombre', 'Centro Nuevo')->sole()->albums()->pluck('albums.id')->all())->toBe([$album->id])
+        ->and(Lugar::query()->where('nombre', 'Anexo Nuevo')->sole()->albums()->exists())->toBeFalse();
 });
 
 test('el admin de un Centro corrige lo que se ve en su Centro, y nada más', function () {

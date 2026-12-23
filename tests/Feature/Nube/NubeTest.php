@@ -2,6 +2,7 @@
 
 use App\Models\Album;
 use App\Models\Fuente;
+use App\Models\Lugar;
 use App\Models\Pista;
 use App\Models\User;
 use App\Nube\Lectores\LectorRclone;
@@ -359,4 +360,14 @@ test('en la página del álbum se ve dónde está cada pista', function () {
             ->where('pistas.1.enServer', false)
             ->where('pistas.1.enNube', true)
             ->missing('pistas.0.tags._album'));
+});
+
+test('un álbum importado de la nube se ve en todos los Centros, no en los Anexos', function () {
+    $centro = Lugar::factory()->create();
+    $anexo = Lugar::factory()->anexo()->create();
+    enLaNube('Cantos/01 - Uno.mp3');
+
+    importar('Cantos')->assertOk();
+
+    expect(Album::sole()->lugares()->pluck('lugares.id')->all())->toBe([$centro->id]);
 });

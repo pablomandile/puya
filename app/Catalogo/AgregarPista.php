@@ -48,6 +48,10 @@ class AgregarPista
         $hash = (string) sha1_file($ruta);
         $album = $this->albumPara($tags, $admin, $lote);
 
+        if ($album->wasRecentlyCreated) {
+            $album->habilitarEnLosCentros();
+        }
+
         $repetida = $album->pistas()->where('hash', $hash)->first();
 
         if ($repetida) {

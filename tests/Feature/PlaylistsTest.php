@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Album;
+use App\Models\Carpeta;
 use App\Models\Pista;
 use App\Models\Playlist;
 use App\Models\PlaylistItem;
@@ -546,4 +547,77 @@ test('a una pausa se le cambia la nota, y se le borra', function () {
         ->patch(route('playlists.cambiarPausa', [$playlist, $pausa]), ['segundos' => 15, 'nota' => ''])
         ->assertRedirect();
     expect($pausa->fresh())->pausa_nota->toBeNull()->pausa_seg->toBe(15);
+});
+
+/* ---------- Duplicar ---------- */
+
+test('duplicar copia los temas, las pausas y las partes, y se llama «… copia»', function () {
+    $playlist = playlistConTemas();
+    $playlist->update(['descripcion' => 'Para el auto']);
+    $items = $playlist->items()->get();
+    $playlist->agregarPausa(20, $items[0], 'Respirar');
+    $playlist->dividir($items[1]->fresh(), 30);
+
+    $this->actingAs($this->duenio)
+        ->post(route('playlists.duplicar', $playlist))
+        ->assertRedirect(route('playlists.show', $copia = Playlist::query()->latest('id')->first()))
+        ->assertSessionHas('inertia.flash_data.toast.message', fn ($m) => str_starts_with($m, 'Se creó «Para el viaje copia».'));
+
+    $deLaOriginal = fn (Playlist $p) => $p->items()->get()
+        ->map(fn ($i) => $i->only(['pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion']))
+        ->all();
+
+    expect($copia->nombre)->toBe('Para el viaje copia')
+        ->and($copia->descripcion)->toBe('Para el auto')
+        ->and($copia->user_id)->toBe($this->duenio->id)
+        ->and($copia->lugares()->exists())->toBeFalse()
+        ->and($deLaOriginal($copia))->toBe($deLaOriginal($playlist))
+        ->and($playlist->items()->count())->toBe(5);
+});
+
+test('duplicar otra vez la llama «copia 2»', function () {
+    $playlist = playlistConTemas();
+
+    $this->actingAs($this->duenio)->post(route('playlists.duplicar', $playlist));
+    $this->actingAs($this->duenio)->post(route('playlists.duplicar', $playlist));
+
+    expect(Playlist::query()->where('user_id', $this->duenio->id)->pluck('nombre')->all())
+        ->toBe(['Para el viaje', 'Para el viaje copia', 'Para el viaje copia 2']);
+});
+
+test('quien la ve la duplica y la copia es suya, con lo que tenía desmarcado', function () {
+    $playlist = playlistConTemas();
+    $segundo = $playlist->items()->get()[1];
+    $this->otro->desmarcados()->attach($segundo->id);
+
+    $this->actingAs($this->otro)->post(route('playlists.duplicar', $playlist))->assertRedirect();
+
+    $copia = Playlist::query()->where('user_id', $this->otro->id)->sole();
+    $desmarcados = $this->otro->desmarcados()->pluck('playlist_items.id')->all();
+
+    expect($copia->nombre)->toBe('Para el viaje copia')
+        ->and($desmarcados)->toHaveCount(2)
+        ->and($desmarcados)->toContain($copia->items()->get()[1]->id)
+        ->and(titulosDe($copia))->toBe(['Uno', 'Dos', 'Tres']);
+});
+
+test('no se duplica lo que no se ve', function () {
+    $privada = Playlist::factory()->for($this->duenio)->create();
+
+    $this->actingAs($this->otro)->post(route('playlists.duplicar', $privada))->assertNotFound();
+
+    expect(Playlist::count())->toBe(1);
+});
+
+test('la copia queda en la carpeta sólo si la puede editar', function () {
+    $carpeta = Carpeta::factory()->for($this->duenio)->create();
+    enLugar($carpeta);
+    $playlist = playlistConTemas();
+    $playlist->update(['carpeta_id' => $carpeta->id]);
+
+    $this->actingAs($this->duenio)->post(route('playlists.duplicar', $playlist));
+    $this->actingAs($this->otro)->post(route('playlists.duplicar', $playlist));
+
+    expect(Playlist::query()->where('user_id', $this->duenio->id)->latest('id')->first()->carpeta_id)->toBe($carpeta->id)
+        ->and(Playlist::query()->where('user_id', $this->otro->id)->sole()->carpeta_id)->toBeNull();
 });

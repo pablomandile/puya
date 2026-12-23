@@ -178,6 +178,22 @@ class PlaylistController extends Controller
         return redirect()->route('playlists.show', $playlist);
     }
 
+    /** Duplicar: la puede copiar cualquiera que la vea, y la copia es suya. */
+    public function duplicar(Request $request, Playlist $playlist): RedirectResponse
+    {
+        $usuario = $this->usuario($request);
+        $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
+
+        $copia = $playlist->duplicarPara($usuario);
+
+        // Como al crear una: suelta, no está en ningún lugar.
+        $privada = $usuario->esAdmin() || $copia->carpeta_id !== null ? '' : ' '.self::AVISO_PRIVADA;
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$copia->nombre}».".$privada]);
+
+        return redirect()->route('playlists.show', $copia);
+    }
+
     public function update(Request $request, Playlist $playlist): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);

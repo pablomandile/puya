@@ -60,6 +60,10 @@ class ImportarCarpeta
             ],
         );
 
+        if ($album->wasRecentlyCreated) {
+            $album->habilitarEnLosCentros();
+        }
+
         $yaEstan = $album->pistas()->pluck('ruta_en_nube')->all();
         $nuevas = 0;
 

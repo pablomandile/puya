@@ -123,6 +123,17 @@ class Album extends Model
             && $this->lugares()->whereNotIn('lugares.id', $administra)->doesntExist();
     }
 
+    /**
+     * Un álbum nuevo se ve en todos los Centros desde que se crea (un admin
+     * lo puede deshabilitar después). En los Anexos, se habilita a mano.
+     */
+    public function habilitarEnLosCentros(): void
+    {
+        $this->lugares()->syncWithoutDetaching(
+            Lugar::query()->where('tipo', Lugar::TIPO_CENTRO)->pluck('id')->all(),
+        );
+    }
+
     public function esDeLaNube(): bool
     {
         return $this->fuente_id !== null;

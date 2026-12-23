@@ -7,6 +7,7 @@ import {
     ChevronRight,
     Cloud,
     Copy,
+    FileJson,
     FileText,
     Folder,
     FolderInput,
@@ -38,6 +39,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import CarpetaController from '@/actions/App/Http/Controllers/CarpetaController';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
+import RespaldoController from '@/actions/App/Http/Controllers/RespaldoController';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import InputError from '@/components/InputError.vue';
 import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
@@ -73,6 +75,7 @@ import type { Entrada } from '@/lib/bloques';
 import { duracion, duracionLarga } from '@/lib/formato';
 import { pedirJson } from '@/lib/http';
 import { useSeleccion } from '@/composables/useSeleccion';
+import { temasYPausas } from '@/lib/respaldo';
 import { textoDePausa } from '@/lib/pausa';
 import { interpretes } from '@/routes';
 import { show as verAlbum } from '@/routes/albums';
@@ -717,13 +720,7 @@ const desagrupar = (b: BloqueDePlaylist) =>
         },
     );
 
-const cuantoTiene = (e: EncabezadoDeBloque) =>
-    [
-        e.temas ? (e.temas === 1 ? 'un tema' : `${e.temas} temas`) : '',
-        e.pausas ? (e.pausas === 1 ? 'una pausa' : `${e.pausas} pausas`) : '',
-    ]
-        .filter(Boolean)
-        .join(' y ');
+const cuantoTiene = (e: EncabezadoDeBloque) => temasYPausas(e.temas, e.pausas);
 
 const quitarBloque = async (e: EncabezadoDeBloque) => {
     if (
@@ -1078,6 +1075,20 @@ const alSoltarTemas = (e: DragEvent) => {
                     >
                         <Copy class="size-4" />
                         Duplicar
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        title="Un archivo con esta playlist, para guardarlo o cargarlo después desde «Exportar e importar»"
+                        as-child
+                    >
+                        <a
+                            :href="RespaldoController.playlist.url(playlist.id)"
+                            data-test="exportar-playlist"
+                        >
+                            <FileJson class="size-4" />
+                            Exportar
+                        </a>
                     </Button>
                     <!-- Un grupo se inserta (copiado) en otra playlist. -->
                     <DropdownMenu

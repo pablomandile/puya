@@ -47,6 +47,7 @@ const singular: Record<string, string> = {
     lugar: 'Lugar',
     usuario: 'Usuario',
     nube: 'Nube',
+    backup: 'Backup',
 };
 
 const filtrar = (cambio: { usuario?: number | null; tipo?: string | null }) => {
@@ -131,7 +132,8 @@ const porDia = computed(() => {
             <h1 class="text-xl font-semibold">Actividad</h1>
             <p class="text-sm text-muted-foreground">
                 Quién cambió qué y cuándo: playlists, carpetas, scripts,
-                álbumes, lugares, usuarios y la nube. Lo más nuevo, arriba.
+                álbumes, lugares, usuarios, la nube y los backups. Lo más nuevo,
+                arriba.
             </p>
         </div>
 
@@ -227,7 +229,7 @@ const porDia = computed(() => {
                         <span
                             v-else
                             :title="
-                                l.tipo === 'usuario' || l.tipo === 'nube'
+                                ['usuario', 'nube', 'backup'].includes(l.tipo)
                                     ? undefined
                                     : 'Ya no existe'
                             "

@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { conServidor, ROOT } from './entorno.mjs';
+import { BASE, conServidor, ROOT } from './entorno.mjs';
 import {
     abrirNavegador,
     CELULAR,
@@ -372,6 +372,38 @@ await conServidor(async () => {
         await ana.waitForSelector('[data-test="subir-logo"]');
         await ana.waitForTimeout(300);
         await guardar(ana, 'editar-lugar');
+        await ana.keyboard.press('Escape');
+
+        // ---------- Backups: el de ejemplo trae una playlist que cambió y una borrada ----------
+        await ir(ana, '/admin/backups');
+        await ana.locator('[data-test^="restaurar-backup-"]').first().click();
+        await ana.waitForSelector('[data-test="elegir-del-archivo"]');
+        await ana.setViewportSize({ width: 1280, height: 1320 });
+        await esperar(ana, 300);
+        await guardar(ana, 'restaurar');
+        await ana.setViewportSize({ width: 1280, height: 860 });
+
+        // ---------- Importar: Lucía elige un archivo que exportó (no importa nada) ----------
+        const luciaImporta = await pestania(navegador);
+        await entrar(luciaImporta, 'editor');
+        await Promise.all([
+            luciaImporta.waitForURL((u) => u.pathname !== '/lugar'),
+            luciaImporta.getByText('Centro Ejemplo').click(),
+        ]);
+        const exportado = await luciaImporta.request.get(
+            `${BASE}/respaldo/exportar`,
+        );
+        await ir(luciaImporta, '/respaldo');
+        await luciaImporta.setInputFiles('[data-test="archivo-importar"]', {
+            name: 'Puya - Todo lo de Lucía Editora.json',
+            mimeType: 'application/json',
+            buffer: await exportado.body(),
+        });
+        await luciaImporta.waitForSelector('[data-test="elegir-del-archivo"]');
+        await luciaImporta.setViewportSize({ width: 1280, height: 1060 });
+        await esperar(luciaImporta, 300);
+        await guardar(luciaImporta, 'importar');
+        await luciaImporta.close();
     } finally {
         await navegador.close();
     }

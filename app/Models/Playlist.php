@@ -194,7 +194,7 @@ class Playlist extends Model
                 return null;
             }
 
-            $this->restaurar($cambio->antes);
+            $this->volverA($cambio->antes);
             $cambio->update(['deshecho' => true]);
             Actividad::registrar($quien, $this, "Deshizo «{$cambio->descripcion}»");
 
@@ -213,7 +213,7 @@ class Playlist extends Model
                 return null;
             }
 
-            $this->restaurar($cambio->despues);
+            $this->volverA($cambio->despues);
             $cambio->update(['deshecho' => false]);
             Actividad::registrar($quien, $this, "Rehízo «{$cambio->descripcion}»");
 
@@ -273,7 +273,7 @@ class Playlist extends Model
      *
      * @param  array<string, mixed>  $estado
      */
-    private function restaurar(array $estado): void
+    public function volverA(array $estado): void
     {
         $bloques = $this->restaurarBloques($estado['bloques'] ?? []);
 
@@ -320,7 +320,7 @@ class Playlist extends Model
         }
 
         /** @var list<array{0: int, 1: int}> $desmarcados */
-        $desmarcados = array_values(array_filter($estado['desmarcados'], fn (array $d) => isset($vuelven[$d[1]])));
+        $desmarcados = array_values(array_filter($estado['desmarcados'] ?? [], fn (array $d) => isset($vuelven[$d[1]])));
         $usuarios = User::query()->whereKey(array_unique(array_column($desmarcados, 0)))->pluck('id')->flip();
 
         DB::table('items_desmarcados')->insertOrIgnore(array_values(array_map(
@@ -379,7 +379,7 @@ class Playlist extends Model
     }
 
     /** Borra los bloques que se quedaron sin ningún ítem (ni propio ni de un bloque de adentro). */
-    private function podarBloques(): void
+    public function podarBloques(): void
     {
         $padres = $this->bloques()->pluck('padre_id', 'id')->all();
 

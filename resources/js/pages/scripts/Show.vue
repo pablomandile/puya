@@ -4,6 +4,7 @@ import {
     AudioLines,
     Check,
     FileDown,
+    FileJson,
     FileText,
     Hourglass,
     ListMusic,
@@ -14,6 +15,7 @@ import {
     X,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import RespaldoController from '@/actions/App/Http/Controllers/RespaldoController';
 import ScriptController from '@/actions/App/Http/Controllers/ScriptController';
 import InputError from '@/components/InputError.vue';
 import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
@@ -384,6 +386,20 @@ const actualizado = computed(() =>
                     <a :href="ScriptController.texto.url(script.id)">
                         <FileText class="size-4" />
                         Descargar .txt
+                    </a>
+                </Button>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    title="Un archivo de Puya con este script, para cargarlo después desde «Exportar e importar»"
+                    as-child
+                >
+                    <a
+                        :href="RespaldoController.script.url(script.id)"
+                        data-test="exportar-script"
+                    >
+                        <FileJson class="size-4" />
+                        Exportar
                     </a>
                 </Button>
 

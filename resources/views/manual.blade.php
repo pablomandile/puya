@@ -44,6 +44,7 @@
             ['script-escribir', 'Comentarios y notas'],
             ['script-exportar', 'PDF y texto'],
         ]],
+        ['respaldo', 'Exportar e importar', []],
         ['bloqueo', 'Bloqueo de pantalla', [
             ['bloqueo-poner', 'Cómo se bloquea'],
             ['bloqueo-que', 'Qué pasa mientras está bloqueada'],
@@ -64,6 +65,7 @@
             ['admin-offline', 'Escuchar sin conexión'],
             ['admin-actividad', 'Actividad'],
             ['admin-estadisticas', 'Estadísticas'],
+            ['admin-backups', 'Backups'],
         ]],
         ['problemas', 'Si algo no anda', []],
     ];
@@ -741,7 +743,33 @@
             <p>
                 <span class="boton-ui">Exportar PDF</span> baja el script listo para imprimir, y <span class="boton-ui">Descargar .txt</span>
                 en texto simple, para pegarlo en un mensaje. Quién lo ve y quién lo edita sigue las mismas reglas que una playlist.
+                <span class="boton-ui">Exportar</span> lo baja como archivo de Puya, para <a href="#respaldo">cargarlo de nuevo</a>.
             </p>
+        </div>
+
+        {{-- ============================================================ --}}
+        <div class="capitulo">
+            <h2 id="respaldo">Exportar e importar</h2>
+            <p>
+                Tus playlists, carpetas, grupos y scripts se pueden guardar en un archivo (un <code>.json</code>) y volver a
+                cargar cuando quieras: para tener una copia propia, o para pasarle a alguien una sesión armada. El archivo
+                guarda qué temas van y en qué orden, con sus pausas, partes y grupos; la música no viaja, queda en Puya.
+            </p>
+            <ul>
+                <li><strong>Todo lo tuyo:</strong> en el menú de tu nombre (abajo en la barra lateral),
+                    <span class="boton-ui">Exportar e importar</span> y después <span class="boton-ui">Exportar todo lo mío</span>.
+                    Entran tus carpetas con lo que tienen adentro, tus playlists, tus grupos y tus scripts.</li>
+                <li><strong>Una sola cosa:</strong> el botón <span class="boton-ui">Exportar</span> de una playlist, un grupo, una
+                    carpeta (con sus playlists) o un script. Sirve con cualquiera que veas, aunque no sea tuya.</li>
+                <li><strong>Importar:</strong> en la misma página, <span class="boton-ui">Elegir archivo…</span>. Aparece lo que
+                    trae, con una casilla para cada cosa; destildá lo que no quieras y tocá <span class="boton-ui">Importar</span>.</li>
+            </ul>
+            <p>
+                Lo importado entra como <strong>copias nuevas, tuyas y privadas</strong>, con los mismos nombres: no cambia nada de
+                lo que ya hay, ni siquiera si importás algo que ya existe. Los temas que no tenés habilitados en tus lugares (o que
+                ya no están en el catálogo) quedan afuera, y el aviso dice cuántos.
+            </p>
+            <x-manual-figura archivo="importar" pie="Importar: lo que trae el archivo, con una casilla para cada cosa." />
         </div>
 
         {{-- ============================================================ --}}
@@ -1007,7 +1035,7 @@
             <h3 id="admin-actividad">Actividad <span class="etiqueta">Superadmin</span></h3>
             <p>
                 <strong>Actividad</strong>, en la barra lateral, es el registro de quién cambió qué y cuándo: playlists,
-                carpetas, scripts, álbumes y temas, lugares, usuarios y la nube. Lo más nuevo va arriba, agrupado por día. Se
+                carpetas, scripts, álbumes y temas, lugares, usuarios, la nube y los backups. Lo más nuevo va arriba, agrupado por día. Se
                 filtra por persona (el menú, o un clic en un nombre) y por tipo. Desde <strong>Usuarios</strong>, el botón
                 <span class="boton-ui">Actividad</span> de cada persona muestra solo lo suyo.
             </p>
@@ -1039,6 +1067,34 @@
                 escucha sin conexión no se registra. Los datos empiezan el día en que se agregaron las estadísticas: lo de antes
                 no se guardaba.
             </p>
+
+            <h3 id="admin-backups">Backups <span class="etiqueta">Superadmin</span></h3>
+            <p>
+                <strong>Backups</strong>, en la barra lateral, guarda copias de todas las playlists, carpetas, grupos y scripts de
+                Puya, de todas las personas, con sus dueños y sus lugares. No copia la música: esa queda donde está.
+            </p>
+            <ul>
+                <li><strong>Automáticos:</strong> de entrada, uno cada 10 días, de madrugada, y se guardan los últimos 10 (los más
+                    viejos se borran solos). Las dos cosas se cambian en la misma página, y se pueden apagar.</li>
+                <li><span class="boton-ui">Hacer un backup ahora</span> guarda uno en el momento, por ejemplo antes de un cambio
+                    grande. Cuenta entre los que se guardan.</li>
+                <li>Cada backup se puede <strong>descargar</strong>, para tenerlo fuera de Puya, y volver a cargar con
+                    <span class="boton-ui">Subir un backup</span>.</li>
+            </ul>
+            <p>
+                <span class="boton-ui">Restaurar…</span> muestra todo lo que tiene el backup y cómo está cada cosa hoy:
+                <em>Igual</em>, <em>Cambió</em> o <em>Ya no está</em>. Vienen tildadas las que cambiaron o se borraron; elegí cuáles
+                volver atrás y tocá <span class="boton-ui">Restaurar</span>.
+            </p>
+            <ul>
+                <li>Lo elegido vuelve a como estaba ese día. Lo borrado reaparece, con su mismo dueño, sus lugares y, si era de una
+                    carpeta, en su carpeta.</li>
+                <li>Lo que se creó después del backup <strong>no se toca</strong>: no aparece en la lista.</li>
+                <li>Antes de restaurar, Puya guarda solo un backup de cómo estaba todo («Antes de restaurar»), por si hay que volver.</li>
+                <li>En una playlist, la restauración queda en <a href="#deshacer">Deshacer</a> como un cambio más.</li>
+                <li>Un tema que después se borró del catálogo no puede volver: el aviso dice cuántos faltaron.</li>
+            </ul>
+            <x-manual-figura archivo="restaurar" pie="Restaurar: una playlist cambió y otra ya no está; las dos vienen tildadas." />
         </div>
 
         {{-- ============================================================ --}}

@@ -1,6 +1,8 @@
 <?php
 
+use App\Backups\Backups;
 use App\Http\Controllers\Admin\ActividadController;
+use App\Http\Controllers\Admin\BackupsController;
 use App\Http\Controllers\Admin\EstadisticasController;
 use App\Http\Controllers\Admin\HabilitarController;
 use App\Http\Controllers\Admin\LugaresController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\LugarActualController;
 use App\Http\Controllers\ManualController;
 use App\Http\Controllers\PistaController;
 use App\Http\Controllers\PlaylistController;
+use App\Http\Controllers\RespaldoController;
 use App\Http\Controllers\ScriptController;
 use Illuminate\Support\Facades\Route;
 
@@ -124,6 +127,14 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
         Route::delete('scripts/{script}/bloques/{bloque}', [ScriptController::class, 'quitarBloque'])->name('scripts.quitarBloque');
         Route::patch('scripts/{script}/lineas/{linea}', [ScriptController::class, 'comentar'])->name('scripts.comentar');
     });
+
+    // Exportar e importar: cada uno lo suyo (o lo que ve), en un archivo JSON.
+    Route::get('respaldo', [RespaldoController::class, 'index'])->name('respaldo');
+    Route::get('respaldo/exportar', [RespaldoController::class, 'exportar'])->name('respaldo.exportar');
+    Route::post('respaldo/importar', [RespaldoController::class, 'importar'])->name('respaldo.importar');
+    Route::get('playlists/{playlist}/exportar', [RespaldoController::class, 'playlist'])->name('playlists.exportar');
+    Route::get('carpetas/{carpeta}/exportar', [RespaldoController::class, 'carpeta'])->name('carpetas.exportar');
+    Route::get('scripts/{script}/exportar', [RespaldoController::class, 'script'])->name('scripts.exportar');
 });
 
 // Guardar sin conexión: el editor o el admin del lugar donde está (y el superadmin).
@@ -201,6 +212,16 @@ Route::middleware(['auth', 'verified', 'aprobado', 'superadmin'])->group(functio
         Route::get('actividad', [ActividadController::class, 'index'])->name('actividad');
         // Estadísticas de uso por persona y por lugar.
         Route::get('estadisticas', [EstadisticasController::class, 'index'])->name('estadisticas');
+
+        // Los backups de toda la app. {archivo} sólo puede ser un nombre de backup: nunca una ruta.
+        Route::get('backups', [BackupsController::class, 'index'])->name('backups');
+        Route::post('backups', [BackupsController::class, 'store'])->name('backups.store');
+        Route::post('backups/subir', [BackupsController::class, 'subir'])->name('backups.subir');
+        Route::patch('backups/programa', [BackupsController::class, 'programar'])->name('backups.programar');
+        Route::get('backups/{archivo}', [BackupsController::class, 'show'])->where('archivo', Backups::PATRON)->name('backups.show');
+        Route::get('backups/{archivo}/descargar', [BackupsController::class, 'descargar'])->where('archivo', Backups::PATRON)->name('backups.descargar');
+        Route::post('backups/{archivo}/restaurar', [BackupsController::class, 'restaurar'])->where('archivo', Backups::PATRON)->name('backups.restaurar');
+        Route::delete('backups/{archivo}', [BackupsController::class, 'destroy'])->where('archivo', Backups::PATRON)->name('backups.destroy');
 
         Route::post('lugares', [LugaresController::class, 'store'])->name('lugares.store');
         Route::patch('lugares/{lugar}', [LugaresController::class, 'update'])->name('lugares.update');

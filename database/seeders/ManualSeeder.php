@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Backups\ArmarArchivo;
+use App\Backups\Backups;
 use App\Catalogo\AgregarPista;
 use App\Lugares\Habilitar;
 use App\Lugares\NormalizarLogo;
@@ -236,6 +238,55 @@ class ManualSeeder extends Seeder
 
         // Marcos destildó un tema para él (el tilde es de cada oyente).
         $marcos->desmarcados()->attach($ceremonia->items()->where('posicion', 4)->value('id'), ['created_at' => now()]);
+
+        $this->backup($lucia);
+    }
+
+    /**
+     * Un backup automático de hace tres días, para Administración → Backups.
+     * Las capturas no cambian nada, así que el backup trae las diferencias que
+     * se ven al restaurar: ese día la ceremonia se llamaba distinto, y había
+     * una playlist de Lucía que después se borró.
+     */
+    private function backup(User $lucia): void
+    {
+        $cuando = now()->subDays(3)->setTime(7, 23);
+        $datos = app(ArmarArchivo::class)->todo(Backups::AUTOMATICO);
+        $datos['creado'] = $cuando->toIso8601ZuluString();
+
+        $tarde = [];
+        foreach ($datos['playlists'] as $i => $p) {
+            if ($p['nombre'] === 'Ceremonia del domingo') {
+                $datos['playlists'][$i]['nombre'] = 'Ceremonia de los domingos';
+                array_pop($datos['playlists'][$i]['items']);
+            }
+            if ($p['nombre'] === 'Meditación de la tarde') {
+                $tarde = $p;
+            }
+        }
+
+        $items = [];
+        foreach ($tarde['items'] as $n => $item) {
+            $items[] = [...$item, 'id' => 90000 + $n, 'bloque_id' => null];
+        }
+
+        $datos['playlists'][] = [
+            ...$tarde,
+            'id' => 9001,
+            'nombre' => 'Ensayo de cantos',
+            'user_id' => $lucia->id,
+            'carpeta_id' => null,
+            'lugares' => [],
+            'bloques' => [],
+            'desmarcados' => [],
+            'items' => $items,
+        ];
+        $datos['resumen']['playlists']++;
+
+        Storage::disk('local')->put(
+            Backups::CARPETA.'/backup-'.$cuando->format('Ymd-His').'.json',
+            (string) json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
+        );
     }
 
     private function persona(string $nombre, string $apodo, string $clave, string $estado = User::ESTADO_APROBADO, bool $confirmada = true, bool $superadmin = false): User

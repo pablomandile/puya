@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
+    FileJson,
     FolderMinus,
     FolderOpen,
     ListMusic,
@@ -11,6 +12,7 @@ import {
 } from '@lucide/vue';
 import { ref } from 'vue';
 import CarpetaController from '@/actions/App/Http/Controllers/CarpetaController';
+import RespaldoController from '@/actions/App/Http/Controllers/RespaldoController';
 import InputError from '@/components/InputError.vue';
 import EtiquetaDeLugares from '@/components/lugares/EtiquetaDeLugares.vue';
 import HabilitarEnLugares from '@/components/lugares/HabilitarEnLugares.vue';
@@ -177,6 +179,20 @@ const total = () => props.adentro.reduce((s, p) => s + p.duracion, 0);
                     :id="carpeta.id"
                     :lugares="lugares"
                 />
+                <Button
+                    size="sm"
+                    variant="outline"
+                    title="Un archivo con la carpeta y sus playlists, para guardarlo o cargarlo después"
+                    as-child
+                >
+                    <a
+                        :href="RespaldoController.carpeta.url(carpeta.id)"
+                        data-test="exportar-carpeta"
+                    >
+                        <FileJson class="size-4" />
+                        Exportar
+                    </a>
+                </Button>
 
                 <template v-if="carpeta.editable">
                     <Button

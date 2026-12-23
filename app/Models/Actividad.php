@@ -42,6 +42,7 @@ class Actividad extends Model
         'lugar' => 'Lugares',
         'usuario' => 'Usuarios',
         'nube' => 'Nube',
+        'backup' => 'Backups',
     ];
 
     /** @return BelongsTo<User, $this> */
@@ -81,6 +82,19 @@ class Actividad extends Model
             $sujeto instanceof Fuente => 'nube',
             default => throw new InvalidArgumentException('No se registra la actividad de '.$sujeto::class),
         };
+    }
+
+    /** Algo sobre un backup (hacerlo, borrarlo, restaurarlo): el sujeto es su archivo. */
+    public static function registrarBackup(User $quien, string $archivo, string $descripcion): self
+    {
+        return self::query()->create([
+            'user_id' => $quien->id,
+            'lugar_id' => $quien->lugarActual?->id,
+            'sujeto_tipo' => 'backup',
+            'sujeto_id' => null,
+            'sujeto_nombre' => mb_substr($archivo, 0, 255),
+            'descripcion' => mb_substr($descripcion, 0, 500),
+        ]);
     }
 
     /**

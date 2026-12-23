@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { LogOut, Settings } from '@lucide/vue';
+import { ArchiveRestore, LogOut, Settings } from '@lucide/vue';
+import RespaldoController from '@/actions/App/Http/Controllers/RespaldoController';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -36,6 +37,16 @@ defineProps<Props>();
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
                 <Settings class="mr-2 h-4 w-4" />
                 Ajustes
+            </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem :as-child="true">
+            <Link
+                class="block w-full cursor-pointer"
+                :href="RespaldoController.index()"
+                data-test="menu-respaldo"
+            >
+                <ArchiveRestore class="mr-2 h-4 w-4" />
+                Exportar e importar
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>

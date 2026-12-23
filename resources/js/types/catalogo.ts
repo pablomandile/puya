@@ -105,6 +105,8 @@ export type OrdenCanciones =
 export type TemaDePlaylist = FilaCancion & {
     tipo: 'tema';
     item: number;
+    /** El bloque (de un grupo insertado) donde está; null, suelto. */
+    bloque: number | null;
     marcada: boolean;
     /** Su álbum está habilitado para quien mira. Si no, aparece en gris y no suena. */
     escuchable: boolean;
@@ -121,6 +123,8 @@ export type TemaDePlaylist = FilaCancion & {
 export type FilaDePausa = {
     tipo: 'pausa';
     item: number;
+    /** En la cola del reproductor no viene: sólo en la playlist. */
+    bloque?: number | null;
     marcada: boolean;
     duracion: number;
     /** Para qué es: «Tiempo para acomodar el micrófono». */
@@ -144,6 +148,19 @@ export type ResumenPlaylist = {
     privada: boolean;
     /** La carpeta donde va en la barra lateral, si está en una que se ve. */
     carpeta: number | null;
+    /** Es un grupo: se inserta (copiado) en otras playlists. */
+    grupo: boolean;
+};
+
+/**
+ * Un bloque de una playlist: lo que quedó al insertar un grupo. Sus ítems van
+ * seguidos y se mueven juntos; `padre` es el bloque donde está, si está
+ * adentro de otro.
+ */
+export type BloqueDePlaylist = {
+    id: number;
+    padre: number | null;
+    nombre: string;
 };
 
 /** Una carpeta de playlists («Retiro de enero»), en la barra lateral. */
@@ -161,6 +178,8 @@ export type PlaylistDetalle = {
     id: number;
     nombre: string;
     descripcion: string | null;
+    /** Es un grupo: se inserta (copiado) en otras playlists. */
+    esGrupo: boolean;
     autor: string;
     mia: boolean;
     editable: boolean;

@@ -10,6 +10,7 @@ use App\Models\Album;
 use App\Models\Carpeta;
 use App\Models\Pista;
 use App\Models\Playlist;
+use App\Models\PlaylistBloque;
 use App\Models\PlaylistCambio;
 use App\Models\PlaylistItem;
 use App\Models\User;
@@ -53,7 +54,7 @@ class PlaylistController extends Controller
         $usuario = $this->usuario($request);
         $this->soloSiLoPuedeVer($playlist->esVisiblePara($usuario));
 
-        $playlist->load(['user:id,name', 'carpeta:id,nombre', 'items.pista.album']);
+        $playlist->load(['user:id,name', 'carpeta:id,nombre', 'items.pista.album', 'bloques']);
 
         /*
          * Un tema de un álbum que no está habilitado en sus lugares (lo sumó
@@ -92,12 +93,14 @@ class PlaylistController extends Controller
         $items = $playlist->items->map(fn (PlaylistItem $i) => $i->pista === null ? [
             'tipo' => 'pausa',
             'item' => $i->id,
+            'bloque' => $i->bloque_id,
             'marcada' => ! isset($desmarcados[$i->id]),
             'duracion' => (int) $i->pausa_seg,
             'nota' => $i->pausa_nota,
         ] : [
             'tipo' => 'tema',
             'item' => $i->id,
+            'bloque' => $i->bloque_id,
             'marcada' => ! isset($desmarcados[$i->id]),
             'escuchable' => isset($escuchables[$i->pista->album_id]),
             ...FilaDePista::de($i->pista),
@@ -115,6 +118,7 @@ class PlaylistController extends Controller
                 'id' => $playlist->id,
                 'nombre' => $playlist->nombre,
                 'descripcion' => $playlist->descripcion,
+                'esGrupo' => $playlist->es_grupo,
                 'autor' => $playlist->user->name,
                 'mia' => $playlist->user_id === $usuario->id,
                 'editable' => $playlist->laPuedeEditar($usuario),
@@ -129,6 +133,12 @@ class PlaylistController extends Controller
                     ->pluck('album.portada')->filter()->unique()->take(4)->values(),
             ],
             'items' => $items,
+            // Los bloques que quedaron al insertar grupos (cada ítem dice en cuál está).
+            'bloques' => $playlist->bloques->sortBy('id')->map(fn (PlaylistBloque $b) => [
+                'id' => $b->id,
+                'padre' => $b->padre_id,
+                'nombre' => $b->nombre,
+            ])->values(),
             // Deshacer y rehacer: sólo para quien la edita.
             'historial' => $playlist->laPuedeEditar($usuario) ? [
                 'deshacer' => self::paraElBoton($playlist->paraDeshacer()),
@@ -204,6 +214,8 @@ class PlaylistController extends Controller
             'items.*' => ['integer', 'exists:playlist_items,id'],
             // «Nueva playlist adentro», desde la página de una carpeta.
             'carpeta_id' => ['nullable', 'integer', 'exists:carpetas,id'],
+            // Un grupo: una playlist para insertar en otras.
+            'grupo' => ['nullable', 'boolean'],
         ]);
 
         $usuario = $this->usuario($request);
@@ -220,7 +232,9 @@ class PlaylistController extends Controller
             'nombre' => $datos['nombre'],
             'descripcion' => $datos['descripcion'] ?? null,
             'carpeta_id' => $carpeta?->id,
+            'es_grupo' => (bool) ($datos['grupo'] ?? false),
         ]);
+        $que = $playlist->es_grupo ? 'el grupo' : 'la playlist';
 
         // Nueva, no está en ningún lugar: quien no es admin tiene que saberlo.
         // Adentro de una carpeta, en cambio, se ve donde se ve la carpeta.
@@ -228,7 +242,7 @@ class PlaylistController extends Controller
 
         if ($items !== null) {
             $cuenta = $playlist->copiarItems($items);
-            Actividad::registrar($usuario, $playlist, 'Creó la playlist con '.self::cuantos($cuenta));
+            Actividad::registrar($usuario, $playlist, "Creó {$que} con ".self::cuantos($cuenta));
             Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con ".self::cuantos($cuenta).'.'.$privada]);
 
             return back();
@@ -236,14 +250,14 @@ class PlaylistController extends Controller
 
         if ($pistas !== []) {
             $n = $playlist->agregar($pistas);
-            Actividad::registrar($usuario, $playlist, 'Creó la playlist con '.self::temas($n));
+            Actividad::registrar($usuario, $playlist, "Creó {$que} con ".self::temas($n));
             Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó «{$playlist->nombre}» con {$n} ".($n === 1 ? 'tema' : 'temas').'.'.$privada]);
 
             return back();
         }
 
-        Actividad::registrar($usuario, $playlist, 'Creó la playlist');
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó la playlist «{$playlist->nombre}».".$privada]);
+        Actividad::registrar($usuario, $playlist, "Creó {$que}");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se creó {$que} «{$playlist->nombre}».".$privada]);
 
         return redirect()->route('playlists.show', $playlist);
     }
@@ -649,35 +663,99 @@ class PlaylistController extends Controller
     }
 
     /**
-     * El orden nuevo, con todos los ítems de la playlist. Si falta o sobra
-     * alguno (alguien la editó en otra pestaña), se rechaza y la pantalla se
-     * vuelve a cargar con lo que hay.
+     * El orden nuevo: todos los ítems y todos los bloques, en el orden de la
+     * pantalla, cada uno con el bloque donde quedó (ver Playlist::reordenar()).
+     * Si falta o sobra alguno (alguien la editó en otra pestaña), se rechaza y
+     * la pantalla se vuelve a cargar con lo que hay.
      */
     public function ordenar(Request $request, Playlist $playlist): RedirectResponse
     {
         $this->soloQuienLaEdita($request, $playlist);
 
         $datos = $request->validate([
-            'items' => ['required', 'array'],
-            'items.*' => ['integer', 'distinct'],
+            'orden' => ['required', 'array'],
+            'orden.*.tipo' => ['required', 'in:item,bloque'],
+            'orden.*.id' => ['required', 'integer'],
+            'orden.*.en' => ['nullable', 'integer'],
         ]);
 
-        $nuevos = array_map('intval', $datos['items']);
-        $actuales = $playlist->items()->pluck('id')->all();
+        $entradas = array_values(array_map(fn (array $e) => [
+            'tipo' => (string) $e['tipo'],
+            'id' => (int) $e['id'],
+            'en' => isset($e['en']) ? (int) $e['en'] : null,
+        ], $datos['orden']));
 
-        if (count($nuevos) !== count($actuales) || array_diff($nuevos, $actuales) !== []) {
+        $bien = $playlist->cambiar($this->usuario($request), 'Cambió el orden', fn () => $playlist->reordenar($entradas));
+
+        if (! $bien) {
             throw ValidationException::withMessages([
-                'items' => 'La playlist cambió mientras la ordenabas. Volvé a intentarlo.',
+                'orden' => 'La playlist cambió mientras la ordenabas. Volvé a intentarlo.',
             ]);
         }
 
-        $playlist->cambiar($this->usuario($request), 'Cambió el orden', function () use ($nuevos, $playlist) {
-            foreach ($nuevos as $posicion => $id) {
-                PlaylistItem::query()->whereKey($id)->update(['posicion' => $posicion + 1]);
-            }
+        return back();
+    }
 
-            $playlist->touch();
-        });
+    /**
+     * Inserta una copia de un grupo al final, en un bloque con su nombre. Se
+     * puede insertar en una playlist o en otro grupo (quedan anidados), pero
+     * no en sí mismo.
+     */
+    public function insertarGrupo(Request $request, Playlist $playlist, Habilitar $habilitar): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+        $usuario = $this->usuario($request);
+
+        $id = (int) $request->validate(['grupo' => ['required', 'integer']])['grupo'];
+        $grupo = Playlist::query()->visiblesPara($usuario)->where('es_grupo', true)->find($id);
+
+        if ($grupo === null) {
+            throw ValidationException::withMessages(['grupo' => 'Ese grupo no existe o no lo ves.']);
+        }
+
+        if ($grupo->id === $playlist->id) {
+            throw ValidationException::withMessages(['grupo' => 'Un grupo no se puede insertar en sí mismo.']);
+        }
+
+        $items = $grupo->items()->get();
+
+        if ($items->isEmpty()) {
+            throw ValidationException::withMessages(['grupo' => "El grupo «{$grupo->nombre}» está vacío."]);
+        }
+
+        $pistas = array_values($items->whereNotNull('pista_id')->map(fn (PlaylistItem $i) => (int) $i->pista_id)->all());
+
+        if (count($this->soloEscuchables($usuario, $pistas)) !== count($pistas)) {
+            throw ValidationException::withMessages(['grupo' => 'Alguno de los temas del grupo no está habilitado para vos.']);
+        }
+
+        $cuenta = $playlist->cambiar($usuario, "Insertó el grupo «{$grupo->nombre}»", fn () => $playlist->insertarGrupo($grupo));
+
+        // Como al agregar temas: si lo inserta un admin, los álbumes se habilitan donde está la playlist.
+        $sumados = $usuario->esAdmin() ? $habilitar->pistasNuevas($playlist, $pistas, $usuario->lugaresQueAdministra()) : 0;
+        $tambien = $sumados > 0 ? ' Sus álbumes se habilitaron en los lugares de la playlist.' : '';
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Se insertó «{$grupo->nombre}» (".self::cuantos($cuenta).") en «{$playlist->nombre}».{$tambien}"]);
+
+        return back();
+    }
+
+    /** Desagrupar: el bloque se va y lo que tenía queda en su lugar, suelto. */
+    public function desagrupar(Request $request, Playlist $playlist, PlaylistBloque $bloque): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $playlist->cambiar($this->usuario($request), "Desagrupó «{$bloque->nombre}»", fn () => $playlist->desagrupar($bloque));
+
+        return back();
+    }
+
+    /** Quita un bloque entero, con todo lo que tiene adentro. */
+    public function quitarBloque(Request $request, Playlist $playlist, PlaylistBloque $bloque): RedirectResponse
+    {
+        $this->soloQuienLaEdita($request, $playlist);
+
+        $playlist->cambiar($this->usuario($request), "Quitó el bloque «{$bloque->nombre}»", fn () => $playlist->quitarBloque($bloque));
 
         return back();
     }
@@ -694,14 +772,27 @@ class PlaylistController extends Controller
         return response()->json(['marcada' => (bool) $marcada]);
     }
 
-    /** El checkbox del encabezado: todos marcados o todos desmarcados. */
+    /**
+     * El checkbox del encabezado: todos marcados o todos desmarcados. Con
+     * `items` (el checkbox de un bloque), sólo esos.
+     */
     public function marcarTodos(Request $request, Playlist $playlist): JsonResponse
     {
         $this->soloSiLoPuedeVer($playlist->esVisiblePara($this->usuario($request)));
 
-        $marcada = (bool) $request->validate(['marcada' => ['required', 'boolean']])['marcada'];
+        $datos = $request->validate([
+            'marcada' => ['required', 'boolean'],
+            'items' => ['nullable', 'array'],
+            'items.*' => ['integer'],
+        ]);
+        $marcada = (bool) $datos['marcada'];
 
-        $this->marcarPara($request, array_values(array_map('intval', $playlist->items()->pluck('id')->all())), $marcada);
+        $items = $playlist->items();
+        if (isset($datos['items'])) {
+            $items->whereKey(array_map(intval(...), $datos['items']));
+        }
+
+        $this->marcarPara($request, array_values(array_map('intval', $items->pluck('id')->all())), $marcada);
 
         return response()->json(['marcada' => $marcada]);
     }

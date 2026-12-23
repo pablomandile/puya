@@ -29,6 +29,7 @@ const {
     items,
     pausas,
     esCarpeta,
+    esGrupo,
     carpeta,
 } = useNuevaPlaylist();
 
@@ -84,6 +85,7 @@ const crear = () => {
               pistas: pistas.value,
               items: items.value,
               carpeta_id: carpeta.value?.id ?? null,
+              grupo: esGrupo.value,
           };
 
     router.post(url, datos, {
@@ -105,12 +107,28 @@ const crear = () => {
             <form class="space-y-4" @submit.prevent="crear">
                 <DialogHeader>
                     <DialogTitle>
-                        {{ esCarpeta ? 'Nueva carpeta' : 'Nueva playlist' }}
+                        {{
+                            esCarpeta
+                                ? 'Nueva carpeta'
+                                : esGrupo
+                                  ? 'Nuevo grupo'
+                                  : 'Nueva playlist'
+                        }}
                     </DialogTitle>
                     <DialogDescription v-if="esCarpeta">
                         Una carpeta agrupa playlists, como «Retiro de enero» con
                         sus sesiones. Hasta que un admin la habilite en un
                         lugar, la ven solo vos y el superadmin.
+                    </DialogDescription>
+                    <DialogDescription v-else-if="esGrupo">
+                        Un grupo es como una playlist que se inserta en otras:
+                        se copia entero, en un bloque con su nombre que se mueve
+                        junto.
+                        <template v-if="pistas.length || items.length">
+                            Se crea con {{ conQue }}.
+                        </template>
+                        Hasta que un admin lo habilite en un lugar, lo ven solo
+                        vos y el superadmin.
                     </DialogDescription>
                     <DialogDescription v-else-if="carpeta">
                         Va adentro de «{{ carpeta.nombre }}» y se ve donde se ve

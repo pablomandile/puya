@@ -191,8 +191,15 @@ class ManualSeeder extends Seeder
         $retiro = Carpeta::query()->create(['user_id' => $lucia->id, 'nombre' => 'Retiro de ejemplo']);
         $sesion1 = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Sesión 1', 'carpeta_id' => $retiro->id]);
         $this->items($sesion1, [$this->tema($amanecer, 1), [120, 'Respiración'], $this->tema($mantras, 1)]);
+        // Un grupo, la apertura de cada sesión, que se inserta (copiado) en otras.
+        $apertura = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Apertura del retiro', 'es_grupo' => true]);
+        $this->items($apertura, [[15, 'Campana de inicio'], $this->tema($mantras, 1)]);
+        $habilitar->playlist($apertura, [$centro->id]);
+
+        // La sesión 2 arranca con la apertura: un bloque, y después sus temas.
         $sesion2 = Playlist::query()->create(['user_id' => $lucia->id, 'nombre' => 'Sesión 2', 'carpeta_id' => $retiro->id]);
-        $this->items($sesion2, [$this->tema($oraciones, 1), $this->tema($amanecer, 3), $this->tema($mantras, 2)]);
+        $sesion2->insertarGrupo($apertura);
+        $this->items($sesion2, [$this->tema($oraciones, 1), $this->tema($amanecer, 3), $this->tema($mantras, 2)], 3);
         $habilitar->carpeta($retiro, [$centro->id]);
 
         // El script de la ceremonia, con comentarios y notas.

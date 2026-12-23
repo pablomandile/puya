@@ -270,6 +270,11 @@ await conServidor(async () => {
         await ana.keyboard.press('Escape');
         await esperar(ana, 300);
 
+        // Un grupo insertado: el bloque con su nombre y «Desagrupar».
+        await ir(ana, playlist('Sesión 2'));
+        await guardar(ana, 'grupo-bloque');
+        await ir(ana, playlist('Ceremonia del domingo'));
+
         // ¿Dónde se ve? Con el aviso de los álbumes que faltan.
         await ana.click('[data-test="boton-lugares"]');
         await esperar(ana, 500);

@@ -51,6 +51,18 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
+ * El orden que manda la pantalla para ítems sueltos (sin bloques), en el
+ * formato de PlaylistController::ordenar().
+ *
+ * @param  array<int|string>  $ids
+ * @return array{orden: list<array{tipo: string, id: int, en: null}>}
+ */
+function ordenSuelto(array $ids): array
+{
+    return ['orden' => array_values(array_map(fn ($id) => ['tipo' => 'item', 'id' => (int) $id, 'en' => null], $ids))];
+}
+
+/**
  * Pone a las personas y el contenido en un mismo lugar de prueba: así un
  * coordinador ve esos álbumes, playlists y scripts. Lo crea la primera vez.
  */

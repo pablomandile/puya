@@ -85,6 +85,8 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
     Route::put('playlists/{playlist}/orden', [PlaylistController::class, 'ordenar'])->name('playlists.ordenar');
     Route::put('playlists/{playlist}/marcas', [PlaylistController::class, 'marcarTodos'])->name('playlists.marcarTodos');
     Route::post('playlists/{playlist}/pausas', [PlaylistController::class, 'agregarPausa'])->name('playlists.agregarPausa');
+    // Grupos: se insertan copiados, en un bloque que se mueve entero.
+    Route::post('playlists/{playlist}/grupos', [PlaylistController::class, 'insertarGrupo'])->name('playlists.insertarGrupo');
     // Deshacer y rehacer: el historial de cada playlist (ver Playlist::cambiar()).
     Route::post('playlists/{playlist}/deshacer', [PlaylistController::class, 'deshacer'])->name('playlists.deshacer');
     Route::post('playlists/{playlist}/rehacer', [PlaylistController::class, 'rehacer'])->name('playlists.rehacer');
@@ -97,6 +99,9 @@ Route::middleware(['auth', 'verified', 'aprobado'])->group(function () {
         Route::post('playlists/{playlist}/items/{item}/dividir', [PlaylistController::class, 'dividir'])->name('playlists.dividir');
         Route::patch('playlists/{playlist}/items/{item}/tramo', [PlaylistController::class, 'cambiarTramo'])->name('playlists.cambiarTramo');
         Route::post('playlists/{playlist}/items/{item}/unir', [PlaylistController::class, 'unir'])->name('playlists.unir');
+        // Los bloques de los grupos insertados.
+        Route::post('playlists/{playlist}/bloques/{bloque}/desagrupar', [PlaylistController::class, 'desagrupar'])->name('playlists.desagrupar');
+        Route::delete('playlists/{playlist}/bloques/{bloque}', [PlaylistController::class, 'quitarBloque'])->name('playlists.quitarBloque');
     });
 
     // Scripts: como las playlists, los arma cualquiera y se ven según ScriptPolicy.

@@ -62,6 +62,19 @@ export function useSeleccion<T extends { id: number; titulo: string }>(
         filas().forEach((f) => elegidas.add(f.id));
     }
 
+    /**
+     * Elige varias de una vez (las de un bloque): con Ctrl/Cmd, o en el modo
+     * selección, se suman; si no, pasan a ser la selección.
+     */
+    function elegirVarias(e: MouseEvent, ids: number[]): void {
+        if (!(enModo.value || e.ctrlKey || e.metaKey)) {
+            elegidas.clear();
+        }
+
+        ids.forEach((id) => elegidas.add(id));
+        ancla = ids.at(-1) ?? ancla;
+    }
+
     /* ---------- Mantener apretado (con el dedo) ---------- */
 
     let temporizador: ReturnType<typeof setTimeout> | undefined;
@@ -269,5 +282,6 @@ export function useSeleccion<T extends { id: number; titulo: string }>(
         limpiar,
         salir,
         elegirTodas,
+        elegirVarias,
     };
 }

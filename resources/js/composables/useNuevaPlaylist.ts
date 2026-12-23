@@ -12,6 +12,8 @@ const pistas = ref<number[]>([]);
 const items = ref<number[]>([]);
 const pausas = ref(0);
 const esCarpeta = ref(false);
+/** Un grupo: una playlist para insertar en otras. */
+const esGrupo = ref(false);
 /** Si la playlist nace adentro de una carpeta. */
 const carpeta = ref<{ id: number; nombre: string } | null>(null);
 
@@ -19,11 +21,13 @@ function abrir(
     conPistas: number[] = [],
     conItems: number[] = [],
     conPausas = 0,
+    grupo = false,
 ): void {
     pistas.value = conPistas;
     items.value = conItems;
     pausas.value = conPausas;
     esCarpeta.value = false;
+    esGrupo.value = grupo;
     carpeta.value = null;
     abierta.value = true;
 }
@@ -32,6 +36,7 @@ function abrirCarpeta(): void {
     pistas.value = [];
     items.value = [];
     esCarpeta.value = true;
+    esGrupo.value = false;
     carpeta.value = null;
     abierta.value = true;
 }
@@ -40,6 +45,7 @@ function abrirEnCarpeta(en: { id: number; nombre: string }): void {
     pistas.value = [];
     items.value = [];
     esCarpeta.value = false;
+    esGrupo.value = false;
     carpeta.value = en;
     abierta.value = true;
 }
@@ -51,6 +57,7 @@ export function useNuevaPlaylist() {
         items,
         pausas,
         esCarpeta,
+        esGrupo,
         carpeta,
         abrir,
         abrirCarpeta,

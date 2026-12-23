@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ListMusic, Lock } from '@lucide/vue';
+import { Boxes, ListMusic, Lock } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useArrastrarAPlaylist } from '@/composables/useArrastrarAPlaylist';
@@ -94,7 +94,8 @@ const resaltado = computed(() => ({
                 @dragstart="arrastrable && empezarArrastre($event, p.id)"
                 @dragend="terminarArrastre"
             >
-                <ListMusic />
+                <Boxes v-if="p.grupo" />
+                <ListMusic v-else />
                 <span class="truncate">{{ p.nombre }}</span>
                 <Lock
                     v-if="p.privada && !enCarpeta"

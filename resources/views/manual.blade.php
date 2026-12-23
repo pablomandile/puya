@@ -33,6 +33,7 @@
             ['deshacer', 'Deshacer y rehacer'],
             ['pausas', 'Pausas y notas'],
             ['dividir', 'Dividir un tema en partes'],
+            ['grupos', 'Grupos'],
             ['tilde', 'Tu tilde'],
             ['gris', 'Temas en gris'],
             ['quien-ve', 'Quién ve una playlist'],
@@ -422,7 +423,7 @@
                 <thead><tr><th>Parte</th><th>Qué tiene</th></tr></thead>
                 <tbody>
                     <tr><td>Biblioteca</td><td><strong>Álbumes</strong>, <strong>Intérpretes</strong> y <strong>Canciones</strong>.</td></tr>
-                    <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. Primero van las <a href="#carpetas">carpetas</a>, que se abren con la flechita. El <span class="boton-ui">+</span> crea una playlist o una carpeta.</td></tr>
+                    <tr><td>Playlists</td><td>Las tuyas arriba y, en «De otros», las de otras personas que podés ver. Primero van las <a href="#carpetas">carpetas</a>, que se abren con la flechita. Debajo, los <a href="#grupos">grupos</a>. El <span class="boton-ui">+</span> crea una playlist, un grupo o una carpeta.</td></tr>
                     <tr><td>Scripts</td><td>Los guiones que podés ver. El <span class="boton-ui">+</span> crea uno nuevo.</td></tr>
                     <tr><td>Arriba</td><td>Dónde estás y con qué rol. Si vas a varios lugares, tocalo para cambiar.</td></tr>
                     <tr><td>Administración</td><td>Según tu rol donde estás: <strong>En este dispositivo</strong> (editores y admins), <strong>Usuarios</strong>, <strong>Subir CD</strong> y lo que se ve en tu centro (admins). El superadmin tiene además Nube y Lugares.</td></tr>
@@ -576,7 +577,8 @@
             <p>
                 Si podés editar la playlist, al lado de <span class="boton-ui">Editar</span> están
                 <span class="boton-ui">↶</span> (deshacer) y <span class="boton-ui">↷</span> (rehacer). Deshacer vuelve atrás el
-                último cambio: un tema agregado o quitado, el orden, una pausa, un tema dividido o unido, el nombre. Se puede
+                último cambio: un tema agregado o quitado, el orden, una pausa, un tema dividido o unido, un grupo insertado o
+                desagrupado, el nombre. Se puede
                 apretar varias veces seguidas, y rehacer lo vuelve a poner. Dejando el mouse encima, el botón dice qué cambio
                 deshace, quién lo hizo y cuándo. En la compu también andan <kbd>Ctrl</kbd> + <kbd>Z</kbd> y
                 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> (o <kbd>Ctrl</kbd> + <kbd>Y</kbd>).
@@ -618,6 +620,32 @@
                 <li>Al copiar la playlist a un script, las partes se copian con su tramo.</li>
             </ul>
             <x-manual-figura archivo="dividir-tema" pie="Un tema en dos partes, con una pausa en el medio, y la tijera para cortar otro." />
+
+            <h3 id="grupos">Grupos</h3>
+            <p>
+                Un <strong>grupo</strong> es como una playlist, pero para insertarlo en otras: una apertura que se repite en cada
+                sesión, una secuencia de cantos con sus pausas, lo que se arma una vez y se usa muchas. Se ve aparte en la barra
+                lateral, en «Grupos», y tiene dueño y lugares como cualquier playlist.
+            </p>
+            <ul>
+                <li><strong>Crear uno:</strong> con el <span class="boton-ui">+</span> de Playlists, <span class="boton-ui">Nuevo grupo</span>.
+                    O desde una playlist: <a href="#playlist-varios">elegí las filas</a> (temas, pausas y partes), tocá
+                    <span class="boton-ui">Agregar a playlist</span> y después <span class="boton-ui">Nuevo grupo…</span>.</li>
+                <li><strong>Insertarlo:</strong> en la playlist, <span class="boton-ui">Insertar grupo</span> y elegí cuál. O desde el
+                    grupo, <span class="boton-ui">Insertar en…</span> y elegí la playlist. Va al final; después lo arrastrás a su lugar.</li>
+                <li><strong>Se copia:</strong> si después cambiás el grupo, las playlists donde ya lo insertaste no cambian. Borrar el grupo
+                    tampoco las toca.</li>
+                <li>Adentro de la playlist queda como un <strong>bloque</strong> con su nombre, y lo suyo va con sangría. La manija del
+                    nombre mueve el bloque entero.</li>
+                <li>Un tema o una pausa que arrastrás adentro del bloque pasa a ser parte de él; arrastrado afuera, sale. Una pausa
+                    o un corte que hacés adentro quedan adentro.</li>
+                <li><span class="boton-ui">Desagrupar</span>, al lado del nombre, deshace el bloque: lo que tenía queda en su lugar,
+                    suelto. La <span class="boton-ui">×</span> del bloque lo quita entero, con todo lo suyo.</li>
+                <li>Un clic en el nombre elige todo lo del bloque (por ejemplo, para copiarlo a otra playlist, donde va suelto). Su
+                    casilla desmarca o marca todo el bloque, solo para vos, como <a href="#tilde">tu tilde</a>.</li>
+                <li>Un grupo puede tener otros grupos adentro: quedan bloques adentro de bloques.</li>
+            </ul>
+            <x-manual-figura archivo="grupo-bloque" pie="«Apertura del retiro», un grupo insertado al principio de la sesión 2." />
 
             <h3 id="tilde">Tu tilde</h3>
             <p>

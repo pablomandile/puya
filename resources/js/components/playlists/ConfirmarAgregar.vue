@@ -147,7 +147,7 @@ const agregar = () => {
     router.post(PlaylistController.agregar.url(p.playlist.id), cuerpo.value, {
         preserveScroll: true,
         preserveState: true,
-        only: ['playlists', 'playlist', 'items', 'historial'],
+        only: ['playlists', 'playlist', 'items', 'bloques', 'historial'],
         onSuccess: () => {
             pendiente.value = null;
             p.alTerminar?.();

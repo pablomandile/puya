@@ -88,7 +88,7 @@ test('deshacer un orden, una pausa, una división y un nombre', function () {
     $como = fn () => $this->playlist->estado();
     $original = $como();
 
-    $this->actingAs($this->duenio)->put(route('playlists.ordenar', $this->playlist), ['items' => [$dos, $uno]]);
+    $this->actingAs($this->duenio)->put(route('playlists.ordenar', $this->playlist), ordenSuelto([$dos, $uno]));
     $this->actingAs($this->duenio)->post(route('playlists.agregarPausa', $this->playlist), ['segundos' => 90, 'despues_de' => $dos]);
     $this->actingAs($this->duenio)->post(route('playlists.dividir', [$this->playlist, $uno]), ['en' => 60]);
     $this->actingAs($this->duenio)->patch(route('playlists.update', $this->playlist), ['nombre' => 'Otro nombre']);
@@ -113,7 +113,7 @@ test('deshacer un orden, una pausa, una división y un nombre', function () {
 
 test('ordenar sin mover nada no queda en el historial', function () {
     $this->actingAs($this->duenio)
-        ->put(route('playlists.ordenar', $this->playlist), ['items' => $this->playlist->items()->pluck('id')->all()]);
+        ->put(route('playlists.ordenar', $this->playlist), ordenSuelto($this->playlist->items()->pluck('id')->all()));
 
     expect($this->playlist->cambios()->count())->toBe(0)
         ->and(Actividad::query()->count())->toBe(0);

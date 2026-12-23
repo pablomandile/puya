@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $playlist_id
+ * @property int|null $bloque_id
  * @property int|null $pista_id
  * @property int|null $desde_seg
  * @property int|null $hasta_seg
@@ -28,12 +29,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['playlist_id', 'pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion'])]
+#[Fillable(['playlist_id', 'bloque_id', 'pista_id', 'desde_seg', 'hasta_seg', 'pausa_seg', 'pausa_nota', 'posicion'])]
 class PlaylistItem extends Model
 {
     protected function casts(): array
     {
-        return ['posicion' => 'integer', 'pausa_seg' => 'integer', 'desde_seg' => 'integer', 'hasta_seg' => 'integer'];
+        return ['bloque_id' => 'integer', 'posicion' => 'integer', 'pausa_seg' => 'integer', 'desde_seg' => 'integer', 'hasta_seg' => 'integer'];
     }
 
     /** @return BelongsTo<Playlist, $this> */

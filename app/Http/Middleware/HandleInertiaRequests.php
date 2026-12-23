@@ -120,7 +120,9 @@ class HandleInertiaRequests extends Middleware
      * `carpeta`: la carpeta donde va en la barra. Si quien mira no ve esa
      * carpeta (la playlist es suya pero la carpeta no), va suelta.
      *
-     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool, carpeta: int|null}>
+     * `grupo`: es un grupo (se inserta en otras; va aparte en la barra).
+     *
+     * @return list<array{id: int, nombre: string, mia: bool, editable: bool, autor: string, privada: bool, carpeta: int|null, grupo: bool}>
      */
     private function playlists(?User $usuario): array
     {
@@ -151,6 +153,7 @@ class HandleInertiaRequests extends Middleware
                 // Adentro de una carpeta, lo privado lo dice la carpeta.
                 'privada' => $p->carpeta_id === null && $p->lugares_count === 0,
                 'carpeta' => $p->carpeta_id !== null && isset($carpetas[$p->carpeta_id]) ? $p->carpeta_id : null,
+                'grupo' => $p->es_grupo,
             ])
             ->all());
     }

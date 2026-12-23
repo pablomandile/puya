@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { FolderPlus, ListMusic, Plus } from '@lucide/vue';
+import { Boxes, FolderPlus, ListMusic, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import CarpetaEnBarra from '@/components/playlists/CarpetaEnBarra.vue';
 import FilaPlaylist from '@/components/playlists/FilaPlaylist.vue';
@@ -29,7 +29,12 @@ import { useNuevaPlaylist } from '@/composables/useNuevaPlaylist';
 const page = usePage();
 
 const sueltas = computed(() =>
-    page.props.playlists.filter((p) => p.carpeta === null),
+    page.props.playlists.filter((p) => p.carpeta === null && !p.grupo),
+);
+
+/** Los grupos sueltos van aparte, debajo: primero los míos. */
+const grupos = computed(() =>
+    page.props.playlists.filter((p) => p.carpeta === null && p.grupo),
 );
 const mias = computed(() => sueltas.value.filter((p) => p.mia));
 const deOtros = computed(() => sueltas.value.filter((p) => !p.mia));
@@ -70,6 +75,13 @@ const { abrir: abrirNueva, abrirCarpeta } = useNuevaPlaylist();
                 >
                     <ListMusic />
                     Nueva playlist
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    data-test="nuevo-grupo"
+                    @select="abrirNueva([], [], 0, true)"
+                >
+                    <Boxes />
+                    Nuevo grupo
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     data-test="nueva-carpeta"
@@ -115,6 +127,21 @@ const { abrir: abrirNueva, abrirCarpeta } = useNuevaPlaylist();
                     :key="p.id"
                     :p="p"
                     con-autor
+                />
+            </SidebarMenu>
+        </template>
+
+        <!-- Grupos: se insertan (copiados) en otras playlists. -->
+        <template v-if="grupos.length">
+            <SidebarGroupLabel class="mt-2 h-6 text-[11px]"
+                >Grupos</SidebarGroupLabel
+            >
+            <SidebarMenu data-test="grupos-barra">
+                <FilaPlaylist
+                    v-for="p in grupos"
+                    :key="p.id"
+                    :p="p"
+                    :con-autor="!p.mia"
                 />
             </SidebarMenu>
         </template>

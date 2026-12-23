@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { ListMusic, ListPlus, Plus } from '@lucide/vue';
+import { Boxes, ListMusic, ListPlus, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import PlaylistController from '@/actions/App/Http/Controllers/PlaylistController';
 import { Button } from '@/components/ui/button';
@@ -54,8 +54,9 @@ const editables = computed(() =>
 const { abrir: abrirNueva } = useNuevaPlaylist();
 const { pedirConfirmacion } = useArrastrarAPlaylist();
 
-const nueva = () => {
-    abrirNueva(props.pistas, props.items ?? [], props.pausas);
+/** Una playlist nueva, o un grupo nuevo (para insertar después en otras), con esto. */
+const nueva = (grupo = false) => {
+    abrirNueva(props.pistas, props.items ?? [], props.pausas, grupo);
     props.alTerminar?.();
 };
 
@@ -121,7 +122,8 @@ const agregar = (p: { id: number; nombre: string }) => {
                 :key="p.id"
                 @select="agregar(p)"
             >
-                <ListMusic class="size-4" />
+                <Boxes v-if="p.grupo" class="size-4" />
+                <ListMusic v-else class="size-4" />
                 <span class="truncate">{{ p.nombre }}</span>
                 <span
                     v-if="!p.mia"
@@ -130,9 +132,13 @@ const agregar = (p: { id: number; nombre: string }) => {
                 >
             </DropdownMenuItem>
             <DropdownMenuSeparator v-if="editables.length" />
-            <DropdownMenuItem @select="nueva">
+            <DropdownMenuItem @select="nueva()">
                 <Plus class="size-4" />
                 Nueva playlist…
+            </DropdownMenuItem>
+            <DropdownMenuItem data-test="nuevo-grupo-con" @select="nueva(true)">
+                <Boxes class="size-4" />
+                Nuevo grupo…
             </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>

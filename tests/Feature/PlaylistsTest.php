@@ -192,7 +192,7 @@ test('otro usuario no puede cambiarle nada', function () {
     $this->patch(route('playlists.update', $playlist), ['nombre' => 'Mía'])->assertForbidden();
     $this->post(route('playlists.agregar', $playlist), ['pistas' => [$this->pistas[0]->id]])->assertForbidden();
     $this->delete(route('playlists.quitar', [$playlist, $item]))->assertForbidden();
-    $this->put(route('playlists.ordenar', $playlist), ['items' => $playlist->items()->pluck('id')->reverse()->values()->all()])->assertForbidden();
+    $this->put(route('playlists.ordenar', $playlist), ordenSuelto($playlist->items()->pluck('id')->reverse()->values()->all()))->assertForbidden();
     $this->delete(route('playlists.destroy', $playlist))->assertForbidden();
 
     expect($playlist->fresh()->nombre)->toBe('Para el viaje')
@@ -243,7 +243,7 @@ test('reordenar guarda el orden nuevo', function () {
     [$uno, $dos, $tres] = $playlist->items()->pluck('id')->all();
 
     $this->actingAs($this->duenio)
-        ->put(route('playlists.ordenar', $playlist), ['items' => [$tres, $uno, $dos]])
+        ->put(route('playlists.ordenar', $playlist), ordenSuelto([$tres, $uno, $dos]))
         ->assertRedirect();
 
     expect(titulosDe($playlist))->toBe(['Tres', 'Uno', 'Dos']);
@@ -256,11 +256,11 @@ test('reordenar con ítems que faltan o sobran se rechaza', function () {
     $ajeno->agregar([$this->pistas[0]->id]);
 
     $this->actingAs($this->duenio)
-        ->put(route('playlists.ordenar', $playlist), ['items' => [$dos, $uno]])
-        ->assertSessionHasErrors('items');
+        ->put(route('playlists.ordenar', $playlist), ordenSuelto([$dos, $uno]))
+        ->assertSessionHasErrors('orden');
     $this->actingAs($this->duenio)
-        ->put(route('playlists.ordenar', $playlist), ['items' => [$dos, $uno, $ajeno->items()->value('id')]])
-        ->assertSessionHasErrors('items');
+        ->put(route('playlists.ordenar', $playlist), ordenSuelto([$dos, $uno, $ajeno->items()->value('id')]))
+        ->assertSessionHasErrors('orden');
 
     expect(titulosDe($playlist))->toBe(['Uno', 'Dos', 'Tres']);
 });
@@ -424,7 +424,7 @@ test('una pausa se desmarca, se reordena y se quita como un tema', function () {
 
     $ids = $playlist->items()->pluck('id')->all();
     $this->actingAs($this->duenio)
-        ->put(route('playlists.ordenar', $playlist), ['items' => [$pausa->id, ...array_diff($ids, [$pausa->id])]])
+        ->put(route('playlists.ordenar', $playlist), ordenSuelto([$pausa->id, ...array_diff($ids, [$pausa->id])]))
         ->assertRedirect();
     expect(ordenDe($playlist))->toBe(['pausa 10', 'Uno', 'Dos', 'Tres']);
 
